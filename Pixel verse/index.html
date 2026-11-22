@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="neon">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060e">
+<title>PIXELVERSE — Tu universo de minijuegos</title>
+<meta name="description" content="PIXELVERSE: plataforma de minijuegos pixel art retro-futurista. Explora, juega, supera récords y desbloquea logros.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/views.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%2305060e'/%3E%3Crect x='1' y='1' width='2' height='2' fill='%2322e6ff'/%3E%3Crect x='5' y='1' width='2' height='2' fill='%23ff2bd6'/%3E%3Crect x='3' y='3' width='2' height='2' fill='%239dff3c'/%3E%3Crect x='1' y='5' width='2' height='2' fill='%23ffe93c'/%3E%3Crect x='5' y='5' width='2' height='2' fill='%23ff7a2f'/%3E%3C/svg%3E">
+</head>
+<body>
+
+  <div class="boot" id="boot">
+    <div class="boot-mark" id="boot-mark"></div>
+    <div class="boot-logo">PIXEL<span>VERSE</span></div>
+    <div class="boot-bar"><i></i></div>
+    <div class="boot-text">CARGANDO UNIVERSO...</div>
+    <button class="boot-skip" id="boot-skip">ENTRAR ▸</button>
+  </div>
+
+  <canvas id="bg-particles" aria-hidden="true"></canvas>
+  <div class="bg-aura" aria-hidden="true"></div>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="scanlines" id="scanlines" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+
+  <header class="topbar" id="topbar">
+    <a href="#/home" class="brand" aria-label="PIXELVERSE inicio">
+      <span class="brand-mark" id="brand-mark"></span>
+      <span class="brand-text">PIXEL<span>VERSE</span></span>
+    </a>
+    <nav class="mainnav" id="mainnav" aria-label="Navegación principal"></nav>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="btn-search" aria-label="Buscar juegos" title="Buscar ( / )"></button>
+      <a class="icon-btn" href="#/settings" id="btn-settings" aria-label="Configuración" title="Configuración"></a>
+      <a class="avatar-btn" href="#/profile" id="avatar-btn" aria-label="Perfil"></a>
+    </div>
+  </header>
+
+  <main id="app" class="app" role="main"></main>
+
+  <nav class="bottomnav" id="bottomnav" aria-label="Navegación móvil"></nav>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div id="modal-root"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/games.js"></script>
+  <script src="js/games2.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/views.js"></script>
+  <script src="js/play.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

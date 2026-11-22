@@ -1,0 +1,253 @@
+/* PIXELVERSE — data layer: sprites, icons, games, categories, achievements */
+(function () {
+  'use strict';
+
+  const ICONS = {
+    home: [ '...##...', '..####..', '.######.', '########', '.##..##.', '.##..##.', '.##..##.', '........' ],
+    grid: [ '........', '.###.###', '.###.###', '........', '.###.###', '.###.###', '........', '........' ],
+    gamepad: [ '........', '.##..##.', '########', '##.##.##', '##.##.##', '########', '.##..##.', '........' ],
+    trophy: [ '.######.', '#.####.#', '#.####.#', '.######.', '..####..', '...##...', '...##...', '..####..' ],
+    medal: [ '.######.', '##....##', '#..##..#', '#..##..#', '##....##', '.######.', '...##...', '..####..' ],
+    heart: [ '.##..##.', '########', '########', '.######.', '..####..', '...##...', '....#...', '........' ],
+    user: [ '..####..', '..####..', '...##...', '.######.', '########', '##....##', '##....##', '........' ],
+    users: [ '.##..##.', '.##..##.', '........', '.######.', '.#.##.#.', '.######.', '.##..##.', '.##..##.' ],
+    gear: [ '..#..#..', '.######.', '.######.', '##.##.##', '##.##.##', '.######.', '.######.', '..#..#..' ],
+    search: [ '.#####..', '##...##.', '#.....#.', '#.....#.', '##...##.', '.#####.#', '......##', '.......#' ],
+    play: [ '..#.....', '..##....', '..###...', '..####..', '..####..', '..###...', '..##....', '..#.....' ],
+    star: [ '...##...', '...##...', '########', '.######.', '..####..', '.##..##.', '##....##', '........' ],
+    clock: [ '..####..', '.#....#.', '#..#...#', '#..##..#', '#......#', '.#....#.', '..####..', '........' ],
+    fire: [ '...#....', '..##.#..', '..####..', '.######.', '.######.', '########', '.######.', '..####..' ],
+    lock: [ '..####..', '..#..#..', '..####..', '.######.', '.##..##.', '.##..##.', '.######.', '........' ],
+    check: [ '......#.', '.....##.', '....##..', '#..##...', '.##.....', '.#......', '........', '........' ],
+    bolt: [ '...####.', '..####..', '.####...', '######..', '..####..', '.####...', '####....', '.##.....' ],
+    left: [ '......##', '.....##.', '....##..', '...##...', '....##..', '.....##.', '......##', '........' ],
+    right: [ '##......', '.##.....', '..##....', '...##...', '..##....', '.##.....', '##......', '........' ],
+    pause: [ '.##..##.', '.##..##.', '.##..##.', '.##..##.', '.##..##.', '.##..##.', '.##..##.', '........' ],
+    restart: [ '..####..', '.#....#.', '#..##..#', '#..##..#', '#......#', '.#....##', '..#####.', '........' ],
+    close: [ '#.....#.', '.#...#..', '..#.#...', '...#....', '..#.#...', '.#...#..', '#.....#.', '........' ],
+    sound: [ '....#...', '...##..#', '..###..#', '.#####.#', '.#####.#', '..###..#', '...##..#', '....#...' ],
+    music: [ '.....##.', '.....##.', '.....##.', '....##..', '...##...', '..###...', '..##....', '........' ],
+    palette: [ '..####..', '.#....#.', '#..##..#', '#.#..#.#', '#..##..#', '.#....#.', '..####..', '........' ],
+    plus: [ '...#....', '...#....', '...#....', '########', '...#....', '...#....', '...#....', '........' ],
+    brain: [ '..####..', '.######.', '##.##.##', '#.#..#.#', '##.##.##', '.######.', '..####..', '........' ],
+    circuit: [ '.######.', '.#....#.', '.#.##.#.', '.#.##.#.', '.#....#.', '.######.', '..#..#..', '..#..#..' ],
+    flag: [ '.##.....', '.####...', '.######.', '.##.....', '.##.....', '.##.....', '.##.....', '........' ],
+    runner: [ '...##...', '..####..', '...##...', '.######.', '##.##.##', '...##...', '..##.##.', '.##...##' ],
+    blocks: [ '........', '.##..##.', '.##..##.', '........', '.##..##.', '.##..##.', '........', '........' ],
+    skull: [ '.######.', '########', '#.##.##.', '#.##.##.', '########', '.##..##.', '..#..#..', '........' ],
+    shield: [ '.######.', '##....##', '##.##.##', '##.##.##', '##....##', '.######.', '..####..', '........' ],
+    spark: [ '...#....', '.#.#....', '...#..##', '##...#..', '...#....', '.#.#..#.', '...#....', '........' ],
+    expand: [ '##....##', '#......#', '........', '........', '........', '........', '#......#', '##....##' ],
+    down: [ '........', '........', '##....##', '.##..##.', '..####..', '...##...', '........', '........' ]
+  };
+
+  const SPRITES = {
+    shipArt: {
+      palette: { c: '#22e6ff', m: '#ff2bd6', w: '#e9f7ff', y: '#ffe93c' },
+      map: [
+        '................', '.......cc.......', '......cccc......', '......cmmc......',
+        '.....ccmmcc.....', '.....cccccc.....', '....cccccccc....', '...ccwwwwwwcc...',
+        '...cwwwwwwwwc...', '..ccwwwwwwwwcc..', '..cccccccccccc..', '...cccccccccc...',
+        '....cc.cc.cc....', '....m..yy..m....', '...yy..yy..yy...', '..y.y..yy..y.y..'
+      ]
+    },
+    brainArt: {
+      palette: { p: '#ff2bd6', l: '#ff8fe8', c: '#22e6ff' },
+      map: [
+        '................', '....pppppppp....', '..ppllppppllpp..', '.ppllppppppllpp.',
+        '.ppppccccccpppp.', 'ppppccllccccpppp', 'pppccllllccccppp', 'pppccllllccccppp',
+        'ppppccllccccpppp', '.ppppccccccpppp.', '.pppppppppppppp.', '..pppppppppppp..',
+        '...pppppppppp...', '....pppppppp....', '.....pppppp.....', '................'
+      ]
+    },
+    boltArt: {
+      palette: { y: '#ffe93c', o: '#ff7a2f', w: '#fffbe0' },
+      map: [
+        '................', '........yyyy....', '.......yyyyy....', '......yyyyy.....',
+        '.....yyyyy......', '....yyyyy.......', '...yyyyyyyyyy...', '..yyyyyyyyyyy...',
+        '.....yyyyy......', '....yyyyy.......', '...yyyyy........', '..yyyyy.........',
+        '..yyyy..........', '.yyyy...........', '.yyy............', '................'
+      ]
+    },
+    runnerArt: {
+      palette: { c: '#22e6ff', m: '#ff2bd6', w: '#ffffff', k: '#0a0c1c' },
+      map: [
+        '................', '......cccc......', '.....cccccc.....', '.....cwwwwc.....',
+        '.....cwkwwc.....', '.....cwwwwc.....', '......cccc......', '....cccccccc....',
+        '...mccccccccm...', '...mccccccccm...', '....cccccccc....', '....ccc..ccc....',
+        '....cc....cc....', '...cc......cc...', '..cc........cc..', '................'
+      ]
+    },
+    blocksArt: {
+      palette: { c: '#22e6ff', m: '#ff2bd6', y: '#ffe93c', l: '#9dff3c', p: '#9d4dff', o: '#ff7a2f' },
+      map: [
+        '................', '................', '..cccc....yyyy..', '..cccc....yyyy..',
+        '..cccc..mm..mm..', '..cccc..mm..mm..', '..llllllmmllmm..', '..llllllmmllmm..',
+        '..ll..pppppppp..', '..ll..pppppppp..', '..ll..pp..oo....', '..ll..pp..oo....',
+        '..oooooooooooo..', '..oooooooooooo..', '................', '................'
+      ]
+    },
+    alienArt: {
+      palette: { l: '#9dff3c', k: '#0a0c1c', r: '#ff2bd6' },
+      map: [
+        '................', '....llllllll....', '..llllllllllll..', '.llllllllllllll.',
+        '.llllllllllllll.', '.llkkllllllkkll.', '.llkkllllllkkll.', '.llllllllllllll.',
+        '.lllllkkkklllll.', '.llllkrrrrkllll.', '..llllkkkkllll..', '..llllllllllll..',
+        '...llllllllll...', '....llllllll....', '.....llllll.....', '................'
+      ]
+    },
+    chipArt: {
+      palette: { c: '#22e6ff', g: '#9dff3c', k: '#0a0c1c', y: '#ffe93c' },
+      map: [
+        '................', '...kkkkkkkkkk...', '..kkggggggggkk..', '..kgkkkkkkkkgk..',
+        '..kgkcccccckgk..', '..kgkcyyyyckgk..', '..kgkcyyyyckgk..', '..kgkcccccckgk..',
+        '..kgkkkkkkkkgk..', '..kkggggggggkk..', '...kkkkkkkkkk...', '..k..k....k..k..',
+        '.k..k......k..k.', 'k..k........k..k', '................', '................'
+      ]
+    },
+    flagArt: {
+      palette: { c: '#22e6ff', m: '#ff2bd6', k: '#0a0c1c', y: '#ffe93c' },
+      map: [
+        '................', '..kk............', '..kkkkkkkkkk....', '..kkcccccccck...',
+        '..kkcccccccck...', '..kkkkkkkkkk....', '..kk............', '..kk............',
+        '..kk............', '..kk............', '..kk............', '..kk............',
+        '..kk............', '..kk............', '..kk............', '................'
+      ]
+    },
+    robot: {
+      palette: { c: '#22e6ff', m: '#ff2bd6', w: '#e9f7ff', k: '#0a0c1c', y: '#ffe93c' },
+      map: [
+        '................', '....cccccccc....', '...cccccccccc...', '..ccmmmmmmmmcc..',
+        '..ccmmmmmmmmcc..', '..ccwwmmmmwwcc..', '..ccwkmmmmkwcc..', '..ccmmmmmmmmcc..',
+        '...cccccccccc...', '....cmmmmmmc....', '...cccccccccc...', '..ccwwccccwwcc..',
+        '..cc..cccc..cc..', '..cc..c..c..cc..', '......c..c......', '................'
+      ]
+    },
+    ninja: {
+      palette: { k: '#0a0c1c', m: '#ff2bd6', w: '#e9f7ff', c: '#22e6ff' },
+      map: [
+        '................', '....kkkkkkkk....', '...kkkkkkkkkk...', '..kkkkkkkkkkkk..',
+        '..kkmmmmmmmmkk..', '..kkmmmmmmmmkk..', '..kkwkkkkkkwkk..', '..kkwkkkkkkwkk..',
+        '..kkkkkkkkkkkk..', '...kkkkkkkkkk...', '..kkkkkkkkkkkk..', '..kkkkmmmmkkkk..',
+        '...kkkkkkkkkk...', '....kk....kk....', '....kk....kk....', '................'
+      ]
+    },
+    knight: {
+      palette: { c: '#9d4dff', w: '#e9f7ff', y: '#ffe93c', k: '#0a0c1c' },
+      map: [
+        '................', '......cccc......', '.....cccccc.....', '....ccwwwwcc....',
+        '....ccwkwwcc....', '....ccwwwwcc....', '.....cccccc.....', '....cccccccc....',
+        '...cccccccccc...', '..cccccccccccc..', '..ccyyccccyycc..', '..cccccccccccc..',
+        '...cccccccccc...', '....cc....cc....', '....cc....cc....', '................'
+      ]
+    }
+  };
+
+  const CATEGORIES = [
+    { id: 'accion', name: 'Acción', icon: 'bolt', color: '#ff7a2f', desc: 'Reflejos y adrenalina' },
+    { id: 'arcade', name: 'Arcade', icon: 'gamepad', color: '#22e6ff', desc: 'Clásicos infinitos' },
+    { id: 'logica', name: 'Lógica', icon: 'circuit', color: '#9dff3c', desc: 'Engaña a tu mente' },
+    { id: 'memoria', name: 'Memoria', icon: 'brain', color: '#ff2bd6', desc: 'Recuerda cada patrón' },
+    { id: 'velocidad', name: 'Velocidad', icon: 'bolt', color: '#ffe93c', desc: 'Más rápido que el reloj' },
+    { id: 'estrategia', name: 'Estrategia', icon: 'flag', color: '#9d4dff', desc: 'Piensa antes de actuar' },
+    { id: 'plataformas', name: 'Plataformas', icon: 'runner', color: '#22e6ff', desc: 'Salta y corre' },
+    { id: 'supervivencia', name: 'Supervivencia', icon: 'skull', color: '#9dff3c', desc: 'Aguanta hasta el final' },
+    { id: 'puzzle', name: 'Puzzle', icon: 'blocks', color: '#ff7a2f', desc: 'Encaja las piezas' }
+  ];
+
+  const GAMES = [
+    {
+      id: 'nova', title: 'NOVA STRIKE', tagline: 'La última nave contra una invasión infinita.',
+      desc: 'El sector 7 ha caído. Eres el piloto de la Nova-9, la única nave capaz de atravesar la tormenta de asteroides y detener el enjambre. Esquiva, dispara y encadena destrucciones para sobrevivir 60 segundos de caos neón.',
+      categories: ['arcade', 'accion'], color: '#22e6ff', color2: '#ff2bd6', sprite: 'shipArt',
+      difficulty: 'Media', diff: 2, rating: 4.8, plays: 128400, released: '2026-09-14',
+      featured: true, badge: 'DESTACADO', controls: ['← → / A D — mover', 'ESPACIO / CLIC — disparar', 'P — pausa'],
+      tip: 'Mantén el disparo pulsado y elimina primero a los enemigos grandes.'
+    },
+    {
+      id: 'memory', title: 'MEMORY GRID', tagline: 'Encuentra las parejas antes de que el sistema se corrompa.',
+      desc: 'Una matriz de datos ha perdido su sincronización. Voltea los nodos y empareja los símbolos para restaurar el núcleo. Cada error consume tiempo; cada acierto estabiliza la red. ¿Podrás recordar el patrón completo?',
+      categories: ['memoria', 'logica'], color: '#ff2bd6', color2: '#9d4dff', sprite: 'brainArt',
+      difficulty: 'Fácil', diff: 1, rating: 4.6, plays: 96400, released: '2026-08-02',
+      featured: true, badge: 'CLÁSICO', controls: ['CLIC — voltear nodo', 'Encuentra las 8 parejas', 'P — pausa'],
+      tip: 'Empieza por las esquinas: son las posiciones más fáciles de recordar.'
+    },
+    {
+      id: 'hyperclick', title: 'HYPER CLICK', tagline: 'Velocidad pura. Un objetivo. Treinta segundos.',
+      desc: 'El reactor necesita pulsos de energía precisos. Golpea los orbes luminosos, evita las bombas rojas y mantén el combo para multiplicar tu puntuación antes de que el tiempo llegue a cero.',
+      categories: ['velocidad', 'accion'], color: '#ffe93c', color2: '#ff7a2f', sprite: 'boltArt',
+      difficulty: 'Media', diff: 2, rating: 4.7, plays: 142800, released: '2026-10-01',
+      featured: true, badge: 'POPULAR', controls: ['CLIC / TAP — golpear orbe', 'Evita los orbes rojos', 'Encadena para subir el combo'],
+      tip: 'No persigas cada orbe: prioriza los que están cerca de tu cursor.'
+    },
+    {
+      id: 'runner', title: 'PIXEL RUNNER', tagline: 'Corre sin fin por la autopista de datos.',
+      desc: 'La ciudad sintética se desmorona bajo tus pies. Salta los obstáculos, acelera y aguanta todo lo que puedas. La distancia es tu única salida y cada segundo cuenta.',
+      categories: ['plataformas', 'arcade'], color: '#9dff3c', color2: '#22e6ff', sprite: 'runnerArt',
+      difficulty: 'Media', diff: 2, rating: 4.5, plays: 87500, released: '2026-07-19',
+      featured: false, badge: 'NUEVO', controls: ['ESPACIO / ↑ / CLIC — saltar', 'La velocidad aumenta con la distancia', 'P — pausa'],
+      tip: 'Salta tarde: la altura del salto es fija, pero el momento lo es todo.'
+    },
+    {
+      id: 'blocks', title: 'BLOCK CASCADE', tagline: 'Encaja las piezas. Limpia líneas. No colapses.',
+      desc: 'Piezas de energía caen desde la red. Rótalas, encájalas y completa líneas para liberar el núcleo. Cada nivel acelera la caída; un solo bloque mal colocado puede terminar la partida.',
+      categories: ['puzzle', 'logica'], color: '#ff7a2f', color2: '#ffe93c', sprite: 'blocksArt',
+      difficulty: 'Difícil', diff: 3, rating: 4.9, plays: 156200, released: '2026-06-11',
+      featured: true, badge: 'TOP RATED', controls: ['← → — mover', '↑ — rotar', '↓ — bajar', 'ESPACIO — caída instantánea'],
+      tip: 'Deja siempre una columna libre para las piezas largas.'
+    },
+    {
+      id: 'survivor', title: 'VOID SURVIVOR', tagline: 'Sobrevive 60 segundos al vacío que devora todo.',
+      desc: 'Atrapado en una simulación corrupta, tu única defensa es moverte. Las criaturas del vacío te rodean y tu arma dispara sola al enemigo más cercano. Aguanta sesenta segundos y escapa.',
+      categories: ['supervivencia', 'accion'], color: '#9dff3c', color2: '#ff2bd6', sprite: 'alienArt',
+      difficulty: 'Difícil', diff: 3, rating: 4.7, plays: 73300, released: '2026-10-08',
+      featured: false, badge: 'NUEVO', controls: ['WASD / FLECHAS — mover', 'Disparo automático', 'P — pausa'],
+      tip: 'Muévete en círculos amplios: los enemigos se agrupan y se vuelven predecibles.'
+    },
+    {
+      id: 'circuit', title: 'CIRCUIT LOGIC', tagline: 'Restaura la red encendiendo todos los nodos.',
+      desc: 'Un pulso corrupto ha apagado la red de energía. Cada nodo que activas altera también a sus vecinos. Encuentra la secuencia correcta y devuelve la luz al sistema antes de que se agote el tiempo.',
+      categories: ['logica', 'puzzle'], color: '#22e6ff', color2: '#9dff3c', sprite: 'chipArt',
+      difficulty: 'Difícil', diff: 3, rating: 4.6, plays: 61800, released: '2026-09-28',
+      featured: false, badge: 'MENTAL', controls: ['CLIC — activar nodo', 'Activa los 5 vecinos en cruz', 'Objetivo: encender todos'],
+      tip: 'Resuelve desde las esquinas hacia el centro; los cambios se propagan.'
+    },
+    {
+      id: 'commander', title: 'GRID COMMANDER', tagline: 'Conquista el tablero antes que la IA.',
+      desc: 'Dos inteligencias compiten por el control de la cuadrícula. Reclama celdas, captura nodos de energía y bloquea a la IA. Al llenarse el tablero, quien controle más energía gana la partida.',
+      categories: ['estrategia', 'logica'], color: '#9d4dff', color2: '#22e6ff', sprite: 'flagArt',
+      difficulty: 'Media', diff: 2, rating: 4.4, plays: 52900, released: '2026-08-21',
+      featured: false, badge: 'TÁCTICO', controls: ['CLIC — reclamar celda', 'Los nodos amarillos valen doble', 'La IA responde tras cada turno'],
+      tip: 'Corta las líneas de la IA antes de expandirte: el territorio vale más que la cantidad.'
+    }
+  ];
+
+  const ACHIEVEMENTS = [
+    { id: 'first', title: 'PRIMER SALTO', desc: 'Juega tu primer minijuego.', icon: 'play', color: '#22e6ff', xp: 60 },
+    { id: 'explorer', title: 'EXPLORADOR', desc: 'Descubre 5 juegos distintos.', icon: 'grid', color: '#9dff3c', xp: 90 },
+    { id: 'score1000', title: 'PUNTUACIÓN MAESTRA', desc: 'Consigue 1.000 puntos en un juego.', icon: 'star', color: '#ffe93c', xp: 120 },
+    { id: 'score5000', title: 'LEYENDA', desc: 'Consigue 5.000 puntos en un juego.', icon: 'trophy', color: '#ff7a2f', xp: 250 },
+    { id: 'collector', title: 'COLECCIONISTA', desc: 'Guarda 3 juegos en favoritos.', icon: 'heart', color: '#ff2bd6', xp: 80 },
+    { id: 'survivor', title: 'SUPERVIVIENTE', desc: 'Completa una partida de Void Survivor.', icon: 'skull', color: '#9dff3c', xp: 180 },
+    { id: 'circuit', title: 'INGENIERO', desc: 'Resuelve Circuit Logic.', icon: 'circuit', color: '#22e6ff', xp: 180 },
+    { id: 'memory', title: 'MEMORIA DE ACERO', desc: 'Completa Memory Grid.', icon: 'brain', color: '#ff2bd6', xp: 150 },
+    { id: 'combo10', title: 'COMBO x10', desc: 'Alcanza un combo x10 en Hyper Click.', icon: 'bolt', color: '#ffe93c', xp: 140 },
+    { id: 'level5', title: 'NIVEL 5', desc: 'Alcanza el nivel 5 de jugador.', icon: 'shield', color: '#9d4dff', xp: 200 },
+    { id: 'marathon', title: 'MARATONISTA', desc: 'Juega 10 partidas en total.', icon: 'clock', color: '#ff7a2f', xp: 160 },
+    { id: 'perfectionist', title: 'PERFECCIONISTA', desc: 'Supera 3.000 puntos en 3 juegos.', icon: 'medal', color: '#22e6ff', xp: 300 }
+  ];
+
+  const NAMES = [
+    'NEONFOX', 'BYTEBLADE', 'GLITCHKING', 'PIXELWOLF', 'CYBERCAT', 'VOIDWALKER', 'LASERDUDE', 'MEGABYTE',
+    'SYNTHRIDER', 'ARCADE_ACE', 'NANONINJA', 'QUANTUM', 'STARDUST', 'HEXAGON', 'OVERDRIVE', 'ROBOCOP_X',
+    'CRYPTIC', 'FLUX', 'TURBO', 'ZEROG', 'PIXELPUNK', 'NEONRAIN', 'BITCRUSHER', 'GLITCH', 'SHADOW',
+    'VECTOR', 'CIRCUIT', 'PLASMA', 'NEBULA', 'CHRONO', 'MATRIX', 'ECHO', 'NOVA', 'ORBIT', 'SPECTRE',
+    'TITAN', 'ULTRA', 'VORTEX', 'WRAITH', 'XENON'
+  ];
+
+  const LEVEL_TITLES = [
+    'INICIADO', 'APRENDIZ', 'PILOTO', 'CAZADOR', 'VETERANO', 'ÉLITE', 'MAESTRO', 'LEYENDA', 'MITO', 'DIOS PIXEL'
+  ];
+
+  window.PV_DATA = { ICONS, SPRITES, CATEGORIES, GAMES, ACHIEVEMENTS, NAMES, LEVEL_TITLES };
+})();
