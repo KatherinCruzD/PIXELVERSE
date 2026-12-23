@@ -1,7 +1,7 @@
 /* PIXELVERSE — minigames part 1: Nova Strike, Memory Grid, Hyper Click, Pixel Runner */
 (function () {
   'use strict';
-  const D = window.PV_DATA, ART = window.PV_ART;
+  const ART = window.PV_ART;
   const GAMES = (window.PV_GAMES = window.PV_GAMES || {});
   const K = (window.PV_GAMEKIT = {});
 
@@ -26,11 +26,6 @@
   }
   K.pointer = pointer;
 
-  function glow(ctx, color, blur) {
-    ctx.shadowColor = color;
-    ctx.shadowBlur = blur;
-  }
-
   /* ============================================================
      NOVA STRIKE
      ============================================================ */
@@ -53,7 +48,7 @@
     api.setScore(0); api.setLives(3); api.setTime(60);
 
     function shoot() {
-      if (cooldown > 0) return;
+      if (cooldown > 0 || ended) return;
       cooldown = 0.14;
       bullets.push({ x: px, y: py - 30, vy: -680 });
       api.beep('shoot');
@@ -63,6 +58,7 @@
         const a = Math.random() * Math.PI * 2, s = rand(40, 260);
         parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.25, 0.7), max: 0.7, color, sz: rand(2, 5) });
       }
+      if (parts.length > 160) parts.splice(0, parts.length - 160);
     }
     function spawnEnemy() {
       const heavy = elapsed > 16 && Math.random() < 0.3;
@@ -82,8 +78,11 @@
       ended = true; cancelAnimationFrame(raf); api.end(score, { win });
     }
 
+    const MOVE_KEYS = ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'];
     window.addEventListener('keydown', e => {
       keys[e.code] = true;
+      /* Keyboard takes over from pointer steering so both inputs never fight. */
+      if (MOVE_KEYS.includes(e.code)) targetX = null;
       if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
     }, { signal: ac.signal });
     window.addEventListener('keyup', e => { keys[e.code] = false; }, { signal: ac.signal });
@@ -92,7 +91,7 @@
       const p = pointer(c, W, H, e); targetX = p.x; shooting = true; shoot(); e.preventDefault();
     }, { signal: ac.signal });
     window.addEventListener('pointerup', () => { shooting = false; }, { signal: ac.signal });
-    c.addEventListener('pointerleave', () => { shooting = false; }, { signal: ac.signal });
+    c.addEventListener('pointerleave', () => { shooting = false; targetX = null; }, { signal: ac.signal });
 
     function update(dt) {
       elapsed += dt;
@@ -163,20 +162,23 @@
         ctx.fillRect(s.x, s.y, s.z < 1.4 ? 1 : 2, s.z < 1.4 ? 1 : 2);
       }
       ctx.strokeStyle = 'rgba(34,230,255,.06)'; ctx.lineWidth = 1;
-      for (let x = 0; x <= W; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-      for (let y = 0; y <= H; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 80) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+      for (let y = 0; y <= H; y += 80) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+      ctx.stroke();
 
       for (const e of enemies) ART.drawSprite(ctx, 'alienArt', e.x - 8 * e.scale, e.y - 8 * e.scale, e.scale);
       ART.drawSprite(ctx, 'shipArt', px - 8 * 2.5, py - 8 * 2.5, 2.5);
 
-      glow(ctx, '#22e6ff', 14);
+      /* Lightweight layered-rect glow instead of ctx.shadowBlur per bullet. */
       for (const b of bullets) {
-        ctx.fillStyle = '#bff8ff';
-        ctx.fillRect(b.x - 3, b.y, 6, 16);
+        ctx.fillStyle = 'rgba(34,230,255,.18)';
+        ctx.fillRect(b.x - 7, b.y - 3, 14, 24);
         ctx.fillStyle = 'rgba(34,230,255,.5)';
         ctx.fillRect(b.x - 5, b.y + 4, 10, 10);
+        ctx.fillStyle = '#bff8ff';
+        ctx.fillRect(b.x - 3, b.y, 6, 16);
       }
-      ctx.shadowBlur = 0;
       for (const p of parts) {
         ctx.globalAlpha = Math.max(0, p.life / p.max);
         ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.sz, p.sz);
@@ -190,8 +192,11 @@
     function frame(now) {
       if (ended) return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      if (!api.paused) update(dt);
-      draw();
+      if (!api.paused) {
+        update(dt);
+        if (ended) return;
+        draw();
+      }
       raf = requestAnimationFrame(frame);
     }
     raf = requestAnimationFrame(frame);
@@ -215,7 +220,7 @@
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
 
     container.innerHTML = `<div class="mem-board"><div class="mem-grid">${deck.map((s, i) =>
-      `<button class="mem-card" data-i="${i}" aria-label="Nodo ${i + 1}">
+      `<button class="mem-card" data-i="${i}" aria-label="Nodo ${i + 1}, boca abajo" aria-pressed="false">
         <span class="mem-inner">
           <span class="mem-face mem-back"></span>
           <span class="mem-face mem-front" style="color:${s.c}">${ART.icon(s.k, 40)}</span>
@@ -224,11 +229,17 @@
 
     const board = container.querySelector('.mem-grid');
     let first = null, lock = false, matched = 0, elapsed = 0, score = 0, ended = false;
-    const timers = [];
+    let flipBack = null; // { a, b, remaining } — pausable mismatch delay
+    let lastTick = performance.now();
     api.setScore(0); api.setTime(90);
 
+    function flip(card, up) {
+      card.classList.toggle('flipped', up);
+      card.setAttribute('aria-pressed', String(up));
+    }
+
     function end(win) {
-      if (ended) return; ended = true; timers.forEach(clearTimeout);
+      if (ended) return; ended = true; clearInterval(tick);
       const left = Math.max(0, Math.ceil(90 - elapsed));
       api.end(score + (win ? left * 10 : 0), { win });
     }
@@ -238,33 +249,51 @@
       if (!card || ended || lock || api.paused) return;
       const idx = +card.dataset.i;
       if (card.classList.contains('flipped') || card.classList.contains('matched')) return;
-      card.classList.add('flipped');
+      flip(card, true);
       api.beep('click');
       if (!first) { first = { card, pair: deck[idx].pair }; return; }
       if (first.card === card) return;
       if (first.pair === deck[idx].pair) {
         first.card.classList.add('matched'); card.classList.add('matched');
+        first.card.disabled = true; card.disabled = true;
+        first.card.setAttribute('aria-label', 'Nodo emparejado');
+        card.setAttribute('aria-label', 'Nodo emparejado');
         matched++; score = matched * 120; api.setScore(score);
-        first = null; api.beep('coin');
+        api.beep('coin');
         if (matched === 8) { api.setStatus('¡COMPLETADO!'); end(true); }
+        else { api.setStatus('PAREJA ' + matched + '/8'); first = null; }
       } else {
         lock = true; api.beep('bad');
-        timers.push(setTimeout(() => {
-          first.card.classList.remove('flipped'); card.classList.remove('flipped');
-          first = null; lock = false;
-        }, 700));
+        flipBack = { a: first.card, b: card, remaining: 0.7 };
       }
     }
     board.addEventListener('click', onCard);
 
+    /* Real delta clock: throttling in background tabs does not freeze or fast-forward time. */
     const tick = setInterval(() => {
+      const now = performance.now();
+      const dt = Math.min(1, (now - lastTick) / 1000);
+      lastTick = now;
       if (ended || api.paused) return;
-      elapsed += 0.25;
+      elapsed += dt;
+      if (flipBack) {
+        flipBack.remaining -= dt;
+        if (flipBack.remaining <= 0) {
+          flip(flipBack.a, false);
+          flip(flipBack.b, false);
+          flipBack = null; first = null; lock = false;
+        }
+      }
       api.setTime(Math.max(0, Math.ceil(90 - elapsed)));
       if (elapsed >= 90) end(false);
-    }, 250);
+    }, 100);
 
-    return { destroy() { ended = true; clearInterval(tick); timers.forEach(clearTimeout); board.removeEventListener('click', onCard); } };
+    return {
+      destroy() {
+        ended = true; clearInterval(tick); board.removeEventListener('click', onCard);
+        flipBack = null; first = null;
+      }
+    };
   };
 
   /* ============================================================
@@ -275,10 +304,10 @@
     api.setStatus('GOLPEA LOS ORBES');
     container.innerHTML = '<div class="click-arena"></div>';
     const arena = container.querySelector('.click-arena');
-    let score = 0, combo = 0, elapsed = 0, spawnAcc = 0.35, ended = false, comboBest = 0;
+    let score = 0, combo = 0, elapsed = 0, spawnAcc = 0.35, ended = false, lastTick = performance.now();
     const targets = [];
-    const timers = [];
-    api.setScore(0); api.setTime(30); api.setCombo(1);
+    const timers = new Set();
+    api.setScore(0); api.setTime(30); api.setCombo(0);
 
     function pop(x, y, text, color) {
       const el = document.createElement('div');
@@ -286,7 +315,8 @@
       el.textContent = text;
       el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.color = color;
       arena.appendChild(el);
-      timers.push(setTimeout(() => el.remove(), 800));
+      const id = setTimeout(() => { timers.delete(id); el.remove(); }, 800);
+      timers.add(id);
     }
     function removeTarget(t) {
       const i = targets.indexOf(t);
@@ -311,7 +341,7 @@
           score = Math.max(0, score - 120); combo = 0;
           api.beep('bad'); pop(x, y, '-120', '#ff5c7a');
         } else {
-          combo++; comboBest = Math.max(comboBest, combo);
+          combo++;
           const pts = 40 + combo * 10;
           score += pts; api.beep('coin'); pop(x, y, '+' + pts, '#22e6ff');
           if (combo >= 10) api.achievement('combo10');
@@ -329,10 +359,13 @@
     });
 
     const tick = setInterval(() => {
+      const now = performance.now();
+      const dt = Math.min(1, (now - lastTick) / 1000);
+      lastTick = now;
       if (ended || api.paused) return;
-      elapsed += 0.08;
+      elapsed += dt;
       api.setTime(Math.max(0, Math.ceil(30 - elapsed)));
-      spawnAcc -= 0.08;
+      spawnAcc -= dt;
       if (spawnAcc <= 0) { spawnAcc = Math.max(0.3, 0.62 - elapsed * 0.009); spawn(); }
       for (let i = targets.length - 1; i >= 0; i--) {
         const t = targets[i];
@@ -341,10 +374,21 @@
           removeTarget(t);
         }
       }
-      if (elapsed >= 30) { ended = true; clearInterval(tick); api.end(score, { win: score >= 1200 }); }
-    }, 80);
+      if (elapsed >= 30) {
+        ended = true; clearInterval(tick);
+        targets.slice().forEach(removeTarget);
+        api.end(score, { win: score >= 1200 });
+      }
+    }, 50);
 
-    return { destroy() { ended = true; clearInterval(tick); timers.forEach(clearTimeout); arena.innerHTML = ''; } };
+    return {
+      destroy() {
+        ended = true; clearInterval(tick);
+        timers.forEach(id => clearTimeout(id)); timers.clear();
+        targets.slice().forEach(removeTarget);
+        arena.innerHTML = '';
+      }
+    };
   };
 
   /* ============================================================
@@ -378,7 +422,11 @@
     }
 
     window.addEventListener('keydown', e => {
-      if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) { e.preventDefault(); jump(); }
+      if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) {
+        if (e.target && e.target.matches && e.target.matches('input,textarea,select')) return;
+        e.preventDefault();
+        if (!e.repeat) jump();
+      }
     }, { signal: ac.signal });
     c.addEventListener('pointerdown', e => { e.preventDefault(); jump(); }, { signal: ac.signal });
 
@@ -436,20 +484,25 @@
         ctx.fillRect(x + b.w - 14, groundY - b.h + 20, 5, 5);
         ctx.fillStyle = 'rgba(34,230,255,.07)';
       }
-      // ground
+      // ground (layered stroke glow instead of shadowBlur)
       ctx.fillStyle = '#060813'; ctx.fillRect(0, groundY, W, H - groundY);
-      glow(ctx, '#9dff3c', 16); ctx.strokeStyle = '#9dff3c'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(W, groundY); ctx.stroke(); ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(157,255,60,.2)'; ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(W, groundY); ctx.stroke();
+      ctx.strokeStyle = '#9dff3c'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(W, groundY); ctx.stroke();
       ctx.strokeStyle = 'rgba(157,255,60,.16)'; ctx.lineWidth = 1;
-      for (let x = -(distance % 60); x < W; x += 60) { ctx.beginPath(); ctx.moveTo(x, groundY); ctx.lineTo(x - 30, H); ctx.stroke(); }
+      ctx.beginPath();
+      for (let x = -(distance % 60); x < W; x += 60) { ctx.moveTo(x, groundY); ctx.lineTo(x - 30, H); }
+      ctx.stroke();
 
       for (const o of obstacles) {
-        glow(ctx, '#ff2bd6', 18);
-        ctx.fillStyle = '#ff2bd6'; ctx.fillRect(o.x, groundY - o.h, o.w, o.h);
-        ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(o.x + 3, groundY - o.h + 3, o.w - 6, 4);
-        ctx.shadowBlur = 0;
+        const top = groundY - o.h;
+        ctx.fillStyle = 'rgba(255,43,214,.22)';
+        ctx.fillRect(o.x - 4, top - 4, o.w + 8, o.h + 4);
+        ctx.fillStyle = '#ff2bd6'; ctx.fillRect(o.x, top, o.w, o.h);
+        ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(o.x + 3, top + 3, o.w - 6, 4);
         ctx.fillStyle = 'rgba(5,6,15,.45)';
-        for (let y = groundY - o.h + 10; y < groundY; y += 12) ctx.fillRect(o.x + 4, y, o.w - 8, 3);
+        for (let y = top + 10; y < groundY; y += 12) ctx.fillRect(o.x + 4, y, o.w - 8, 3);
       }
       for (const p of parts) { ctx.globalAlpha = Math.max(0, p.life / 0.4); ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.sz, p.sz); }
       ctx.globalAlpha = 1;
@@ -462,8 +515,11 @@
     function frame(now) {
       if (ended) return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      if (!api.paused) update(dt);
-      draw();
+      if (!api.paused) {
+        update(dt);
+        if (ended) return;
+        draw();
+      }
       raf = requestAnimationFrame(frame);
     }
     raf = requestAnimationFrame(frame);

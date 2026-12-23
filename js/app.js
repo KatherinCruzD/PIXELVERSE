@@ -1,9 +1,9 @@
 /* PIXELVERSE — router & app bootstrap */
 (function () {
   'use strict';
-  const PV = window.PV, D = PV.D;
+  const PV = window.PV;
   const app = document.getElementById('app');
-  let currentRoute = 'home';
+  let enterToken = 0;
 
   const renderers = {
     home: () => PV.views.home(),
@@ -15,7 +15,9 @@
     achievements: () => PV.views.achievements(),
     ranking: () => PV.views.ranking(),
     favorites: () => PV.views.favorites(),
-    settings: () => PV.views.settings()
+    settings: () => PV.views.settings(),
+    rooms: () => PV.views.rooms(),
+    room: code => PV.views.room(code)
   };
 
   const TITLES = {
@@ -26,13 +28,15 @@
     achievements: 'Logros — PIXELVERSE',
     ranking: 'Ranking — PIXELVERSE',
     favorites: 'Favoritos — PIXELVERSE',
-    settings: 'Configuración — PIXELVERSE'
+    settings: 'Configuración — PIXELVERSE',
+    rooms: 'Salas multijugador — PIXELVERSE',
+    room: 'Sala — PIXELVERSE'
   };
 
   function parseHash() {
     const h = location.hash.replace(/^#\/?/, '');
     const parts = h.split('/');
-    return { name: parts[0] || 'home', param: parts[1] || null };
+    return { name: parts[0] || 'home', param: parts[1] ? decodeURIComponent(parts[1]) : null };
   }
 
   function route() {
@@ -42,12 +46,12 @@
     const res = renderers[key](param);
 
     app.innerHTML = res.html;
+    /* Restart the enter animation without forcing a synchronous reflow. */
+    const token = ++enterToken;
     app.classList.remove('view-enter');
-    void app.offsetWidth;
-    app.classList.add('view-enter');
+    requestAnimationFrame(() => { if (token === enterToken) app.classList.add('view-enter'); });
 
     PV.setActiveNav(key);
-    currentRoute = key;
 
     const g = PV.gameById(param);
     if (key === 'game' && g) document.title = g.title + ' — PIXELVERSE';
@@ -81,7 +85,9 @@
       PV.sfx('click');
       if (location.hash === '#/browse') {
         e.preventDefault();
-        route();
+        /* In-place filter instead of a full route re-render. */
+        if (PV.views._browseApplyCat) PV.views._browseApplyCat(id);
+        else route();
       }
     }
   });

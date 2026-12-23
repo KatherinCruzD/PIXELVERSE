@@ -283,6 +283,7 @@
   box-shadow:0 30px 80px rgba(0,0,0,.7),0 0 60px color-mix(in srgb,var(--g1) 16%,transparent); animation:modalIn .4s cubic-bezier(.2,.8,.2,1); }
 .result-kicker{ font-family:var(--font-pixel); font-size:9px; letter-spacing:.18em; color:var(--g1); }
 .result-kicker.lose{ color:#ff5c7a; }
+.result-kicker.draw{ color:#ffe93c; }
 .result-score{ font-family:var(--font-pixel); font-size:clamp(30px,7vw,58px); line-height:1.2; margin-top:12px;
   background:linear-gradient(100deg,#fff,var(--g1) 70%,var(--g2)); -webkit-background-clip:text; background-clip:text; color:transparent;
   filter:drop-shadow(0 0 26px color-mix(in srgb,var(--g1) 40%,transparent)); }
@@ -381,13 +382,13 @@
 /* ---------- bottom nav ---------- */
 .bottomnav{ display:none; }
 @media (max-width:900px){
-  .bottomnav{ position:fixed; left:0; right:0; bottom:0; z-index:300; display:grid; grid-template-columns:repeat(6,1fr);
+  .bottomnav{ position:fixed; left:0; right:0; bottom:0; z-index:300; display:grid; grid-template-columns:repeat(7,1fr);
     padding:6px 4px calc(6px + env(safe-area-inset-bottom)); background:rgba(5,6,14,.96);
     -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); border-top:1px solid var(--line); }
   .bottomnav::before{ content:''; position:absolute; left:0; right:0; top:-1px; height:1px;
     background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--a1) 50%,transparent),color-mix(in srgb,var(--a2) 50%,transparent),transparent); }
-  .bn-link{ display:flex; flex-direction:column; align-items:center; gap:4px; padding:7px 2px; border-radius:6px;
-    color:var(--dim); font-size:8.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; transition:.18s; }
+  .bn-link{ display:flex; flex-direction:column; align-items:center; gap:4px; padding:7px 1px; border-radius:6px; min-width:0;
+    color:var(--dim); font-size:8px; font-weight:700; letter-spacing:.02em; text-transform:uppercase; transition:.18s; }
   .bn-link .icon{ width:19px; height:19px; }
   .bn-link.active{ color:var(--a1); background:color-mix(in srgb,var(--a1) 8%,transparent); text-shadow:0 0 12px var(--a1); }
   .bn-link.active .icon{ filter:drop-shadow(0 0 8px var(--a1)); }

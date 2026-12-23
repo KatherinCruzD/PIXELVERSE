@@ -1,11 +1,9 @@
 /* PIXELVERSE — minigames part 2: Block Cascade, Void Survivor, Circuit Logic, Grid Commander */
 (function () {
   'use strict';
-  const D = window.PV_DATA, ART = window.PV_ART, K = window.PV_GAMEKIT;
+  const ART = window.PV_ART, K = window.PV_GAMEKIT;
   const GAMES = (window.PV_GAMES = window.PV_GAMES || {});
   const rand = K.rand, clamp = K.clamp, setupCanvas = K.setupCanvas, pointer = K.pointer;
-
-  function glow(ctx, color, blur) { ctx.shadowColor = color; ctx.shadowBlur = blur; }
 
   /* ============================================================
      BLOCK CASCADE
@@ -25,13 +23,24 @@
       L: { m: [[0, 0, 1], [1, 1, 1]], c: '#ff7a2f' }
     };
     const TYPES = Object.keys(SHAPES);
+    const FONT = '"Press Start 2P", "Courier New", monospace';
     const bg = ctx.createLinearGradient(0, 0, W, H);
     bg.addColorStop(0, '#070a1c'); bg.addColorStop(1, '#04050f');
 
-    let grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
-    let piece = null, nextType = TYPES[Math.floor(Math.random() * TYPES.length)];
+    /* 7-bag randomizer: every group of 7 pieces contains each tetromino once. */
+    let bag = [];
+    function nextFromBag() {
+      if (!bag.length) {
+        bag = TYPES.slice();
+        for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+      }
+      return bag.pop();
+    }
+
+    const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    let piece = null, nextType = nextFromBag();
     let score = 0, lines = 0, level = 1, dropAcc = 0, elapsed = 0, ended = false, raf = 0, last = performance.now();
-    let clearing = [], clearTimer = 0;
+    let clearing = [], clearTimer = 0, dirty = true;
 
     function newPiece(type) {
       const s = SHAPES[type];
@@ -51,61 +60,70 @@
     function rotate(m) { return m[0].map((_, i) => m.map(r => r[i]).reverse()); }
     function spawn() {
       piece = newPiece(nextType);
-      nextType = TYPES[Math.floor(Math.random() * TYPES.length)];
-      dropAcc = 0;
-      if (collides(piece, 0, 0)) { ended = true; cancelAnimationFrame(raf); api.end(score, { win: false }); }
+      nextType = nextFromBag();
+      dropAcc = 0; dirty = true;
+      if (collides(piece, 0, 0)) {
+        ended = true; piece = null; cancelAnimationFrame(raf);
+        api.end(score, { win: false });
+      }
     }
     function lock() {
+      if (!piece || ended) return;
       piece.mat.forEach((row, y) => row.forEach((v, x) => {
         if (v && piece.y + y >= 0) grid[piece.y + y][piece.x + x] = piece.color;
       }));
+      piece = null;
       const full = [];
       for (let y = 0; y < ROWS; y++) if (grid[y].every(Boolean)) full.push(y);
+      dirty = true;
       if (full.length) {
+        /* No active piece while lines are flashing: blocks moves, drops and rotations. */
         clearing = full; clearTimer = 0.22;
+        const pts = [0, 100, 300, 500, 800][Math.min(full.length, 4)] * level;
+        score += pts; lines += full.length;
+        level = 1 + Math.floor(lines / 10);
+        api.setScore(score); api.setStatus('NIVEL ' + level);
         api.beep('clear');
       } else {
         spawn();
       }
-      if (full.length) {
-        const pts = [0, 100, 300, 500, 800][full.length] * level;
-        score += pts; lines += full.length;
-        level = 1 + Math.floor(lines / 10);
-        api.setScore(score); api.setStatus('NIVEL ' + level);
-        api.beep('coin');
-      }
     }
     function finishClear() {
-      clearing.sort((a, b) => a - b).forEach(y => { grid.splice(y, 1); grid.unshift(Array(COLS).fill(null)); });
+      clearing.slice().sort((a, b) => a - b).forEach(y => { grid.splice(y, 1); grid.unshift(Array(COLS).fill(null)); });
       clearing = [];
       spawn();
+      dirty = true;
     }
     function move(dx, dy) {
-      if (!piece || ended || api.paused) return;
-      if (!collides(piece, dx, dy)) piece.x += dx, piece.y += dy;
+      if (!piece || ended || api.paused || clearing.length) return;
+      if (!collides(piece, dx, dy)) { piece.x += dx; piece.y += dy; dirty = true; }
       else if (dy > 0) lock();
     }
     function hardDrop() {
-      if (!piece || ended || api.paused) return;
+      if (!piece || ended || api.paused || clearing.length) return;
       let d = 0;
       while (!collides(piece, 0, d + 1)) d++;
       piece.y += d; score += d * 2; api.setScore(score); lock();
     }
     function doRotate() {
-      if (!piece || ended || api.paused) return;
+      if (!piece || ended || api.paused || clearing.length) return;
       const nm = rotate(piece.mat);
       for (const k of [0, -1, 1, -2, 2]) {
-        if (!collides(piece, k, 0, nm)) { piece.mat = nm; piece.x += k; api.beep('click'); return; }
+        if (!collides(piece, k, 0, nm)) { piece.mat = nm; piece.x += k; api.beep('click'); dirty = true; return; }
       }
     }
 
     window.addEventListener('keydown', e => {
-      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+        const t = e.target;
+        if (t && t.matches && t.matches('input,textarea,select')) return;
+        e.preventDefault();
+      }
       if (e.code === 'ArrowLeft') move(-1, 0);
       else if (e.code === 'ArrowRight') move(1, 0);
       else if (e.code === 'ArrowDown') move(0, 1);
-      else if (e.code === 'ArrowUp') doRotate();
-      else if (e.code === 'Space') hardDrop();
+      else if (e.code === 'ArrowUp') { if (!e.repeat) doRotate(); }
+      else if (e.code === 'Space') { if (!e.repeat) hardDrop(); }
     }, { signal: ac.signal });
 
     function cellDraw(x, y, color, alpha) {
@@ -135,14 +153,21 @@
       ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
       // side grid decor
       ctx.strokeStyle = 'rgba(34,230,255,.05)'; ctx.lineWidth = 1;
-      for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      ctx.beginPath();
+      for (let x = 0; x < W; x += 40) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+      ctx.stroke();
       // board
       ctx.fillStyle = '#060814'; ctx.fillRect(OX, OY, COLS * CELL, ROWS * CELL);
       ctx.strokeStyle = 'rgba(120,140,255,.14)';
-      for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(OX + x * CELL, OY); ctx.lineTo(OX + x * CELL, OY + ROWS * CELL); ctx.stroke(); }
-      for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(OX, OY + y * CELL); ctx.lineTo(OX + COLS * CELL, OY + y * CELL); ctx.stroke(); }
-      glow(ctx, '#22e6ff', 18); ctx.strokeStyle = '#22e6ff'; ctx.lineWidth = 2;
-      ctx.strokeRect(OX, OY, COLS * CELL, ROWS * CELL); ctx.shadowBlur = 0;
+      ctx.beginPath();
+      for (let x = 0; x <= COLS; x++) { ctx.moveTo(OX + x * CELL, OY); ctx.lineTo(OX + x * CELL, OY + ROWS * CELL); }
+      for (let y = 0; y <= ROWS; y++) { ctx.moveTo(OX, OY + y * CELL); ctx.lineTo(OX + COLS * CELL, OY + y * CELL); }
+      ctx.stroke();
+      // lightweight layered border glow (no shadowBlur)
+      ctx.strokeStyle = 'rgba(34,230,255,.22)'; ctx.lineWidth = 7;
+      ctx.strokeRect(OX, OY, COLS * CELL, ROWS * CELL);
+      ctx.strokeStyle = '#22e6ff'; ctx.lineWidth = 2;
+      ctx.strokeRect(OX, OY, COLS * CELL, ROWS * CELL);
 
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
         if (grid[y][x]) cellDraw(x, y, grid[y][x]);
@@ -159,7 +184,7 @@
       // side panel
       const SX = OX + COLS * CELL + 34;
       ctx.fillStyle = 'rgba(120,140,255,.2)'; ctx.fillRect(SX - 18, OY, 1, ROWS * CELL);
-      ctx.font = '10px "Press Start 2P", monospace'; ctx.fillStyle = '#8b93c8';
+      ctx.font = '10px ' + FONT; ctx.fillStyle = '#8b93c8';
       ctx.fillText('SIGUIENTE', SX, OY + 30);
       const ns = SHAPES[nextType];
       ns.m.forEach((row, y) => row.forEach((v, x) => {
@@ -169,13 +194,13 @@
         ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(X, Y, 20, 2);
       }));
       ctx.fillStyle = '#8b93c8'; ctx.fillText('NIVEL', SX, OY + 190);
-      ctx.fillStyle = '#22e6ff'; ctx.font = '20px "Press Start 2P", monospace';
+      ctx.fillStyle = '#22e6ff'; ctx.font = '20px ' + FONT;
       ctx.fillText(String(level), SX, OY + 220);
-      ctx.fillStyle = '#8b93c8'; ctx.font = '10px "Press Start 2P", monospace';
+      ctx.fillStyle = '#8b93c8'; ctx.font = '10px ' + FONT;
       ctx.fillText('LÍNEAS', SX, OY + 280);
-      ctx.fillStyle = '#9dff3c'; ctx.font = '16px "Press Start 2P", monospace';
+      ctx.fillStyle = '#9dff3c'; ctx.font = '16px ' + FONT;
       ctx.fillText(String(lines), SX, OY + 306);
-      ctx.fillStyle = 'rgba(120,140,255,.35)'; ctx.font = '8px "Press Start 2P", monospace';
+      ctx.fillStyle = 'rgba(120,140,255,.35)'; ctx.font = '8px ' + FONT;
       ctx.fillText('← →  MOVER', SX, OY + 380);
       ctx.fillText('↑  ROTAR', SX, OY + 400);
       ctx.fillText('ESPACIO  DROP', SX, OY + 420);
@@ -192,15 +217,16 @@
         } else if (piece) {
           dropAcc += dt;
           const interval = Math.max(0.1, 0.72 - (level - 1) * 0.06);
-          if (dropAcc >= interval) { dropAcc = 0; if (!collides(piece, 0, 1)) piece.y++; else lock(); }
+          if (dropAcc >= interval) { dropAcc = 0; dirty = true; if (!collides(piece, 0, 1)) piece.y++; else lock(); }
         }
+        /* Dirty-flag rendering: static board costs ~0 draw calls per frame. */
+        if (!ended && (dirty || clearing.length)) { draw(); dirty = false; }
       }
-      draw();
-      raf = requestAnimationFrame(frame);
+      if (!ended) raf = requestAnimationFrame(frame);
     }
     spawn();
     api.setScore(0); api.setStatus('NIVEL 1');
-    raf = requestAnimationFrame(frame);
+    if (!ended) raf = requestAnimationFrame(frame);
 
     return { destroy() { ended = true; cancelAnimationFrame(raf); ac.abort(); } };
   };
@@ -216,7 +242,7 @@
     const keys = {};
     const bg = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, 520);
     bg.addColorStop(0, '#0a0f24'); bg.addColorStop(1, '#04050f');
-    let player = { x: W / 2, y: H / 2, inv: 0 };
+    const player = { x: W / 2, y: H / 2, inv: 0 };
     let enemies = [], bullets = [], parts = [];
     let score = 0, lives = 3, elapsed = 0, spawn = 0.5, fire = 0.2, shake = 0, ended = false, raf = 0, last = performance.now();
     let pTarget = null;
@@ -227,6 +253,7 @@
         const a = Math.random() * Math.PI * 2, s = rand(30, 220);
         parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.2, 0.6), max: 0.6, color, sz: rand(2, 4) });
       }
+      if (parts.length > 240) parts.splice(0, parts.length - 240);
     }
     function spawnEnemy() {
       const edge = Math.floor(Math.random() * 4);
@@ -248,13 +275,18 @@
     }
 
     window.addEventListener('keydown', e => {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+        const t = e.target;
+        if (t && t.matches && t.matches('input,textarea,select')) return;
+        e.preventDefault();
+      }
       keys[e.code] = true;
-      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
     }, { signal: ac.signal });
     window.addEventListener('keyup', e => { keys[e.code] = false; }, { signal: ac.signal });
     c.addEventListener('pointerdown', e => { pTarget = pointer(c, W, H, e); e.preventDefault(); }, { signal: ac.signal });
     c.addEventListener('pointermove', e => { if (e.buttons) pTarget = pointer(c, W, H, e); }, { signal: ac.signal });
     window.addEventListener('pointerup', () => { pTarget = null; }, { signal: ac.signal });
+    window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; pTarget = null; }, { signal: ac.signal });
 
     function update(dt) {
       elapsed += dt;
@@ -308,7 +340,8 @@
         const e = enemies[i];
         const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
         e.x += dx / d * e.speed * dt; e.y += dy / d * e.speed * dt;
-        if (d < e.r + 14) { burst(e.x, e.y, '#ff2bd6', 12); enemies.splice(i, 1); loseLife(); }
+        /* During invulnerability enemies pass through harmlessly (no silent kills / free points). */
+        if (player.inv <= 0 && d < e.r + 14) { burst(e.x, e.y, '#ff2bd6', 12); enemies.splice(i, 1); loseLife(); }
       }
       for (let i = parts.length - 1; i >= 0; i--) {
         const p = parts[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.95; p.vy *= 0.95;
@@ -323,21 +356,28 @@
       if (shake > 0) ctx.translate(rand(-1, 1) * shake * 10, rand(-1, 1) * shake * 10);
       ctx.fillStyle = bg; ctx.fillRect(-20, -20, W + 40, H + 40);
       ctx.strokeStyle = 'rgba(34,230,255,.07)'; ctx.lineWidth = 1;
-      for (let x = 0; x < W; x += 50) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-      for (let y = 0; y < H; y += 50) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-      glow(ctx, '#22e6ff', 20); ctx.strokeStyle = 'rgba(34,230,255,.35)'; ctx.lineWidth = 2;
-      ctx.strokeRect(8, 8, W - 16, H - 16); ctx.shadowBlur = 0;
+      ctx.beginPath();
+      for (let x = 0; x < W; x += 50) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+      for (let y = 0; y < H; y += 50) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(34,230,255,.12)'; ctx.lineWidth = 8;
+      ctx.strokeRect(8, 8, W - 16, H - 16);
+      ctx.strokeStyle = 'rgba(34,230,255,.35)'; ctx.lineWidth = 2;
+      ctx.strokeRect(8, 8, W - 16, H - 16);
 
       for (const e of enemies) {
         const s = e.tough ? 2.8 : 2;
         ART.drawSprite(ctx, 'alienArt', e.x - 8 * s, e.y - 8 * s, s, e.tough ? 1 : 0.95);
       }
-      glow(ctx, '#9dff3c', 12);
+      /* Layered circles instead of ctx.shadowBlur in the render loop. */
       for (const b of bullets) {
+        ctx.fillStyle = 'rgba(157,255,60,.18)';
+        ctx.fillRect(b.x - 8, b.y - 8, 16, 16);
+        ctx.fillStyle = 'rgba(157,255,60,.45)';
+        ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#d8ffb0';
-        ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(b.x, b.y, 3.5, 0, Math.PI * 2); ctx.fill();
       }
-      ctx.shadowBlur = 0;
       for (const p of parts) {
         ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.color;
         ctx.fillRect(p.x, p.y, p.sz, p.sz);
@@ -345,7 +385,6 @@
       ctx.globalAlpha = 1;
       const flick = player.inv > 0 && Math.floor(elapsed * 14) % 2 === 0;
       if (!flick) ART.drawSprite(ctx, 'runnerArt', player.x - 8 * 2.3, player.y - 8 * 2.3, 2.3);
-      // invuln ring
       if (player.inv > 0) {
         ctx.strokeStyle = 'rgba(34,230,255,.6)'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(player.x, player.y, 26 + Math.sin(elapsed * 20) * 2, 0, Math.PI * 2); ctx.stroke();
@@ -356,8 +395,11 @@
     function frame(now) {
       if (ended) return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
-      if (!api.paused) update(dt);
-      draw();
+      if (!api.paused) {
+        update(dt);
+        if (ended) return;
+        draw();
+      }
       raf = requestAnimationFrame(frame);
     }
     raf = requestAnimationFrame(frame);
@@ -383,11 +425,11 @@
     if (lit.every(Boolean)) toggle(Math.floor(Math.random() * N * N));
 
     container.innerHTML = `<div class="circuit-board"><div class="circuit-grid" style="grid-template-columns:repeat(${N},1fr)">
-      ${lit.map((on, i) => `<button class="node${on ? ' on' : ''}" data-i="${i}" aria-label="Nodo ${i + 1}"></button>`).join('')}
+      ${lit.map((on, i) => `<button class="node${on ? ' on' : ''}" data-i="${i}" aria-label="Nodo ${i + 1}" aria-pressed="${on}"></button>`).join('')}
     </div><div class="circuit-hint">OBJETIVO: ENCIENDE TODOS LOS NODOS</div></div>`;
     const board = container.querySelector('.circuit-grid');
     const nodes = Array.from(container.querySelectorAll('.node'));
-    let moves = 0, elapsed = 0, score = 0, ended = false;
+    let moves = 0, elapsed = 0, score = 0, ended = false, lastTick = performance.now();
     api.setScore(0); api.setTime(150); api.setStatus('MOV 0');
 
     function end(win) {
@@ -400,18 +442,21 @@
       if (!node || ended || api.paused) return;
       const i = +node.dataset.i;
       toggle(i); moves++;
-      nodes.forEach((n, k) => n.classList.toggle('on', lit[k]));
+      nodes.forEach((n, k) => { n.classList.toggle('on', lit[k]); n.setAttribute('aria-pressed', String(lit[k])); });
       score = Math.max(0, 1500 - moves * 45);
       api.setScore(score); api.setStatus('MOV ' + moves); api.beep('click');
       if (lit.every(Boolean)) { api.setStatus('¡RED RESTAURADA!'); end(true); }
     }
     board.addEventListener('click', onClick);
     const tick = setInterval(() => {
+      const now = performance.now();
+      const dt = Math.min(1, (now - lastTick) / 1000);
+      lastTick = now;
       if (ended || api.paused) return;
-      elapsed += 0.25;
+      elapsed += dt;
       api.setTime(Math.max(0, Math.ceil(150 - elapsed)));
       if (elapsed >= 150) end(false);
-    }, 250);
+    }, 100);
 
     return { destroy() { ended = true; clearInterval(tick); board.removeEventListener('click', onClick); } };
   };
@@ -428,12 +473,12 @@
     energyIdx.forEach(i => { cells[i].energy = true; });
 
     container.innerHTML = `<div class="cmd-board"><div class="cmd-grid" style="grid-template-columns:repeat(${N},1fr)">
-      ${cells.map((c, i) => `<button class="cmd-cell${c.energy ? ' energy' : ''}" data-i="${i}" aria-label="Celda ${i + 1}"></button>`).join('')}
+      ${cells.map((c, i) => `<button class="cmd-cell${c.energy ? ' energy' : ''}" data-i="${i}" aria-label="Celda ${i + 1}${c.energy ? ', nodo de energía' : ''}"></button>`).join('')}
     </div></div>`;
     const board = container.querySelector('.cmd-grid');
     const els = Array.from(container.querySelectorAll('.cmd-cell'));
-    let playerPts = 0, aiPts = 0, turn = 'p1', aiDelay = 0, ended = false;
-    api.setScore(0); api.setStatus('TU TURNO'); api.beep('click');
+    let playerPts = 0, aiPts = 0, turn = 'p1', aiRemaining = 0, aiTimer = null, aiLast = 0, ended = false;
+    api.setScore(0); api.setStatus('TU TURNO · 0-0');
 
     function neighbors(i) {
       const r = Math.floor(i / N), c = i % N, out = [];
@@ -442,6 +487,10 @@
         if (nr >= 0 && nr < N && nc >= 0 && nc < N) out.push(nr * N + nc);
       });
       return out;
+    }
+    function statusLine(base) {
+      const mine = playerPts, rival = aiPts;
+      return `${base} · ${mine}-${rival}`;
     }
     function claim(i, owner) {
       const cell = cells[i]; if (cell.owner) return false;
@@ -455,9 +504,26 @@
     function checkEnd() {
       if (cells.some(c => !c.owner)) return false;
       ended = true;
-      const win = playerPts > aiPts;
-      api.end(playerPts * 100 + (win ? 500 : 0), { win });
+      if (aiTimer) { clearInterval(aiTimer); aiTimer = null; }
+      const outcome = playerPts > aiPts ? 'win' : (playerPts < aiPts ? 'loss' : 'draw');
+      const win = outcome === 'win';
+      api.setStatus(statusLine(outcome === 'draw' ? 'EMPATE' : (win ? 'VICTORIA' : 'DERROTA')));
+      api.end(playerPts * 100 + (win ? 500 : 0), { win, outcome });
       return true;
+    }
+    function stopAiTimer() { if (aiTimer) { clearInterval(aiTimer); aiTimer = null; } }
+    function scheduleAiMove() {
+      aiRemaining = 0.55;
+      if (aiTimer) return;
+      aiLast = performance.now();
+      aiTimer = setInterval(() => {
+        const now = performance.now();
+        const dt = Math.min(0.5, (now - aiLast) / 1000); aiLast = now;
+        if (ended) { stopAiTimer(); return; }
+        if (api.paused) return;
+        aiRemaining -= dt;
+        if (aiRemaining <= 0) { stopAiTimer(); aiMove(); }
+      }, 50);
     }
     function playerMove(e) {
       const el = e.target.closest('.cmd-cell');
@@ -467,9 +533,12 @@
       api.setScore(playerPts * 100);
       api.beep('coin');
       if (checkEnd()) return;
-      turn = 'ai'; aiDelay = 0.55; api.setStatus('IA PENSANDO');
+      api.setStatus(statusLine('IA PENSANDO'));
+      turn = 'ai';
+      scheduleAiMove();
     }
     function aiMove() {
+      if (ended) return;
       let best = -1, bestVal = -1e9;
       for (let i = 0; i < cells.length; i++) {
         if (cells[i].owner) continue;
@@ -486,18 +555,15 @@
       if (best >= 0) claim(best, 'p2');
       api.beep('click');
       if (checkEnd()) return;
-      turn = 'p1'; api.setStatus('TU TURNO');
+      turn = 'p1';
+      api.setStatus(statusLine('TU TURNO'));
     }
     board.addEventListener('click', playerMove);
 
-    const tick = setInterval(() => {
-      if (ended || api.paused) return;
-      if (turn === 'ai') {
-        aiDelay -= 0.1;
-        if (aiDelay <= 0) aiMove();
+    return {
+      destroy() {
+        ended = true; stopAiTimer(); board.removeEventListener('click', playerMove);
       }
-    }, 100);
-
-    return { destroy() { ended = true; clearInterval(tick); board.removeEventListener('click', playerMove); } };
+    };
   };
 })();

@@ -53,6 +53,7 @@
         <div class="quick-grid">
           ${PV.quickTile('#/play/' + last.id, 'play', 'Continuar', last.title, last.color)}
           ${PV.quickTile('#/play/' + daily.id, 'bolt', 'Desafío diario', daily.title, daily.color)}
+          ${PV.quickTile('#/rooms', 'users', 'Salas', 'Crea o únete por código', '#22e6ff')}
           ${PV.quickTile('#/ranking', 'trophy', 'Ranking', 'Mejores puntuaciones', '#ffe93c')}
           ${PV.quickTile('#/achievements', 'medal', 'Logros', unlocked + ' de ' + D.ACHIEVEMENTS.length, '#9dff3c')}
           ${PV.quickTile('#/favorites', 'heart', 'Favoritos', state.favorites.length + ' guardados', '#ff2bd6')}
@@ -150,7 +151,7 @@
       <div class="page-head">
         <div><div class="eyebrow"><span class="dot"></span> CATÁLOGO</div>
           <h1 class="page-title">EXPLORAR <em>JUEGOS</em></h1>
-          <p class="page-sub">Ocho minijuegos, ocho formas de perder la noción del tiempo. Filtra, busca y lánzate.</p></div>
+          <p class="page-sub">${D.GAMES.length} minijuegos, ${D.GAMES.length} formas de perder la noción del tiempo. Filtra, busca y lánzate.</p></div>
         <a class="btn btn-ghost btn-sm" href="#/categories">${icon('grid', 13)} CATEGORÍAS</a>
       </div>
       <div class="browse-toolbar">
@@ -187,16 +188,22 @@
         const input = document.getElementById('browse-q');
         const sort = document.getElementById('browse-sort');
         const refresh = () => { root.innerHTML = browseGridHTML(); };
+        const applyCat = id => {
+          browse.cat = id;
+          PV.$$('[data-cat-filter]').forEach(b => b.classList.toggle('active', b.dataset.catFilter === id));
+          refresh();
+        };
+        V._browseApplyCat = applyCat;
         let t = null;
-        input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { browse.q = input.value; refresh(); }, 140); });
+        const cancelPending = () => { if (t) { clearTimeout(t); t = null; } };
+        PV.onCleanup(() => { cancelPending(); if (V._browseApplyCat === applyCat) V._browseApplyCat = null; });
+        input.addEventListener('input', () => { cancelPending(); t = setTimeout(() => { t = null; browse.q = input.value; refresh(); }, 140); });
         sort.addEventListener('change', () => { browse.sort = sort.value; refresh(); });
         document.querySelector('.browse-toolbar').addEventListener('click', e => {
           const cf = e.target.closest('[data-cat-filter]');
           const df = e.target.closest('[data-diff-filter]');
           if (cf) {
-            browse.cat = cf.dataset.catFilter;
-            PV.$$('[data-cat-filter]').forEach(b => b.classList.toggle('active', b === cf));
-            refresh(); PV.sfx('click');
+            applyCat(cf.dataset.catFilter); PV.sfx('click');
           }
           if (df) {
             browse.diff = df.dataset.diffFilter;
@@ -206,6 +213,7 @@
         });
         root.addEventListener('click', e => {
           if (e.target.closest('[data-action="clear-filters"]')) {
+            cancelPending();
             browse.cat = 'all'; browse.q = ''; browse.diff = 'all';
             input.value = '';
             PV.$$('[data-cat-filter]').forEach(b => b.classList.toggle('active', b.dataset.catFilter === 'all'));
@@ -285,7 +293,7 @@
         </div>
         <aside class="panel">
           <div class="panel-title">${icon('gamepad', 16)} CONTROLES</div>
-          <ul class="control-list">${g.controls.map(c => `<li>${c}</li>`).join('')}</ul>
+          <ul class="control-list">${g.controls.map(c => `<li>${esc(c)}</li>`).join('')}</ul>
           <div class="divider"></div>
           <div class="panel-title">${icon('trophy', 16)} TU HISTORIAL</div>
           <div class="row" style="justify-content:space-between"><span class="muted" style="font-size:13px">Mejor puntuación</span><b class="pixel" style="color:var(--g1);font-size:12px">${fmt(best)}</b></div>
@@ -461,13 +469,12 @@
     return list;
   }
   const rankMode = PV.rankMode = { mode: 'global' };
-  function rankHTML() {
-    const list = buildLeaderboard(rankMode.mode);
-    const you = list.find(e => e.you);
-    const youRank = list.indexOf(you) + 1;
+  function rankHTML(list) {
+    const youIndex = list.findIndex(e => e.you);
+    const youRank = youIndex + 1;
     const podium = list.slice(0, 3);
-    const rows = list.slice(0, 12);
-    if (you && youRank > 12) rows.push(you);
+    const rows = list.slice(0, 12).map((e, i) => ({ e, rank: i + 1 }));
+    if (youIndex >= 0 && youRank > 12) rows.push({ e: list[youIndex], rank: youRank });
     const medalColor = i => i === 0 ? '#ffe93c' : i === 1 ? '#d6e0ff' : '#ff9a4d';
     return `<div class="podium">
         ${podium.map((e, i) => `<div class="podium-card p${i + 1} ${e.you ? 'you' : ''}" style="--p:${medalColor(i)}">
@@ -479,40 +486,45 @@
       </div>
       <div class="rank-table">
         <div class="rank-head"><span>POS</span><span>JUGADOR</span><span style="text-align:right">PUNTOS</span><span style="text-align:right">NIVEL</span></div>
-        ${rows.map(e => {
-          const rank = list.indexOf(e) + 1;
-          return `<div class="rank-row ${e.you ? 'you' : ''}">
+        ${rows.map(({ e, rank }) => `<div class="rank-row ${e.you ? 'you' : ''}">
             <span class="rank-pos">${String(rank).padStart(2, '0')}</span>
             <span class="rank-player"><span class="rank-ava">${PV.sprite(e.avatar)}</span><b>${esc(e.name)}</b>${e.you ? '<span class="rank-you-tag">TÚ</span>' : ''}</span>
             <span class="rank-score">${fmt(e.score)}</span>
             <span class="rank-lvl">NIVEL <b>${e.level}</b></span>
-          </div>`;
-        }).join('')}
+          </div>`).join('')}
       </div>`;
   }
   V.ranking = function () {
+    /* One leaderboard computation per render (previously recalculated twice on load). */
+    let list = buildLeaderboard(rankMode.mode);
+    let youRank = list.findIndex(e => e.you) + 1;
     const html = `
       <div class="page-head">
-        <div><div class="eyebrow"><span class="dot"></span> CLASIFICACIÓN</div>
-          <h1 class="page-title">RANKING <em>GLOBAL</em></h1>
-          <p class="page-sub">Los mejores pilotos de la red. Tu posición: <b class="pixel" style="color:var(--a1);font-size:11px">#${buildLeaderboard(rankMode.mode).findIndex(e => e.you) + 1}</b>.</p></div>
+        <div><div class="eyebrow"><span class="dot"></span> CLASIFICACIÓN LOCAL</div>
+          <h1 class="page-title">RANKING <em>LOCAL</em></h1>
+          <p class="page-sub">Clasificación de práctica <b>simulada</b> con bots locales (el ranking global real llegará con el backend). Tu posición: <b class="pixel" style="color:var(--a1);font-size:11px" id="rank-pos">#${youRank}</b>.</p></div>
         <a class="btn btn-ghost btn-sm" href="#/profile">${icon('user', 13)} MI PERFIL</a>
       </div>
       <div class="rank-tabs filter-chips">
         <button class="chip ${rankMode.mode === 'global' ? 'active' : ''}" data-rank-mode="global">${icon('trophy', 12)} Global</button>
         ${D.GAMES.map(g => `<button class="chip ${rankMode.mode === g.id ? 'active' : ''}" data-rank-mode="${g.id}">${g.title}</button>`).join('')}
       </div>
-      <div id="rank-results">${rankHTML()}</div>`;
+      <div id="rank-results">${rankHTML(list)}</div>`;
     return {
       html,
       init() {
         const root = document.getElementById('rank-results');
+        const pos = document.getElementById('rank-pos');
         document.querySelector('.rank-tabs').addEventListener('click', e => {
           const b = e.target.closest('[data-rank-mode]');
           if (!b) return;
           rankMode.mode = b.dataset.rankMode;
           PV.$$('[data-rank-mode]').forEach(x => x.classList.toggle('active', x === b));
-          root.innerHTML = rankHTML(); PV.sfx('click');
+          list = buildLeaderboard(rankMode.mode);
+          youRank = list.findIndex(entry => entry.you) + 1;
+          root.innerHTML = rankHTML(list);
+          if (pos) pos.textContent = '#' + youRank;
+          PV.sfx('click');
         });
       }
     };
@@ -568,6 +580,7 @@
             <div class="set-row"><div class="set-row-label"><b>Animaciones</b><span>Transiciones, brillos y movimiento</span></div>${sw('animations', s.animations)}</div>
             <div class="set-row"><div class="set-row-label"><b>Líneas de escaneo</b><span>Efecto CRT retro</span></div>${sw('scanlines', s.scanlines)}</div>
             <div class="set-row"><div class="set-row-label"><b>Partículas</b><span>Píxeles flotando en el fondo</span></div>${sw('particles', s.particles)}</div>
+            <div class="set-row"><div class="set-row-label"><b>Modo rendimiento</b><span>Desactiva partículas y efectos pesados en equipos lentos</span></div>${sw('performance', s.performance)}</div>
           </div>
         </div>
         <div>
@@ -575,7 +588,8 @@
             <div class="set-title">${icon('user', 16)} PERFIL DE JUGADOR</div>
             <p class="set-desc">Tu identidad en la red.</p>
             <div class="field"><label for="set-name">Nombre de jugador</label>
-              <input id="set-name" maxlength="16" value="${esc(state.name)}" autocomplete="off"></div>
+              <input id="set-name" maxlength="16" value="${esc(state.name)}" autocomplete="off" spellcheck="false" aria-describedby="set-name-hint">
+              <span class="set-row-label" id="set-name-hint"><span>3–16 caracteres: A–Z, 0–9, guion y guion bajo</span></span></div>
             <button class="btn btn-ghost btn-sm" id="save-name">${icon('check', 12)} GUARDAR NOMBRE</button>
             <div class="divider"></div>
             <div class="set-row-label" style="margin-bottom:10px"><b>Avatar</b><span>Elige tu identidad pixel art</span></div>
@@ -591,8 +605,8 @@
           <div class="set-panel">
             <div class="set-title">${icon('spark', 16)} ACERCA DE</div>
             <div class="about-box">
-              <p><b>PIXELVERSE</b> v2.6.0 — Plataforma de minijuegos pixel art.</p>
-              <p style="margin-top:8px">8 minijuegos · 12 logros · ranking global · progreso local.</p>
+              <p><b>PIXELVERSE</b> v${PV.VERSION} — Plataforma de minijuegos pixel art.</p>
+              <p style="margin-top:8px">${D.GAMES.length} minijuegos · ${D.ACHIEVEMENTS.length} logros · ranking local simulado · progreso local.</p>
               <p style="margin-top:8px">Hecho con HTML, CSS y JavaScript puro. Sin dependencias externas de juego.</p>
             </div>
           </div>
@@ -608,7 +622,7 @@
             btn.classList.toggle('on', state.settings[k]);
             btn.setAttribute('aria-checked', String(state.settings[k]));
             PV.save(); PV.applySettings(); PV.sfx('click');
-            if (k === 'music' && state.settings.music) PV.audio.startMusic();
+            /* applySettings() already starts/stops ambient music when needed. */
             PV.toast({ title: 'PREFERENCIA ACTUALIZADA', msg: k.toUpperCase() + ': ' + (state.settings[k] ? 'ON' : 'OFF'), icon: 'gear', color: 'var(--a1)', duration: 1600 });
           });
         });
@@ -627,10 +641,20 @@
           });
         });
         document.getElementById('save-name').addEventListener('click', () => {
-          const v = document.getElementById('set-name').value.trim().toUpperCase().slice(0, 16);
-          if (!v) return;
-          state.name = v; PV.save(); PV.sfx('coin');
+          const input = document.getElementById('set-name');
+          const v = input.value.trim().toUpperCase();
+          if (!PV.validName(v)) {
+            PV.sfx('bad');
+            input.focus();
+            PV.toast({ title: 'NOMBRE NO VÁLIDO', msg: 'Usa de 3 a 16 caracteres: letras, números, _ o -', icon: 'shield', color: '#ff5c7a', duration: 2400 });
+            return;
+          }
+          state.name = v; input.value = v;
+          PV.save(); PV.sfx('coin');
           PV.toast({ title: 'NOMBRE ACTUALIZADO', msg: v, icon: 'user', color: 'var(--a1)', duration: 1800 });
+        });
+        document.getElementById('set-name').addEventListener('keydown', e => {
+          if (e.key === 'Enter') { e.preventDefault(); document.getElementById('save-name').click(); }
         });
         document.getElementById('reset-progress').addEventListener('click', () => {
           PV.confirm({
@@ -641,6 +665,33 @@
           });
         });
       }
+    };
+  };
+
+  /* ---------------- rooms ----------------
+     Placeholder view: js/rooms.js (loaded after this file) overrides these
+     renderers with the live multiplayer room UI once the server is connected. */
+  V.rooms = function () {
+    return {
+      html: `
+        <div class="page-head">
+          <div><div class="eyebrow"><span class="dot"></span> MULTIJUGADOR</div>
+            <h1 class="page-title">SALAS <em>ONLINE</em></h1>
+            <p class="page-sub">Crea una sala privada o únete con un código para jugar con amigos en tiempo real.</p></div>
+          <a class="btn btn-ghost btn-sm" href="#/home">${icon('home', 13)} INICIO</a>
+        </div>
+        <div id="rooms-root">${PV.emptyState('users', 'SERVIDOR NO CONECTADO', 'El módulo de salas online aún no está conectado en esta versión.', '<a class="btn btn-ghost btn-sm" href="#/browse">EXPLORAR JUEGOS</a>')}</div>`
+    };
+  };
+  V.room = function () {
+    return {
+      html: `
+        <div class="page-head">
+          <div><div class="eyebrow"><span class="dot"></span> MULTIJUGADOR</div>
+            <h1 class="page-title">SALA</h1>
+            <p class="page-sub">Sala no disponible.</p></div>
+        </div>
+        ${PV.emptyState('door', 'SALA NO DISPONIBLE', 'El módulo de salas online aún no está conectado en esta versión.', '<a class="btn btn-ghost btn-sm" href="#/rooms">VOLVER A SALAS</a>')}`
     };
   };
 })();
