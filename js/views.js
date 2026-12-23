@@ -668,30 +668,4 @@
     };
   };
 
-  /* ---------------- rooms ----------------
-     Placeholder view: js/rooms.js (loaded after this file) overrides these
-     renderers with the live multiplayer room UI once the server is connected. */
-  V.rooms = function () {
-    return {
-      html: `
-        <div class="page-head">
-          <div><div class="eyebrow"><span class="dot"></span> MULTIJUGADOR</div>
-            <h1 class="page-title">SALAS <em>ONLINE</em></h1>
-            <p class="page-sub">Crea una sala privada o únete con un código para jugar con amigos en tiempo real.</p></div>
-          <a class="btn btn-ghost btn-sm" href="#/home">${icon('home', 13)} INICIO</a>
-        </div>
-        <div id="rooms-root">${PV.emptyState('users', 'SERVIDOR NO CONECTADO', 'El módulo de salas online aún no está conectado en esta versión.', '<a class="btn btn-ghost btn-sm" href="#/browse">EXPLORAR JUEGOS</a>')}</div>`
-    };
-  };
-  V.room = function () {
-    return {
-      html: `
-        <div class="page-head">
-          <div><div class="eyebrow"><span class="dot"></span> MULTIJUGADOR</div>
-            <h1 class="page-title">SALA</h1>
-            <p class="page-sub">Sala no disponible.</p></div>
-        </div>
-        ${PV.emptyState('door', 'SALA NO DISPONIBLE', 'El módulo de salas online aún no está conectado en esta versión.', '<a class="btn btn-ghost btn-sm" href="#/rooms">VOLVER A SALAS</a>')}`
-    };
-  };
 })();

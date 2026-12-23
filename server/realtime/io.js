@@ -1,0 +1,298 @@
+'use strict';
+/* Socket.IO gateway: cookie-session authentication, per-socket rate limiting,
+   room lifecycle events and server-authoritative version checks.
+   The browser never mutates room state directly: every action is validated here
+   and in RoomManager, then broadcast as an authoritative snapshot ('room:state'). */
+const { Server } = require('socket.io');
+const { parseCookies } = require('../middleware/auth');
+const { createRateLimiter } = require('./rateLimit');
+const { RoomError } = require('./roomManager');
+const { normalizeCode, isValidCode } = require('../util/ids');
+
+function attachRealtime({ httpServer, auth, config, roomManager, logger = console }) {
+  const io = new Server(httpServer, {
+    maxHttpBufferSize: 64 * 1024,
+    serveClient: true,
+    cors: config.clientOrigins && config.clientOrigins.length
+      ? { origin: config.clientOrigins, credentials: true }
+      : undefined
+  });
+
+  const limiter = createRateLimiter({ capacity: 60, refillPerSec: 20 });
+  let lobbyDebounce = null;
+
+  io.use(async (socket, next) => {
+    try {
+      const token = parseCookies(socket.handshake.headers && socket.handshake.headers.cookie)[config.cookieName];
+      const user = token ? await auth.userByToken(token) : null;
+      if (!user) {
+        const err = new Error('unauthorized');
+        err.data = { code: 'unauthorized' };
+        return next(err);
+      }
+      socket.data.user = user;
+      socket.data.roomCode = null;
+      next();
+    } catch (err) {
+      const e = new Error('unauthorized');
+      e.data = { code: 'unauthorized' };
+      next(e);
+    }
+  });
+
+  function reply(ack, payload) {
+    if (typeof ack === 'function') {
+      try { ack(payload); } catch (err) { /* client ack must not crash the server */ }
+    }
+  }
+
+  function fail(ack, err) {
+    if (err instanceof RoomError) {
+      const out = { ok: false, error: err.code, message: err.message };
+      if (err.extra) out.room = err.extra.room;
+      return reply(ack, out);
+    }
+    logger.error('[realtime] handler error:', err && err.stack ? err.stack : err);
+    reply(ack, { ok: false, error: 'internal_error', message: 'Error interno del servidor' });
+  }
+
+  function payloadOf(raw) {
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  }
+
+  function bind(socket, code) {
+    const prev = socket.data.roomCode;
+    if (prev && prev !== code) socket.leave('room:' + prev);
+    socket.join('room:' + code);
+    socket.data.roomCode = code;
+  }
+
+  function boundCode(socket) {
+    const code = socket.data.roomCode;
+    if (!code) throw new RoomError('not_in_room', 'No estás en ninguna sala');
+    return code;
+  }
+
+  function currentSnapshot(socket, code) {
+    if (!roomManager.isCurrentSocket(code, socket.data.user.id, socket.id)) {
+      throw new RoomError('stale_connection', 'Tu sesión de sala se abrió en otra pestaña o reconectó');
+    }
+    const snap = roomManager.getSnapshot(code);
+    if (!snap) throw new RoomError('room_not_found', 'La sala no existe o se cerró');
+    return snap;
+  }
+
+  /* Optimistic-concurrency guard: when the client sends expectedVersion it must
+     match the authoritative room version, otherwise the action is rejected. */
+  function checkVersion(payload, snap) {
+    if (payload.expectedVersion === undefined || payload.expectedVersion === null) return;
+    const expected = Number(payload.expectedVersion);
+    if (!Number.isFinite(expected) || expected !== snap.version) {
+      throw new RoomError('stale_state', 'El estado de la sala cambió; actualizando…', { room: snap });
+    }
+  }
+
+  function withAction(ack, socket, fn) {
+    const gate = limiter.take(socket.id);
+    if (!gate.ok) {
+      return reply(ack, { ok: false, error: 'rate_limited', message: 'Demasiadas acciones seguidas; espera un momento', retryAfterMs: gate.retryAfterMs });
+    }
+    try {
+      const out = fn();
+      reply(ack, { ok: true, ...out });
+    } catch (err) {
+      fail(ack, err);
+    }
+  }
+
+  function lobbyList() {
+    return roomManager.listPublicRooms();
+  }
+
+  function scheduleLobbyBroadcast() {
+    if (lobbyDebounce) return;
+    lobbyDebounce = setTimeout(() => {
+      lobbyDebounce = null;
+      io.emit('lobby:update', { rooms: lobbyList() });
+    }, 400);
+    if (lobbyDebounce.unref) lobbyDebounce.unref();
+  }
+
+  /* ---------------- roomManager → sockets ---------------- */
+  const onRoomUpdate = (code, snapshot) => {
+    io.to('room:' + code).emit('room:state', snapshot);
+  };
+  const onKicked = (code, userId) => {
+    for (const sid of roomManager.getSocketIds(code, userId)) {
+      const target = io.sockets.sockets.get(sid);
+      if (target) {
+        target.emit('room:kicked', { code });
+        target.leave('room:' + code);
+        if (target.data.roomCode === code) target.data.roomCode = null;
+      }
+    }
+  };
+  const onClosed = (code, reason) => {
+    io.to('room:' + code).emit('room:closed', { code, reason });
+    const room = io.sockets.adapter.rooms.get('room:' + code);
+    if (room) {
+      for (const sid of Array.from(room)) {
+        const s = io.sockets.sockets.get(sid);
+        if (s) {
+          s.leave('room:' + code);
+          if (s.data.roomCode === code) s.data.roomCode = null;
+        }
+      }
+    }
+  };
+  const onAborted = (code, reason) => {
+    io.to('room:' + code).emit('match:aborted', { code, reason });
+  };
+
+  roomManager.on('room:update', onRoomUpdate);
+  roomManager.on('player:kicked', onKicked);
+  roomManager.on('room:closed', onClosed);
+  roomManager.on('match:aborted', onAborted);
+  roomManager.on('lobby:changed', scheduleLobbyBroadcast);
+
+  /* ---------------- socket handlers ---------------- */
+  io.on('connection', socket => {
+    const user = socket.data.user;
+
+    socket.on('lobby:list', (raw, ack) => {
+      if (typeof raw === 'function') { ack = raw; raw = {}; }
+      withAction(ack, socket, () => ({ rooms: lobbyList() }));
+    });
+
+    socket.on('room:create', (raw, ack) => {
+      const p = payloadOf(raw);
+      withAction(ack, socket, () => {
+        const out = roomManager.createRoom(user, { isPublic: p.isPublic, gameId: p.gameId, maxPlayers: p.maxPlayers, socketId: socket.id });
+        bind(socket, out.snapshot.code);
+        return { token: out.token, room: out.snapshot };
+      });
+    });
+
+    socket.on('room:join', (raw, ack) => {
+      const p = payloadOf(raw);
+      withAction(ack, socket, () => {
+        const code = normalizeCode(p.code);
+        if (!isValidCode(code)) throw new RoomError('room_not_found', 'Código de sala inválido');
+        const out = roomManager.joinRoom(code, user, { socketId: socket.id });
+        bind(socket, out.snapshot.code);
+        return { token: out.token, room: out.snapshot, rejoined: !!out.rejoined };
+      });
+    });
+
+    socket.on('room:rejoin', (raw, ack) => {
+      const p = payloadOf(raw);
+      withAction(ack, socket, () => {
+        const code = normalizeCode(p.code);
+        if (!isValidCode(code)) throw new RoomError('rejoin_failed', 'No se pudo recuperar tu lugar en la sala');
+        const out = roomManager.rejoinRoom(code, user.id, typeof p.token === 'string' ? p.token : '', socket.id);
+        bind(socket, out.snapshot.code);
+        return { room: out.snapshot };
+      });
+    });
+
+    socket.on('room:leave', (raw, ack) => {
+      const p = payloadOf(raw);
+      withAction(ack, socket, () => {
+        const code = socket.data.roomCode || normalizeCode(p.code);
+        if (code) {
+          const current = roomManager.isCurrentSocket(code, user.id, socket.id);
+          socket.leave('room:' + code);
+          if (socket.data.roomCode === code) socket.data.roomCode = null;
+          /* A stale tab must never remove the player that is active in another tab. */
+          if (current) roomManager.leaveRoom(code, user.id);
+        }
+        return { left: true };
+      });
+    });
+
+    socket.on('room:ready', (raw, ack) => {
+      const p = payloadOf(raw);
+      withAction(ack, socket, () => {
+        const code = boundCode(socket);
+        checkVersion(p, currentSnapshot(socket, code));
+        const room = roomManager.setReady(code, user.id, !!p.ready);
+        return { room };
+      });
+    });
+
+    socket.on('room:selectGame', (raw, ack) => {
+      const p = payloadOf(raw);
+      withAction(ack, socket, () => {
+        const code = boundCode(socket);
+        checkVersion(p, currentSnapshot(socket, code));
+        const room = roomManager.selectGame(code, user.id, p.gameId);
+        return { room };
+      });
+    });
+
+    socket.on('room:setPublic', (raw, ack) => {
+      const p = payloadOf(raw);
+      withAction(ack, socket, () => {
+        const code = boundCode(socket);
+        checkVersion(p, currentSnapshot(socket, code));
+        const room = roomManager.setPublic(code, user.id, !!p.isPublic);
+        return { room };
+      });
+    });
+
+    socket.on('room:kick', (raw, ack) => {
+      const p = payloadOf(raw);
+      withAction(ack, socket, () => {
+        const code = boundCode(socket);
+        checkVersion(p, currentSnapshot(socket, code));
+        const room = roomManager.kickPlayer(code, user.id, String(p.userId == null ? '' : p.userId));
+        return { room };
+      });
+    });
+
+    socket.on('room:start', (raw, ack) => {
+      const p = payloadOf(raw);
+      withAction(ack, socket, () => {
+        const code = boundCode(socket);
+        checkVersion(p, currentSnapshot(socket, code));
+        const room = roomManager.startMatch(code, user.id);
+        return { room };
+      });
+    });
+
+    socket.on('room:end', (raw, ack) => {
+      const p = payloadOf(raw);
+      withAction(ack, socket, () => {
+        const code = boundCode(socket);
+        checkVersion(p, currentSnapshot(socket, code));
+        const room = roomManager.endMatch(code, user.id);
+        return { room };
+      });
+    });
+
+    socket.on('disconnect', () => {
+      const code = socket.data.roomCode;
+      if (!code) return;
+      try {
+        roomManager.handleDisconnect(code, user.id, socket.id);
+      } catch (err) {
+        logger.error('[realtime] disconnect error:', err && err.stack ? err.stack : err);
+      }
+      socket.data.roomCode = null;
+    });
+  });
+
+  function close() {
+    if (lobbyDebounce) { clearTimeout(lobbyDebounce); lobbyDebounce = null; }
+    roomManager.removeListener('room:update', onRoomUpdate);
+    roomManager.removeListener('player:kicked', onKicked);
+    roomManager.removeListener('room:closed', onClosed);
+    roomManager.removeListener('match:aborted', onAborted);
+    roomManager.removeListener('lobby:changed', scheduleLobbyBroadcast);
+    return new Promise(resolve => io.close(() => resolve()));
+  }
+
+  return { io, close };
+}
+
+module.exports = { attachRealtime };
