@@ -67,7 +67,61 @@ sin cambiar las reglas ni el diseño visual de los juegos.
   - Explorar: filtro de categoría en sitio mantiene `#/browse`; Ranking: cambio de pestaña actualiza tabla y posición; búsqueda: filtra correctamente.
   - Consola del navegador: 0 errores, 0 warnings.
 
-### Pendiente / limitaciones conocidas
+### Pendiente / limitaciones conocidas (Fase 1)
 - `PV.loadGame` sigue siendo un stub resuelto; los juegos se cargan en dos archivos (`games.js`, `games2.js`). Se dividirán por juego en Fase 2.
 - Modo rendimiento aún sin reglas CSS específicas (`perf-mode`) — se añaden en Fase 2.
 - Las vistas de Salas son provisionales hasta conectar el backend (Fase 3).
+
+---
+
+## Fase 2 — Rendimiento y carga diferida
+
+Objetivo: aplicar Opt-1..Opt-11 de `PIXELVERSE_PERFORMANCE_AUDIT.md` sin alterar reglas ni diseño visual.
+
+### Sprites y SVG (`js/art.js`)
+- **Opt-1**: `drawSprite()` rasteriza cada sprite una sola vez en un `<canvas>` offscreen de 16×16 (`spriteCanvas` Map) y lo dibuja con `drawImage()` + `imageSmoothingEnabled=false`. Ya no se ejecuta `runs()` ni decenas de `fillRect()` por sprite y frame.
+- **Opt-2**: cachés de strings SVG para iconos (`name|size|cls`) y sprites (`key|color|class`). Repetir un icono en tarjetas, ranking o buscador ya no reconstruye el SVG.
+- `PV_ART.stats` expone contadores (`runs`, `svgBuilds`, `spriteCanvasBuilds`) para verificar que las cachés funcionan.
+
+### Carga diferida de minijuegos (Opt-9)
+- `js/games.js` y `js/games2.js` se eliminaron. Ahora hay 8 módulos independientes en `js/games/<id>.js` (`nova`, `memory`, `hyperclick`, `runner`, `blocks`, `survivor`, `circuit`, `commander`).
+- `js/gamekit.js`: utilidades compartidas (`rand`, `clamp`, `setupCanvas`, `pointer`) en `window.PV_GAMEKIT`.
+- `js/play.js`: `PV.loadGame(id)` inyecta `<script src="js/games/<id>.js">` bajo demanda, con `Map` de promesas (sin cargas duplicadas), validación de id contra `PV.GAME_MODULES`, limpieza del `<script>` si falla y reintento disponible desde el overlay de error.
+- `js/app.js`: precarga predictiva del módulo al pasar el puntero (`pointerover`) o enfocar (`focusin`) un enlace `#/play/<id>`.
+- `index.html`: ya no incluye los juegos en el arranque; añade `js/gamekit.js` y `<noscript>`.
+
+### CSS (Opt-4, Opt-5, Opt-11, A-03, A-04)
+- `.scanlines`: sin `mix-blend-mode: overlay` (evita mezcla píxel a píxel en cada frame de scroll).
+- `.fav-btn`: sin `backdrop-filter` (fondo translúcido sólido).
+- `.topbar` / `.bottomnav`: sin `backdrop-filter` en móvil (<=900 px) y en modo rendimiento; fondo casi opaco.
+- `.cover-glow`: sin `filter: blur(6px)`; animación continua solo en el hero y en hover de tarjeta.
+- `.cat-card::before`: sin `filter: blur(8px)`.
+- `.cover-sprite svg`: un solo `drop-shadow` en vez de dos.
+- `.gamecard:hover::before`: el brillo interior aparece con transición de `opacity` (compuesto) en lugar de animar `box-shadow`.
+- `.xp-fill::after`: rayas animadas con `transform: translateX` en vez de `background-position`.
+- **Modo rendimiento** (`body.perf-mode`): oculta scanlines, rejilla de fondo, halos y partículas; desactiva animaciones/transiciones, `backdrop-filter` y sombras pesadas.
+- **A-03**: `.arena canvas` usa `object-fit: contain` (sin deformación en 4/3 móvil ni fullscreen).
+- **A-04**: en móvil ya no se oculta el bloque de estado (nivel / movimientos / turno) ni el botón de sonido; HUD compacto en 3 y 2 columnas.
+
+### Medición (Chromium real, servidor local sin caché, misma máquina)
+| Prueba | Antes | Después | Mejora |
+|---|---|---|---|
+| Dibujar 47 sprites/frame × 300 frames (800×500) | 948 ms (3,16 ms/frame) | 133,7 ms (0,45 ms/frame) | **7,1×** |
+| 3.000 llamadas `icon()` (caché vacía vs caliente) | 32,1 ms | 1,2 ms | **26,7×** |
+| Callbacks `requestAnimationFrame` en reposo (1 s, partículas ON) | — | 61 | línea base |
+| rAF en reposo con partículas OFF / modo rendimiento / partida activa | — | **0 / 0 / 0** | 0 consumo |
+| JS de juegos descargado al entrar en `#/home` | 42.232 B (`games.js` + `games2.js`) | 0 B (0 scripts de juego) | **−42 KB en arranque** |
+| Módulos cargados tras jugar una partida | 2 archivos con los 8 juegos | 1 archivo (`js/games/<id>.js`, 2,8–9,8 KB) | solo lo usado |
+
+- Lighthouse (categorías disponibles en el entorno: accesibilidad, buenas prácticas, SEO): 100 / 100 / 100; único aviso: `label-content-name-mismatch` (botón de favorito con icono). La categoría de rendimiento no está disponible en esta herramienta; las métricas anteriores se midieron con `performance.now()` y contadores de `requestAnimationFrame` en la propia página.
+
+### Verificación funcional (Fase 2)
+- `node --check` OK en todos los JS (incluidos los 8 módulos).
+- Navegador real: arranque en Home sin módulos de juego; los 8 módulos se cargan al entrar a su `#/play/<id>` (1 script por juego), countdown → juego → teclado → pausa → reanudar → reinicio → salida sin errores.
+- Prefetch en hover/focus de enlaces `#/play/...`; `PV.loadGame('memory')` dos veces devuelve la misma promesa y un solo `<script>`; ids inválidos (`bogus`, `../data`) devuelven `false`.
+- Memory Grid completado de nuevo con carga diferida: overlay de victoria, XP y récord.
+- Consola: 0 errores en ambos tabs de prueba.
+
+### Limitaciones conocidas (Fase 2)
+- Los sprites dibujados en canvas tienen tamaño `ceil(16 * scale)` (uniforme); el escalado es ligeramente más regular que el cálculo por run original, sin cambio visual apreciable.
+- El reporte Lighthouse de rendimiento (LCP/TBT) no pudo obtenerse con la herramienta disponible; pendiente de medición con Chrome DevTools/Lighthouse externo si se desea.

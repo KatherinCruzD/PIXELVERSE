@@ -101,6 +101,16 @@
     PV.sfx('hover');
   });
 
+  /* Opt-9: predictive prefetch of a game module when its play link is hovered/focused. */
+  function prefetchPlayLink(target) {
+    const a = target && target.closest ? target.closest('a[href^="#/play/"]') : null;
+    if (!a || !PV.loadGame) return;
+    const id = a.getAttribute('href').slice(7).split(/[/?#]/)[0];
+    if (id) PV.loadGame(id).catch(() => {});
+  }
+  document.addEventListener('pointerover', e => prefetchPlayLink(e.target));
+  document.addEventListener('focusin', e => prefetchPlayLink(e.target));
+
   function boot() {
     PV.initChrome();
     if (!location.hash) {

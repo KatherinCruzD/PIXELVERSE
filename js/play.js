@@ -3,11 +3,34 @@
   'use strict';
   const D = window.PV_DATA, PV = window.PV;
   const state = PV.state;
-  const GAMES = window.PV_GAMES;
 
-  /* Phase 2 replaces this with a per-game lazy loader (js/games/<id>.js). */
+  /* Opt-9: on-demand per-game modules (js/games/<id>.js).
+     Each module registers itself in window.PV_GAMES[id]. Promises are cached so
+     double clicks / prefetch never inject the same script twice. */
+  window.PV_GAMES = window.PV_GAMES || {};
+  PV.GAME_MODULES = ['nova', 'memory', 'hyperclick', 'runner', 'blocks', 'survivor', 'circuit', 'commander'];
+  const gameLoads = new Map();
+  PV.gameLoaded = id => !!(window.PV_GAMES && window.PV_GAMES[id]);
+
   PV.loadGame = function (id) {
-    return Promise.resolve(!!GAMES[id]);
+    if (PV.gameLoaded(id)) return Promise.resolve(true);
+    if (typeof id !== 'string' || !/^[a-z0-9_-]+$/.test(id) || PV.GAME_MODULES.indexOf(id) < 0) return Promise.resolve(false);
+    if (gameLoads.has(id)) return gameLoads.get(id);
+    const p = new Promise(resolve => {
+      const s = document.createElement('script');
+      s.src = 'js/games/' + id + '.js';
+      s.async = true;
+      s.dataset.game = id;
+      s.onload = () => { gameLoads.delete(id); resolve(PV.gameLoaded(id)); };
+      s.onerror = () => {
+        gameLoads.delete(id);
+        if (s.parentNode) s.parentNode.removeChild(s);
+        resolve(false);
+      };
+      document.head.appendChild(s);
+    });
+    gameLoads.set(id, p);
+    return p;
   };
 
   function playHTML(g) {

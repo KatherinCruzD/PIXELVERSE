@@ -272,7 +272,8 @@
 .arena-shell::before{ content:''; position:absolute; inset:0; pointer-events:none; z-index:20;
   background:repeating-linear-gradient(180deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px); opacity:.5; }
 .arena{ position:absolute; inset:0; }
-.arena canvas{ width:100%; height:100%; display:block; image-rendering:pixelated; touch-action:none; }
+/* A-03: keep the 800×500 canvas aspect ratio inside any container size (mobile 4/3, fullscreen). */
+.arena canvas{ width:100%; height:100%; object-fit:contain; display:block; image-rendering:pixelated; touch-action:none; }
 .arena-overlay{ position:absolute; inset:0; z-index:30; display:grid; place-items:center; pointer-events:none; }
 .arena-overlay.active{ pointer-events:auto; background:rgba(3,4,10,.72); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
 .countdown{ font-family:var(--font-pixel); font-size:clamp(48px,12vw,110px); color:var(--g1);
@@ -383,8 +384,8 @@
 .bottomnav{ display:none; }
 @media (max-width:900px){
   .bottomnav{ position:fixed; left:0; right:0; bottom:0; z-index:300; display:grid; grid-template-columns:repeat(7,1fr);
-    padding:6px 4px calc(6px + env(safe-area-inset-bottom)); background:rgba(5,6,14,.96);
-    -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); border-top:1px solid var(--line); }
+    padding:6px 4px calc(6px + env(safe-area-inset-bottom)); background:rgba(5,6,14,.97);
+    border-top:1px solid var(--line); }
   .bottomnav::before{ content:''; position:absolute; left:0; right:0; top:-1px; height:1px;
     background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--a1) 50%,transparent),color-mix(in srgb,var(--a2) 50%,transparent),transparent); }
   .bn-link{ display:flex; flex-direction:column; align-items:center; gap:4px; padding:7px 1px; border-radius:6px; min-width:0;
@@ -418,9 +419,10 @@
   .rank-head,.rank-row{ grid-template-columns:38px 1fr 84px; padding:11px 10px; gap:7px; }
   .rank-lvl{ display:none; }
   .rank-score{ font-size:9px; }
-  .hud{ grid-template-columns:repeat(3,1fr); }
-  .hud-block.status{ display:none; }
-  .play-head-actions .icon-btn:nth-child(3){ display:none; }
+  .hud{ grid-template-columns:repeat(3,1fr); gap:7px; }
+  /* A-04: keep status (level / moves / turn) and sound control visible on mobile. */
+  .hud-block.status b{ font-size:clamp(8px,2.4vw,11px); }
+  .play-title{ font-size:clamp(11px,3.4vw,16px); }
   .arena-shell{ aspect-ratio:4/3; max-height:62vh; }
   .play-foot{ flex-direction:column; }
   .related-grid{ grid-template-columns:1fr; }
@@ -435,7 +437,7 @@
 @media (max-width:480px){
   .hud{ grid-template-columns:repeat(2,1fr); }
   .hud-block{ padding:7px 10px; }
-  .hud-block.status{ display:none; }
+  .play-head-actions .icon-btn{ width:34px; height:34px; }
   .result-stats{ grid-template-columns:1fr 1fr; }
   .detail-stats{ grid-template-columns:1fr 1fr; }
   .btn-play{ width:100%; }
