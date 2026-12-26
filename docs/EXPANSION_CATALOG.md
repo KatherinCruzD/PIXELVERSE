@@ -44,4 +44,6 @@ Archivos principales `server/games/variants.js`, `server/games/hub.js`, `server/
 
 Las pruebas de los grupos abren conexiones Socket.IO independientes con usuarios invitados reales y verifican estados y resultados del servidor. Para acelerar fases largas, algunas pruebas avanzan el reloj del motor. Los modos adicionales tienen pruebas de selección y comportamiento de reglas.
 
-Queda pendiente la revisión visual y de audio con varios navegadores y dispositivos móviles, así como la medición de latencia durante carreras reales. Las pruebas de sockets no cubren renderizado, reproducción de audio ni controles táctiles.
+La prueba de reconexión recupera una sesión en cada uno de los cinco juegos. La suite completa se ejecuta con `npm test`.
+
+Chrome y Edge agotaron el tiempo de espera al abrir el servidor local de prueba. Queda pendiente la revisión visual y de audio con varios navegadores y dispositivos móviles, así como la medición de latencia durante carreras reales. Las pruebas de sockets no cubren renderizado, reproducción de audio ni controles táctiles.

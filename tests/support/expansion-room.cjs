@@ -34,7 +34,12 @@ async function openRoom(gameId, count) {
     const created = await ack(0, 'room:create', { gameId, maxPlayers: count, isPublic: false });
     assert.equal(created.ok, true, JSON.stringify(created));
     const code = created.room.code;
-    for (let i = 1; i < count; i++) assert.equal((await ack(i, 'room:join', { code })).ok, true);
+    const tokens = [created.token];
+    for (let i = 1; i < count; i++) {
+      const joined = await ack(i, 'room:join', { code });
+      assert.equal(joined.ok, true);
+      tokens.push(joined.token);
+    }
     for (let i = 0; i < count; i++) assert.equal((await ack(i, 'room:ready', { ready: true })).ok, true);
     const states = sockets.map(() => []);
     const ends = sockets.map(() => []);
@@ -53,7 +58,22 @@ async function openRoom(gameId, count) {
       }
     }
     async function close() { sockets.forEach(s => s.close()); await server.close(); }
+    async function reconnect(i) {
+      sockets[i].disconnect();
+      await waitFor(() => server.gameHub.getSession(code)?.engine._connected.get(users[i].id) === false);
+      const socket = sockets[i];
+      await new Promise((resolve, reject) => {
+        socket.once('connect', resolve);
+        socket.once('connect_error', reject);
+        socket.connect();
+      });
+      const result = await ack(i, 'room:rejoin', { code, token: tokens[i] });
+      assert.equal(result.ok, true);
+      tokens[i] = result.token;
+      await waitFor(() => server.gameHub.getSession(code)?.engine._connected.get(users[i].id) === true);
+    }
     return { server, sockets, users, code, matchId, states, ends, action, ack, waitFor, close,
+      reconnect,
       get engine() { return server.gameHub.getSession(code)?.engine; } };
   } catch (err) {
     sockets.forEach(s => s.close());
