@@ -28,6 +28,15 @@
       controls: ['ESCRIBIR — envía tu respuesta', 'CLIC — vota o marca una respuesta'],
       rules: ['Se juegan 5 rondas de escritura y votación.', 'Las respuestas se revelan sin autor y no puedes votar por la tuya.', 'Cada voto válido suma 100 puntos. Marca contenido inapropiado para retirarlo por votación.'],
       solo: false, online: true, minPlayers: 3, maxPlayers: 8
+    },
+    {
+      id: 'escape', title: 'ESCAPE ROOM', tagline: 'Explora tres salas y abre los mecanismos en equipo.',
+      desc: 'Inspecciona objetos, comparte pistas y resuelve códigos antes de que termine el tiempo. El anfitrión elige dificultad y misión.',
+      categories: ['logica', 'estrategia'], color: '#7EE081', color2: '#FFC857', sprite: 'chipArt',
+      difficulty: 'Media', diff: 2, released: '2026-12-26', plays: 0, rating: 0, badge: 'COOPERATIVO',
+      controls: ['CLIC — inspeccionar objetos o pedir pistas', 'ESCRIBIR — introducir códigos'],
+      rules: ['Los objetos inspeccionados se comparten con todo el equipo.', 'Resuelve tres códigos antes de agotar el tiempo.', 'Las pistas son limitadas. La misión contrarreloj reduce el tiempo disponible.'],
+      solo: false, online: true, minPlayers: 2, maxPlayers: 8
     }
   ];
   window.PV_DATA.GAMES.push(...entries);

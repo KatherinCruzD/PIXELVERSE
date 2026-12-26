@@ -10,5 +10,6 @@ module.exports = {
   impostor: require('./impostor'),
   sound: require('./sound'),
   forbidden: require('./forbidden'),
-  creative: require('./creative')
+  creative: require('./creative'),
+  escape: require('./escape')
 };
