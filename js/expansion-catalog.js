@@ -1,0 +1,25 @@
+/* Catalog entries added before core initializes local progress. */
+(function () {
+  'use strict';
+  const entries = [
+    {
+      id: 'sound', title: '¿QUÉ SONIDO ES?', tagline: 'Escucha y reconoce sonidos antes de que acabe el tiempo.',
+      desc: 'Ocho rondas de sonidos sintetizados. Escucha las veces que quieras y elige la respuesta. La rapidez aumenta los puntos.',
+      categories: ['trivia', 'velocidad'], color: '#2AD4E8', color2: '#9E7BFF', sprite: 'boltArt',
+      difficulty: 'Fácil', diff: 1, released: '2026-12-26', plays: 0, rating: 0, badge: 'ESCUCHA',
+      controls: ['ESCUCHAR — reproduce el sonido', 'CLIC / 1–4 — elige una respuesta'],
+      rules: ['Se juegan 8 rondas de 15 segundos.', 'Cada acierto suma 500 puntos y hasta 500 por rapidez.', 'Los resultados se muestran al acabar las rondas.'],
+      solo: true, online: true, minPlayers: 2, maxPlayers: 8
+    },
+    {
+      id: 'forbidden', title: 'PALABRA PROHIBIDA', tagline: 'Da pistas a tu equipo sin decir las palabras prohibidas.',
+      desc: 'Dos equipos alternan turnos. Quien explica escribe pistas y su equipo intenta adivinar la palabra secreta.',
+      categories: ['party', 'palabras'], color: '#FF6B9D', color2: '#FFC857', sprite: 'brainArt',
+      difficulty: 'Media', diff: 2, released: '2026-12-26', plays: 0, rating: 0, badge: 'POR EQUIPOS',
+      controls: ['ESCRIBIR — enviar pista o respuesta', 'PASAR — termina el turno'],
+      rules: ['Se forman dos equipos de al menos dos jugadores.', 'Quien explica conoce la palabra y tres términos que no puede usar.', 'Cada acierto suma 100 puntos al equipo. Hay 8 turnos de 45 segundos.'],
+      solo: false, online: true, minPlayers: 4, maxPlayers: 8
+    }
+  ];
+  window.PV_DATA.GAMES.push(...entries);
+})();

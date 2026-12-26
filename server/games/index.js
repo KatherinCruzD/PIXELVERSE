@@ -7,5 +7,7 @@ module.exports = {
   connect4: require('./connect4'),
   drawguess: require('./drawguess'),
   telephone: require('./telephone'),
-  impostor: require('./impostor')
+  impostor: require('./impostor'),
+  sound: require('./sound'),
+  forbidden: require('./forbidden')
 };
