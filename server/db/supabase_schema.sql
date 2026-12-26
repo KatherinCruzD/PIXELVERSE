@@ -20,8 +20,9 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_username_lower ON public.profiles (LOWER(username));
 CREATE INDEX IF NOT EXISTS idx_profiles_xp_desc ON public.profiles (xp DESC);
 
--- Vista pública segura para rankings y salas
-CREATE OR REPLACE VIEW public.public_profiles AS
+-- Vista pública segura para rankings y salas (solo backend; respeta RLS del invocador)
+CREATE OR REPLACE VIEW public.public_profiles
+WITH (security_invoker = true) AS
   SELECT id, username, avatar, level, xp, equipped_json, created_at
   FROM public.profiles;
 
@@ -226,15 +227,29 @@ CREATE POLICY missions_read_public ON public.missions FOR SELECT USING (active =
 DROP POLICY IF EXISTS events_read_public ON public.events;
 CREATE POLICY events_read_public ON public.events FOR SELECT USING (active = true);
 
--- Perfil: lectura propia; bloqueo de edición directa de coins/xp/level desde cliente
+-- Privilegios explícitos: ningún rol cliente puede escribir directo en perfiles, saldos, inventario o ledger
+REVOKE ALL ON public.public_profiles FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.profiles FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.games FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.catalog_items FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.user_inventory FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.wallet_transactions FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.xp_events FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.matches FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.match_players FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.personal_bests FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.achievements FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.user_achievements FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.missions FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.user_missions FROM PUBLIC, anon, authenticated;
+REVOKE INSERT, UPDATE, DELETE ON public.events FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.room_invites FROM PUBLIC, anon, authenticated;
+
+-- Perfil: solo lectura propia; toda edición (username, avatar, equipped_json) pasa por el backend validado
 DROP POLICY IF EXISTS profiles_select_own ON public.profiles;
 CREATE POLICY profiles_select_own ON public.profiles FOR SELECT USING (auth.uid() = id);
 
-REVOKE UPDATE (xp, level, coins, is_guest) ON public.profiles FROM anon, authenticated;
 DROP POLICY IF EXISTS profiles_update_own ON public.profiles;
-CREATE POLICY profiles_update_own ON public.profiles FOR UPDATE
-  USING (auth.uid() = id)
-  WITH CHECK (auth.uid() = id);
 
 -- Tablas privadas: solo SELECT propio (escritura únicamente desde el backend)
 DROP POLICY IF EXISTS inv_select_own ON public.user_inventory;
@@ -263,29 +278,66 @@ CREATE POLICY fav_all_own ON public.user_favorites
   FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 
 -- =========================================================
--- TRIGGER: auto-crear perfil al registrarse en Supabase Auth
+-- TRIGGERS: auto-crear perfil y sincronizar conversión anónimo -> permanente
 -- =========================================================
 CREATE OR REPLACE FUNCTION public.handle_new_auth_user()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
   base_name TEXT;
   final_name TEXT;
+  attempt INTEGER := 0;
 BEGIN
-  base_name := UPPER(REGEXP_REPLACE(COALESCE(NEW.raw_user_meta_data->>'username', 'JUGADOR'), '[^A-Z0-9_-]', '', 'g'));
-  IF LENGTH(base_name) < 3 THEN
+  base_name := pg_catalog.upper(
+    pg_catalog.regexp_replace(
+      COALESCE(NEW.raw_user_meta_data->>'username', 'JUGADOR'),
+      '[^A-Za-z0-9_-]', '', 'g'
+    )
+  );
+  IF pg_catalog.length(base_name) < 3 THEN
     base_name := 'JUGADOR';
   END IF;
-  base_name := LEFT(base_name, 11);
-  final_name := base_name || '_' || UPPER(SUBSTRING(REPLACE(NEW.id::text, '-', ''), 1, 4));
+  base_name := pg_catalog.left(base_name, 11);
 
-  INSERT INTO public.profiles (id, username, avatar, is_guest)
-  VALUES (NEW.id, final_name, 'astro', COALESCE(NEW.is_anonymous, FALSE))
-  ON CONFLICT (id) DO NOTHING;
+  LOOP
+    attempt := attempt + 1;
+    IF attempt = 1 THEN
+      final_name := base_name || '_' || pg_catalog.upper(pg_catalog.substring(pg_catalog.replace(NEW.id::text, '-', ''), 1, 4));
+    ELSE
+      final_name := 'JUG_' || pg_catalog.upper(pg_catalog.substring(pg_catalog.replace(pg_catalog.gen_random_uuid()::text, '-', ''), 1, 8));
+    END IF;
 
+    BEGIN
+      INSERT INTO public.profiles (id, username, avatar, is_guest)
+      VALUES (NEW.id, final_name, 'astro', COALESCE(NEW.is_anonymous, FALSE))
+      ON CONFLICT (id) DO NOTHING;
+      EXIT;
+    EXCEPTION WHEN unique_violation THEN
+      IF attempt >= 5 THEN
+        RAISE;
+      END IF;
+    END;
+  END LOOP;
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.handle_auth_user_updated()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  UPDATE public.profiles
+  SET is_guest = COALESCE(NEW.is_anonymous, FALSE),
+      last_seen_at = pg_catalog.now()
+  WHERE id = NEW.id
+    AND is_guest IS DISTINCT FROM COALESCE(NEW.is_anonymous, FALSE);
   RETURN NEW;
 END;
 $$;
@@ -294,6 +346,11 @@ DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_auth_user();
+
+DROP TRIGGER IF EXISTS on_auth_user_updated ON auth.users;
+CREATE TRIGGER on_auth_user_updated
+  AFTER UPDATE OF is_anonymous ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_auth_user_updated();
 
 -- =========================================================
 -- FUNCIONES ECONÓMICAS ATÓMICAS (solo backend)
@@ -309,24 +366,40 @@ CREATE OR REPLACE FUNCTION public.pv_grant_reward(
 RETURNS TABLE(applied BOOLEAN, new_coins INTEGER, new_xp INTEGER, new_level INTEGER)
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
   v_cur_coins INTEGER;
   v_cur_xp INTEGER;
   v_level INTEGER;
-  v_inserted INTEGER := 0;
+  v_coins_ins INTEGER := 0;
+  v_xp_ins INTEGER := 0;
+  v_delta_coins INTEGER := 0;
+  v_delta_xp INTEGER := 0;
 BEGIN
+  IF p_coins < 0 OR p_xp < 0 THEN
+    RAISE EXCEPTION 'reward_values_must_be_non_negative' USING ERRCODE = '22023';
+  END IF;
+
+  -- Bloqueo pesimista de la fila para evitar carreras en balance_after y nivel
+  SELECT p.coins, p.xp, p.level
+  INTO v_cur_coins, v_cur_xp, v_level
+  FROM public.profiles p
+  WHERE p.id = p_user_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT FALSE, 0, 0, 1;
+    RETURN;
+  END IF;
+
   IF p_coins > 0 THEN
     INSERT INTO public.wallet_transactions (user_id, delta, balance_after, reason, ref_id, idempotency_key)
-    SELECT p.id, p_coins, p.coins + p_coins, p_reason, p_ref_id, p_idempotency_key
-    FROM public.profiles p WHERE p.id = p_user_id
+    VALUES (p_user_id, p_coins, v_cur_coins + p_coins, p_reason, p_ref_id, p_idempotency_key)
     ON CONFLICT (idempotency_key) DO NOTHING;
-    GET DIAGNOSTICS v_inserted = ROW_COUNT;
-    IF v_inserted = 0 THEN
-      SELECT coins, xp, level INTO v_cur_coins, v_cur_xp, v_level FROM public.profiles WHERE id = p_user_id;
-      RETURN QUERY SELECT FALSE, v_cur_coins, v_cur_xp, v_level;
-      RETURN;
+    GET DIAGNOSTICS v_coins_ins = ROW_COUNT;
+    IF v_coins_ins > 0 THEN
+      v_delta_coins := p_coins;
     END IF;
   END IF;
 
@@ -334,20 +407,26 @@ BEGIN
     INSERT INTO public.xp_events (user_id, amount, source, ref_id, idempotency_key)
     VALUES (p_user_id, p_xp, p_reason, p_ref_id, p_idempotency_key || ':xp')
     ON CONFLICT (idempotency_key) DO NOTHING;
-    IF v_inserted = 0 THEN
-      GET DIAGNOSTICS v_inserted = ROW_COUNT;
+    GET DIAGNOSTICS v_xp_ins = ROW_COUNT;
+    IF v_xp_ins > 0 THEN
+      v_delta_xp := p_xp;
     END IF;
   END IF;
 
+  IF v_delta_coins = 0 AND v_delta_xp = 0 THEN
+    RETURN QUERY SELECT FALSE, v_cur_coins, v_cur_xp, v_level;
+    RETURN;
+  END IF;
+
   UPDATE public.profiles
-  SET coins = coins + GREATEST(p_coins, 0),
-      xp = xp + GREATEST(p_xp, 0),
-      level = FLOOR((xp + GREATEST(p_xp, 0)) / 500.0)::INTEGER + 1,
-      last_seen_at = now()
+  SET coins = coins + v_delta_coins,
+      xp = xp + v_delta_xp,
+      level = pg_catalog.floor((xp + v_delta_xp) / 500.0)::INTEGER + 1,
+      last_seen_at = pg_catalog.now()
   WHERE id = p_user_id
   RETURNING coins, xp, level INTO v_cur_coins, v_cur_xp, v_level;
 
-  RETURN QUERY SELECT (v_inserted > 0), v_cur_coins, v_cur_xp, v_level;
+  RETURN QUERY SELECT TRUE, v_cur_coins, v_cur_xp, v_level;
 END;
 $$;
 
@@ -359,36 +438,105 @@ CREATE OR REPLACE FUNCTION public.pv_purchase_item(
 RETURNS TABLE(ok BOOLEAN, code TEXT, new_coins INTEGER)
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
   v_price INTEGER;
+  v_rule JSONB;
+  v_rule_type TEXT;
+  v_req_count INTEGER;
+  v_have_count INTEGER;
   v_balance INTEGER;
-  v_added INTEGER;
+  v_level INTEGER;
+  v_prev_tx UUID;
 BEGIN
-  SELECT price_coins INTO v_price FROM public.catalog_items WHERE id = p_item_id AND active = true;
+  -- Bloquear fila del perfil para serializar compras concurrentes
+  SELECT p.coins, p.level
+  INTO v_balance, v_level
+  FROM public.profiles p
+  WHERE p.id = p_user_id
+  FOR UPDATE;
+
   IF NOT FOUND THEN
-    RETURN QUERY SELECT FALSE, 'item_not_found'::TEXT, 0;
+    RETURN QUERY SELECT FALSE, 'profile_not_found'::TEXT, 0;
+    RETURN;
+  END IF;
+
+  -- Idempotencia real ante reintentos de red
+  IF p_idempotency_key IS NOT NULL AND p_idempotency_key <> '' THEN
+    SELECT wt.id INTO v_prev_tx
+    FROM public.wallet_transactions wt
+    WHERE wt.idempotency_key = p_idempotency_key
+      AND wt.user_id = p_user_id
+      AND wt.reason = 'purchase'
+      AND wt.ref_id = p_item_id
+    LIMIT 1;
+    IF FOUND THEN
+      RETURN QUERY SELECT TRUE, 'purchased'::TEXT, v_balance;
+      RETURN;
+    END IF;
+  END IF;
+
+  SELECT ci.price_coins, ci.unlock_rule
+  INTO v_price, v_rule
+  FROM public.catalog_items ci
+  WHERE ci.id = p_item_id AND ci.active = true;
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT FALSE, 'item_not_found'::TEXT, v_balance;
+    RETURN;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.user_inventory ui
+    WHERE ui.user_id = p_user_id AND ui.item_id = p_item_id
+  ) THEN
+    RETURN QUERY SELECT FALSE, 'already_owned'::TEXT, v_balance;
+    RETURN;
+  END IF;
+
+  -- Validar unlock_rule (nivel / logros / juegos)
+  v_rule_type := COALESCE(v_rule->>'type', 'default');
+  IF v_rule_type = 'level' THEN
+    v_req_count := COALESCE((v_rule->>'level')::INTEGER, 1);
+    IF v_level < v_req_count THEN
+      RETURN QUERY SELECT FALSE, 'unlock_requirement_not_met'::TEXT, v_balance;
+      RETURN;
+    END IF;
+  ELSIF v_rule_type = 'achievements' THEN
+    v_req_count := COALESCE((v_rule->>'count')::INTEGER, 1);
+    SELECT pg_catalog.count(*)::INTEGER INTO v_have_count
+    FROM public.user_achievements ua
+    WHERE ua.user_id = p_user_id;
+    IF v_have_count < v_req_count THEN
+      RETURN QUERY SELECT FALSE, 'unlock_requirement_not_met'::TEXT, v_balance;
+      RETURN;
+    END IF;
+  ELSIF v_rule_type = 'games' THEN
+    v_req_count := COALESCE((v_rule->>'count')::INTEGER, 1);
+    SELECT pg_catalog.count(DISTINCT pb.game_id)::INTEGER INTO v_have_count
+    FROM public.personal_bests pb
+    WHERE pb.user_id = p_user_id;
+    IF v_have_count < v_req_count THEN
+      RETURN QUERY SELECT FALSE, 'unlock_requirement_not_met'::TEXT, v_balance;
+      RETURN;
+    END IF;
+  END IF;
+
+  IF v_balance < v_price THEN
+    RETURN QUERY SELECT FALSE, 'insufficient_funds'::TEXT, v_balance;
     RETURN;
   END IF;
 
   INSERT INTO public.user_inventory (user_id, item_id, source)
-  VALUES (p_user_id, p_item_id, 'purchase')
-  ON CONFLICT (user_id, item_id) DO NOTHING;
-  GET DIAGNOSTICS v_added = ROW_COUNT;
-  IF v_added = 0 THEN
-    SELECT coins INTO v_balance FROM public.profiles WHERE id = p_user_id;
-    RETURN QUERY SELECT FALSE, 'already_owned'::TEXT, COALESCE(v_balance, 0);
-    RETURN;
-  END IF;
+  VALUES (p_user_id, p_item_id, 'purchase');
 
   UPDATE public.profiles
-  SET coins = coins - v_price, last_seen_at = now()
+  SET coins = coins - v_price, last_seen_at = pg_catalog.now()
   WHERE id = p_user_id AND coins >= v_price
   RETURNING coins INTO v_balance;
 
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'insufficient_funds';
+    RAISE EXCEPTION 'insufficient_funds' USING ERRCODE = 'PV001';
   END IF;
 
   INSERT INTO public.wallet_transactions (user_id, delta, balance_after, reason, ref_id, idempotency_key)
@@ -396,16 +544,13 @@ BEGIN
 
   RETURN QUERY SELECT TRUE, 'purchased'::TEXT, v_balance;
 EXCEPTION
-  WHEN OTHERS THEN
-    IF SQLERRM = 'insufficient_funds' THEN
-      SELECT coins INTO v_balance FROM public.profiles WHERE id = p_user_id;
-      RETURN QUERY SELECT FALSE, 'insufficient_funds'::TEXT, COALESCE(v_balance, 0);
-      RETURN;
-    END IF;
-    RAISE;
+  WHEN SQLSTATE 'PV001' THEN
+    RETURN QUERY SELECT FALSE, 'insufficient_funds'::TEXT, v_balance;
 END;
 $$;
 
+REVOKE EXECUTE ON FUNCTION public.handle_new_auth_user() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.handle_auth_user_updated() FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.pv_grant_reward(UUID, INTEGER, INTEGER, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.pv_purchase_item(UUID, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 

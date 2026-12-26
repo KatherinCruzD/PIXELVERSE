@@ -111,6 +111,7 @@
           }
           const user = await net.me();
           if (user) return user;
+          throw new Error('No se pudo validar tu sesión con el servidor');
         }
 
         /* Legacy local cookie fallback */
@@ -182,6 +183,17 @@
         const socket = API_BASE ? io(API_BASE, socketOpts) : io(socketOpts);
         net.socket = socket;
         socket.on('connect', () => { clearTimeout(wakeTimer); reauthTried = false; setStatus('connected'); });
+        socket.on('auth:expired', async () => {
+          if (!PV.supaAuth || !PV.supaAuth.enabled) return;
+          try {
+            await PV.supaAuth.refresh();
+            const nextTok = await PV.supaAuth.getAccessToken();
+            if (nextTok) {
+              socket.auth = { token: nextTok };
+              socket.emit('auth:refresh', { token: nextTok });
+            }
+          } catch (e) { /* handled on reconnect */ }
+        });
         socket.on('disconnect', reason => {
           if (reason === 'io client disconnect') return;
           setStatus('disconnected', reason);
@@ -199,9 +211,12 @@
               const nextTok = (PV.supaAuth && PV.supaAuth.enabled) ? await PV.supaAuth.getAccessToken() : null;
               if (nextTok) socket.auth = { token: nextTok };
               socket.connect();
-            } catch (e) { /* surfaced through status */ }
+            } catch (e) {
+              setTimeout(() => { reauthTried = false; }, 10000);
+            }
           }
         });
+        window.addEventListener('online', () => { reauthTried = false; });
         return socket;
       } finally {
         clearTimeout(wakeTimer);

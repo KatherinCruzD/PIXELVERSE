@@ -52,7 +52,33 @@ async function createPixelverseServer(overrides = {}) {
   const logger = overrides.logger || console;
 
   const db = await createDb(config);
-  await migrate(db);
+  const useSupabaseSchema = db.driver === 'postgres' && !!config.supabaseUrl;
+  if (!useSupabaseSchema) {
+    await migrate(db);
+  } else {
+    try {
+      const check = await db.query(
+        `SELECT
+           to_regclass('public.profiles') IS NOT NULL AS has_profiles,
+           EXISTS (
+             SELECT 1 FROM pg_catalog.pg_proc p
+             JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+             WHERE n.nspname = 'public' AND p.proname = 'pv_grant_reward'
+           ) AS has_grant_reward,
+           EXISTS (
+             SELECT 1 FROM pg_catalog.pg_proc p
+             JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+             WHERE n.nspname = 'public' AND p.proname = 'pv_purchase_item'
+           ) AS has_purchase_item`
+      );
+      const row = check.rows[0] || {};
+      if (!row.has_profiles || !row.has_grant_reward || !row.has_purchase_item) {
+        logger.warn('[db] Supabase schema incomplete: run server/db/supabase_schema.sql in Supabase SQL Editor');
+      }
+    } catch (err) {
+      logger.warn('[db] Could not verify Supabase schema:', err && err.message ? err.message : err);
+    }
+  }
   const auth = createAuthService(db, config);
   const jwtVerifier = overrides.jwtVerifier || createSupabaseJwtVerifier(config);
   const economy = createEconomyService(db, config, logger);
@@ -73,7 +99,16 @@ async function createPixelverseServer(overrides = {}) {
     logger,
     tickIntervalMs: config.gameTickMs
   });
-  gameHub.on('match:ended', ev => { economy.recordOnlineMatchEnded(ev); });
+  const pendingTasks = new Set();
+  const trackTask = p => {
+    const wrapped = Promise.resolve(p).catch(err => {
+      logger.error('[server] background task failed:', err && err.message ? err.message : err);
+    });
+    pendingTasks.add(wrapped);
+    wrapped.finally(() => pendingTasks.delete(wrapped));
+    return wrapped;
+  };
+  gameHub.on('match:ended', ev => { trackTask(economy.recordOnlineMatchEnded(ev)); });
 
   const httpServer = http.createServer(app);
   const realtime = attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVerifier, economy, logger });
@@ -216,6 +251,12 @@ async function createPixelverseServer(overrides = {}) {
     gameHub.dispose();
     if (httpServer.listening) await new Promise(resolve => httpServer.close(() => resolve()));
     roomManager.dispose();
+    if (pendingTasks.size) {
+      await Promise.race([
+        Promise.allSettled([...pendingTasks]),
+        new Promise(resolve => setTimeout(resolve, 5000))
+      ]);
+    }
     try { await db.close(); } catch (e) { /* already closed */ }
   }
 

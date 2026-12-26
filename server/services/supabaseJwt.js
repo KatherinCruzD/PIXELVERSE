@@ -33,7 +33,7 @@ function createSupabaseJwtVerifier(config, opts = {}) {
     }
     const { jwtVerify } = await loadJose();
     const keySet = await getJwks();
-    const verifyOpts = {};
+    const verifyOpts = { algorithms: ['ES256', 'RS256'] };
     if (issuer) verifyOpts.issuer = issuer;
     if (audience) verifyOpts.audience = audience;
     const { payload } = await jwtVerify(token, keySet, verifyOpts);

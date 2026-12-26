@@ -24,6 +24,10 @@ services:
         value: authenticated
       - key: DATABASE_URL
         sync: false
+      - key: DATABASE_SSL_CA
+        sync: false
+      - key: DATABASE_SSL_REJECT_UNAUTHORIZED
+        value: "1"
       - key: SUPABASE_URL
         sync: false
       - key: CLIENT_ORIGIN

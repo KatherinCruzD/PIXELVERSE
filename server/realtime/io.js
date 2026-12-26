@@ -30,26 +30,53 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
     if (token && jwtVerifier && jwtVerifier.enabled) {
       const claims = await jwtVerifier.verify(token);
       if (claims) {
-        return economy ? await economy.ensureProfileFromClaims(claims) : { id: claims.userId, name: 'JUGADOR', avatar: 'astro', isGuest: claims.isAnonymous };
+        const user = economy ? await economy.ensureProfileFromClaims(claims) : { id: claims.userId, name: 'JUGADOR', avatar: 'astro', isGuest: claims.isAnonymous };
+        return { user, authType: 'supabase', tokenExp: Number(claims.exp) || null };
       }
     }
 
     if (config.allowLegacyCookieAuth) {
       const cookieToken = parseCookies(handshake && handshake.headers && handshake.headers.cookie)[config.cookieName];
-      if (cookieToken) return await auth.userByToken(cookieToken);
+      if (cookieToken) {
+        const user = await auth.userByToken(cookieToken);
+        if (user) return { user, authType: 'cookie', tokenExp: null };
+      }
     }
     return null;
   }
 
+  function isTokenExpired(socket) {
+    return socket.data.authType === 'supabase'
+      && Number.isFinite(socket.data.tokenExp)
+      && socket.data.tokenExp > 0
+      && Math.floor(Date.now() / 1000) >= socket.data.tokenExp;
+  }
+
+  function expireSocket(socket) {
+    if (!socket.connected) return;
+    socket.emit('auth:expired', { code: 'token_expired', message: 'Tu sesión expiró; reconectando…' });
+    setTimeout(() => { if (socket.connected) socket.disconnect(true); }, 150).unref?.();
+  }
+
+  const expirySweepMs = Math.max(1000, Math.min(30000, Number(config.authExpirySweepMs) || 15000));
+  const expiryTimer = setInterval(() => {
+    for (const s of io.sockets.sockets.values()) {
+      if (isTokenExpired(s)) expireSocket(s);
+    }
+  }, expirySweepMs);
+  if (expiryTimer.unref) expiryTimer.unref();
+
   io.use(async (socket, next) => {
     try {
-      const user = await resolveSocketUser(socket.handshake);
-      if (!user) {
+      const resolved = await resolveSocketUser(socket.handshake);
+      if (!resolved || !resolved.user) {
         const err = new Error('unauthorized');
         err.data = { code: 'unauthorized' };
         return next(err);
       }
-      socket.data.user = user;
+      socket.data.user = resolved.user;
+      socket.data.authType = resolved.authType;
+      socket.data.tokenExp = resolved.tokenExp;
       socket.data.roomCode = null;
       next();
     } catch (err) {
@@ -117,6 +144,10 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
   }
 
   function withAction(ack, socket, fn, whichLimiter) {
+    if (isTokenExpired(socket)) {
+      expireSocket(socket);
+      return reply(ack, { ok: false, error: 'token_expired', message: 'Tu sesión expiró; renueva tu token' });
+    }
     const gate = (whichLimiter || limiter).take(socket.id);
     if (!gate.ok) {
       return reply(ack, { ok: false, error: 'rate_limited', message: 'Demasiadas acciones seguidas; espera un momento', retryAfterMs: gate.retryAfterMs });
@@ -218,6 +249,14 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
         const claims = await jwtVerifier.verify(token);
         if (!claims || claims.userId !== user.id) {
           return reply(ack, { ok: false, error: 'unauthorized', message: 'Sesión no coincide' });
+        }
+        socket.data.authType = 'supabase';
+        socket.data.tokenExp = Number(claims.exp) || null;
+        if (economy) {
+          try {
+            const refreshedUser = await economy.ensureProfileFromClaims(claims);
+            if (refreshedUser) socket.data.user = refreshedUser;
+          } catch (e) { /* keep existing profile if DB lookup is transiently slow */ }
         }
         reply(ack, { ok: true, exp: claims.exp });
       } catch (err) {
@@ -378,6 +417,7 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
   });
 
   function close() {
+    clearInterval(expiryTimer);
     if (lobbyDebounce) { clearTimeout(lobbyDebounce); lobbyDebounce = null; }
     roomManager.removeListener('room:update', onRoomUpdate);
     roomManager.removeListener('player:kicked', onKicked);

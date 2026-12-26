@@ -134,6 +134,9 @@
 
   function boot() {
     PV.initChrome();
+    if (PV.supaAuth && PV.supaAuth.enabled && typeof PV.supaAuth.consumeAuthCallback === 'function') {
+      PV.supaAuth.consumeAuthCallback().catch(() => {});
+    }
     if (!location.hash) {
       try { history.replaceState(null, '', '#/home'); } catch (err) { location.hash = '#/home'; }
     }

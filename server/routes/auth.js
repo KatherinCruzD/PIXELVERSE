@@ -12,11 +12,21 @@ function authRoutes(auth, config) {
     throw err;
   };
 
+  const legacyDisabled = (req, res, next) => {
+    if (!config.allowLegacyCookieAuth) {
+      return res.status(410).json({
+        error: 'legacy_auth_disabled',
+        message: 'La autenticación legada está deshabilitada; usa Supabase Auth'
+      });
+    }
+    return next();
+  };
+
   r.get('/me', (req, res) => {
     res.json({ user: req.user || null });
   });
 
-  r.post('/guest', async (req, res, next) => {
+  r.post('/guest', legacyDisabled, async (req, res, next) => {
     try {
       if (req.user) return res.json({ user: req.user, created: false });
       const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -26,7 +36,7 @@ function authRoutes(auth, config) {
     } catch (err) { if (err instanceof AuthError) return fail(res, err); next(err); }
   });
 
-  r.post('/register', async (req, res, next) => {
+  r.post('/register', legacyDisabled, async (req, res, next) => {
     try {
       const body = req.body && typeof req.body === 'object' ? req.body : {};
       const out = await auth.register(body, req.user);
@@ -38,7 +48,7 @@ function authRoutes(auth, config) {
     } catch (err) { if (err instanceof AuthError) return fail(res, err); next(err); }
   });
 
-  r.post('/login', async (req, res, next) => {
+  r.post('/login', legacyDisabled, async (req, res, next) => {
     try {
       const body = req.body && typeof req.body === 'object' ? req.body : {};
       const out = await auth.login(body);

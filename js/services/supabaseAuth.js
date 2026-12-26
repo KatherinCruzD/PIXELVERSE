@@ -118,11 +118,13 @@
     const token = await auth.getAccessToken();
     if (!token) return auth.signUpEmail(email, password);
     const data = await req('PUT', '/auth/v1/user', { email, password }, token);
-    if (auth.session) {
-      auth.session.user = data.user || data;
+    const userObj = (data && data.user) || data || null;
+    const confirmationPending = !!(userObj && userObj.new_email && userObj.new_email !== userObj.email);
+    if (auth.session && userObj) {
+      auth.session.user = userObj;
       saveSession(auth.session);
     }
-    return data;
+    return Object.assign({}, data, { confirmationPending });
   };
 
   auth.signInEmail = async function (email, password) {
@@ -131,6 +133,73 @@
     const s = normalizeSession(data);
     saveSession(s);
     return s;
+  };
+
+  auth.resetPasswordForEmail = async function (email, redirectTo) {
+    if (!auth.enabled) return null;
+    const target = redirectTo || (location.origin + location.pathname);
+    return req('POST', '/auth/v1/recover', { email, redirect_to: target });
+  };
+
+  auth.resendVerification = async function (email, type) {
+    if (!auth.enabled) return null;
+    return req('POST', '/auth/v1/resend', { type: type || 'signup', email });
+  };
+
+  auth.updatePassword = async function (newPassword) {
+    if (!auth.enabled) return null;
+    const token = await auth.getAccessToken();
+    if (!token) throw new Error('Sesión requerida para actualizar la contraseña');
+    const data = await req('PUT', '/auth/v1/user', { password: newPassword }, token);
+    if (auth.session && data) {
+      auth.session.user = data.user || data;
+      saveSession(auth.session);
+    }
+    return data;
+  };
+
+  /* Handle Supabase email verification / recovery callbacks BEFORE the SPA hash router
+     overwrites location.hash with #/home. Never leaves access_token in the address bar. */
+  auth.pendingCallback = null;
+  auth.consumeAuthCallback = async function () {
+    if (!auth.enabled) return null;
+    const rawHash = location.hash ? location.hash.slice(1) : '';
+    const isAuthHash = rawHash && !rawHash.startsWith('/') && /(?:^|&)(?:access_token|error_description|type)=/.test(rawHash);
+    const searchParams = new URLSearchParams(location.search || '');
+    const hasErrorQuery = searchParams.has('error') || searchParams.has('error_description');
+    if (!isAuthHash && !hasErrorQuery) return null;
+
+    const params = isAuthHash ? new URLSearchParams(rawHash) : searchParams;
+    const cbType = params.get('type') || 'auth';
+    const cbErr = params.get('error_description') || params.get('error');
+    const accessToken = params.get('access_token');
+    const refreshToken = params.get('refresh_token') || '';
+    const expiresIn = Number(params.get('expires_in')) || 3600;
+
+    // Strip tokens / error params from URL immediately
+    try { history.replaceState(null, '', location.pathname + '#/home'); } catch (e) { location.hash = '#/home'; }
+
+    if (cbErr) {
+      auth.pendingCallback = { ok: false, type: cbType, error: cbErr };
+    } else if (accessToken) {
+      try {
+        const user = await req('GET', '/auth/v1/user', undefined, accessToken);
+        saveSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+          expires_at: Math.floor(Date.now() / 1000) + expiresIn,
+          user
+        });
+        auth.pendingCallback = { ok: true, type: cbType, user };
+      } catch (err) {
+        auth.pendingCallback = { ok: false, type: cbType, error: err && err.message ? err.message : 'invalid_callback' };
+      }
+    } else {
+      auth.pendingCallback = { ok: true, type: cbType };
+    }
+
+    try { window.dispatchEvent(new CustomEvent('pv:auth-callback', { detail: auth.pendingCallback })); } catch (e) {}
+    return auth.pendingCallback;
   };
 
   auth.signOut = async function () {

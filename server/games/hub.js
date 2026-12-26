@@ -253,7 +253,13 @@ class GameHub extends EventEmitter {
     this._complete(session.code, session, {
       results, status: 'finished', reason: session.engine.endReason || null
     });
-    this.emit('match:ended', { code: session.code, matchId: session.matchId, gameId: session.gameId, results });
+    this.emit('match:ended', {
+      code: session.code,
+      matchId: session.matchId,
+      gameId: session.gameId,
+      startedAt: session.createdAt,
+      results
+    });
   }
 
   _complete(code, session, info) {

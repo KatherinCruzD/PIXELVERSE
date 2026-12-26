@@ -38,6 +38,13 @@ function buildConfig(overrides = {}) {
     port: Number(pick('port', 'PORT', 3000)),
     host: pick('host', 'HOST', '0.0.0.0'),
     databaseUrl: pick('databaseUrl', 'DATABASE_URL', ''),
+    dbSslCa: pick('dbSslCa', 'DATABASE_SSL_CA', ''),
+    dbSslRootCert: pick('dbSslRootCert', 'PGSSLROOTCERT', ''),
+    dbSslRejectUnauthorized: merged.dbSslRejectUnauthorized !== undefined
+      ? !!merged.dbSslRejectUnauthorized
+      : (env.DATABASE_SSL_REJECT_UNAUTHORIZED !== undefined
+        ? env.DATABASE_SSL_REJECT_UNAUTHORIZED !== '0'
+        : nodeEnv === 'production'),
     pgliteDir: pick('pgliteDir', 'PGLITE_DIR', path.join(ROOT, '.data', 'pglite')),
     supabaseUrl,
     supabaseJwksUrl: pick('supabaseJwksUrl', 'SUPABASE_JWKS_URL', supabaseUrl ? supabaseUrl + '/auth/v1/.well-known/jwks.json' : ''),
@@ -53,6 +60,7 @@ function buildConfig(overrides = {}) {
     roomGraceMs: num(pick('roomGraceMs', 'ROOM_GRACE_MS', 45000), 45000),
     roomTtlMs: num(pick('roomTtlMs', 'ROOM_TTL_MS', 30 * 60 * 1000), 30 * 60 * 1000),
     cleanupIntervalMs: num(pick('cleanupIntervalMs', 'ROOM_CLEANUP_MS', 30000), 30000),
+    authExpirySweepMs: num(pick('authExpirySweepMs', 'AUTH_EXPIRY_SWEEP_MS', 15000), 15000),
     maxPlayersHard: 12,
     gameTickMs: num(pick('gameTickMs', 'GAME_TICK_MS', 100), 100)
   };
