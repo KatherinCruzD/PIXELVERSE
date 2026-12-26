@@ -22,7 +22,11 @@
     el.addEventListener('click', click);
     return {
       update(s) {
+        const newQuestion = s.phase === 'question' && (!state || state.index !== s.index || state.phase !== 'question');
         state = s;
+        if (newQuestion && window.PV_SOUND_PLAYER.isReady()) {
+          window.PV_SOUND_PLAYER.play(s.voices).catch(() => {});
+        }
         const next = s.index + ':' + s.phase + ':' + s.you.selected;
         if (next === key) return;
         key = next;

@@ -47,5 +47,5 @@
       source.stop(t + duration + .02);
     }
   }
-  window.PV_SOUND_PLAYER = { play, stop };
+  window.PV_SOUND_PLAYER = { play, stop, isReady: () => !!audio && audio.state === 'running' };
 })();

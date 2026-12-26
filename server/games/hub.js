@@ -76,7 +76,7 @@ class GameHub extends EventEmitter {
     const ctx = this._makeCtx(snap.code, match, seed);
     let engine;
     try {
-      engine = def.create(ctx, { players, seed, meta: def });
+      engine = def.create(ctx, { players, seed, meta: def, hostId: snap.hostId });
       if (engine && typeof engine.start === 'function') engine.start();
     } catch (err) {
       this.logger.error('[gamehub] create failed:', err && err.stack ? err.stack : err);
