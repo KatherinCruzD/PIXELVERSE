@@ -9,5 +9,6 @@ module.exports = {
   telephone: require('./telephone'),
   impostor: require('./impostor'),
   sound: require('./sound'),
-  forbidden: require('./forbidden')
+  forbidden: require('./forbidden'),
+  creative: require('./creative')
 };

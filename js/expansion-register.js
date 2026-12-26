@@ -3,5 +3,5 @@
   'use strict';
   const PV = window.PV;
   PV.GAME_MODULES.push('sound');
-  Object.assign(PV.ONLINE_MODULES, { sound: true, forbidden: true });
+  Object.assign(PV.ONLINE_MODULES, { sound: true, forbidden: true, creative: true });
 })();

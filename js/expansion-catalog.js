@@ -19,6 +19,15 @@
       controls: ['ESCRIBIR — enviar pista o respuesta', 'PASAR — termina el turno'],
       rules: ['Se forman dos equipos de al menos dos jugadores.', 'Quien explica conoce la palabra y tres términos que no puede usar.', 'Cada acierto suma 100 puntos al equipo. Hay 8 turnos de 45 segundos.'],
       solo: false, online: true, minPlayers: 4, maxPlayers: 8
+    },
+    {
+      id: 'creative', title: 'RESPUESTA MÁS INGENIOSA', tagline: 'Inventa respuestas divertidas y vota las mejores.',
+      desc: 'Responde a una situación en secreto. Después aparecen las respuestas anónimas y cada persona vota por otra.',
+      categories: ['party', 'palabras'], color: '#FFC857', color2: '#FF6B9D', sprite: 'brainArt',
+      difficulty: 'Fácil', diff: 1, released: '2026-12-26', plays: 0, rating: 0, badge: 'VOTACIÓN',
+      controls: ['ESCRIBIR — envía tu respuesta', 'CLIC — vota o marca una respuesta'],
+      rules: ['Se juegan 5 rondas de escritura y votación.', 'Las respuestas se revelan sin autor y no puedes votar por la tuya.', 'Cada voto válido suma 100 puntos. Marca contenido inapropiado para retirarlo por votación.'],
+      solo: false, online: true, minPlayers: 3, maxPlayers: 8
     }
   ];
   window.PV_DATA.GAMES.push(...entries);

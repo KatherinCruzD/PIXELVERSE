@@ -4,14 +4,14 @@
 /* Keep in sync with js/data.js (playable minigames). */
 const GAME_IDS = [
   'nova', 'memory', 'hyperclick', 'runner', 'blocks', 'survivor', 'circuit', 'commander',
-  'stop', 'trivia', 'connect4', 'drawguess', 'telephone', 'impostor', 'sound', 'forbidden'
+  'stop', 'trivia', 'connect4', 'drawguess', 'telephone', 'impostor', 'sound', 'forbidden', 'creative'
 ];
 const GAME_TITLES = {
   nova: 'NOVA STRIKE', memory: 'MEMORY GRID', hyperclick: 'HYPER CLICK', runner: 'PIXEL RUNNER',
   blocks: 'BLOCK CASCADE', survivor: 'VOID SURVIVOR', circuit: 'CIRCUIT LOGIC', commander: 'GRID COMMANDER',
   stop: 'STOP / BASTA', trivia: 'TRIVIA ARENA', connect4: 'CONECTA 4',
   drawguess: 'DIBUJA Y ADIVINA', telephone: 'TELÉFONO ILUSTRADO', impostor: 'IMPOSTOR',
-  sound: '¿QUÉ SONIDO ES?', forbidden: 'PALABRA PROHIBIDA'
+  sound: '¿QUÉ SONIDO ES?', forbidden: 'PALABRA PROHIBIDA', creative: 'RESPUESTA MÁS INGENIOSA'
 };
 const AVATARS = ['robot', 'ninja', 'knight', 'alienArt'];
 const USERNAME_RE = /^[A-Z0-9_-]{3,16}$/;
