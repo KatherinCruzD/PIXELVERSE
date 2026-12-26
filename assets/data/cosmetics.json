@@ -1,0 +1,55 @@
+{
+  "avatars": [
+    { "id": "astro", "name": "Astronauta Pop", "rarity": "comun", "color": "#2AD4E8", "color2": "#9E7BFF", "unlock": { "type": "default" }, "desc": "Explorador curioso del salón astral." },
+    { "id": "robot", "name": "Bot Chispas", "rarity": "comun", "color": "#2AD4E8", "color2": "#FF6B5B", "unlock": { "type": "default" }, "desc": "El robot clásico, ahora con sonrisa brillante." },
+    { "id": "ninja", "name": "Sombra Seda", "rarity": "comun", "color": "#9E7BFF", "color2": "#FF6B9D", "unlock": { "type": "default" }, "desc": "Rápido, discreto y fan de las partidas nocturnas." },
+    { "id": "knight", "name": "Guardia Prisma", "rarity": "comun", "color": "#FFC857", "color2": "#9E7BFF", "unlock": { "type": "default" }, "desc": "Protector de los récords del tablero." },
+    { "id": "fox", "name": "Zorro Astral", "rarity": "raro", "color": "#FF6B5B", "color2": "#FFC857", "unlock": { "type": "default" }, "desc": "Astuto en deducción y campeón de velocidad." },
+    { "id": "ghost", "name": "Bruma Pop", "rarity": "epico", "color": "#7EE081", "color2": "#2AD4E8", "unlock": { "type": "games", "count": 1 }, "desc": "Flota entre salas y siempre tiene una buena pista." },
+    { "id": "alienArt", "name": "Visitante Nova", "rarity": "raro", "color": "#7EE081", "color2": "#9E7BFF", "unlock": { "type": "default" }, "desc": "El clásico alienígena de Pixelverse, rediseñado." }
+  ],
+  "expressions": [
+    { "id": "happy", "name": "Alegre" },
+    { "id": "cool", "name": "Confiado" },
+    { "id": "focus", "name": "Concentrado" },
+    { "id": "wow", "name": "Sorprendido" }
+  ],
+  "palettes": [
+    { "id": "astral", "name": "Astral", "primary": "#2AD4E8", "secondary": "#9E7BFF" },
+    { "id": "coral", "name": "Coral Pop", "primary": "#FF6B5B", "secondary": "#FFC857" },
+    { "id": "mint", "name": "Menta Viva", "primary": "#5CE6A0", "secondary": "#2AD4E8" },
+    { "id": "berry", "name": "Baya", "primary": "#FF6B9D", "secondary": "#9E7BFF" },
+    { "id": "amber", "name": "Ámbar", "primary": "#FFC857", "secondary": "#FF7F3E" },
+    { "id": "slate", "name": "Obsidiana", "primary": "#8D99C9", "secondary": "#2AD4E8" }
+  ],
+  "accessories": [
+    { "id": "none", "name": "Ninguno", "rarity": "comun", "slot": "head", "unlock": { "type": "default" }, "desc": "Look limpio sin accesorios." },
+    { "id": "headphones", "name": "Auriculares Pulse", "rarity": "comun", "slot": "head", "unlock": { "type": "default" }, "desc": "Listos para largas sesiones de juego." },
+    { "id": "visor", "name": "Visor Órbita", "rarity": "raro", "slot": "head", "unlock": { "type": "default" }, "desc": "Lente translúcida con reflejo cian." },
+    { "id": "beret", "name": "Boina de Taller", "rarity": "raro", "slot": "head", "unlock": { "type": "default" }, "desc": "Ideal para Dibuja y Adivina." },
+    { "id": "halo", "name": "Aro Estelar", "rarity": "epico", "slot": "head", "unlock": { "type": "level", "level": 2 }, "desc": "Un halo flotante de luz suave." },
+    { "id": "crown", "name": "Corona Astral", "rarity": "holo", "slot": "head", "unlock": { "type": "level", "level": 3 }, "desc": "Reservada para leyendas del salón." }
+  ],
+  "frames": [
+    { "id": "default", "name": "Sencillo", "rarity": "comun", "unlock": { "type": "default" }, "desc": "Marco limpio con tu tema actual." },
+    { "id": "cyan", "name": "Pulso Cian", "rarity": "raro", "unlock": { "type": "default" }, "desc": "Aro luminoso en cian astral." },
+    { "id": "coral", "name": "Brisa Coral", "rarity": "raro", "unlock": { "type": "default" }, "desc": "Borde cálido coral intenso." },
+    { "id": "violet", "name": "Nebulosa", "rarity": "epico", "unlock": { "type": "level", "level": 2 }, "desc": "Marco violeta con brillo suave." },
+    { "id": "gold", "name": "Trofeo Oro", "rarity": "epico", "unlock": { "type": "achievements", "count": 2 }, "desc": "Para jugadores con medallas." },
+    { "id": "holo", "name": "Lámina Holo", "rarity": "holo", "unlock": { "type": "achievements", "count": 4 }, "desc": "Acabado iridiscente holográfico." }
+  ],
+  "banners": [
+    { "id": "obsidian", "name": "Noche Índigo", "rarity": "comun", "css": "radial-gradient(120% 100% at 15% 15%, rgba(42,212,232,.26), transparent 60%), radial-gradient(90% 100% at 85% 90%, rgba(158,123,255,.22), transparent 62%), #101528", "unlock": { "type": "default" }, "desc": "Atmósfera clásica del salón." },
+    { "id": "sunset", "name": "Atardecer Club", "rarity": "raro", "css": "radial-gradient(110% 100% at 10% 0%, rgba(255,107,91,.36), transparent 60%), radial-gradient(90% 90% at 90% 100%, rgba(255,200,87,.26), transparent 60%), #1D1126", "unlock": { "type": "default" }, "desc": "Gradiente cálido de fiesta." },
+    { "id": "mint", "name": "Jardín Cristal", "rarity": "raro", "css": "radial-gradient(110% 100% at 20% 15%, rgba(92,230,160,.28), transparent 60%), radial-gradient(80% 90% at 80% 80%, rgba(42,212,232,.26), transparent 60%), #0D1E21", "unlock": { "type": "default" }, "desc": "Fresco y luminoso." },
+    { "id": "studio", "name": "Taller Papel", "rarity": "epico", "css": "radial-gradient(90% 90% at 15% 20%, rgba(255,107,157,.30), transparent 62%), radial-gradient(100% 100% at 85% 10%, rgba(42,212,232,.24), transparent 60%), #1B1730", "unlock": { "type": "games", "count": 1 }, "desc": "Inspirado en el estudio de dibujo." },
+    { "id": "holo", "name": "Aurora Holo", "rarity": "holo", "css": "linear-gradient(125deg, rgba(42,212,232,.32), rgba(158,123,255,.32), rgba(255,107,157,.30), rgba(255,200,87,.28)), #111528", "unlock": { "type": "achievements", "count": 4 }, "desc": "Fondo iridiscente de colección." }
+  ],
+  "titles": [
+    { "id": "viajero", "name": "Viajero Astral", "rarity": "comun", "unlock": { "type": "default" } },
+    { "id": "detective", "name": "Cazador de Pistas", "rarity": "raro", "unlock": { "type": "default" } },
+    { "id": "artista", "name": "Trazo Rápido", "rarity": "raro", "unlock": { "type": "default" } },
+    { "id": "estratega", "name": "Mente Táctica", "rarity": "epico", "unlock": { "type": "level", "level": 2 } },
+    { "id": "leyenda", "name": "Icono del Salón", "rarity": "holo", "unlock": { "type": "achievements", "count": 5 } }
+  ]
+}

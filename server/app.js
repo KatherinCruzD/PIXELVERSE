@@ -11,8 +11,11 @@ const { rateLimit } = require('express-rate-limit');
 const { buildConfig } = require('./config');
 const { createDb, migrate } = require('./db');
 const { createAuthService } = require('./services/auth');
+const { createSupabaseJwtVerifier } = require('./services/supabaseJwt');
+const { createEconomyService } = require('./services/economy');
 const { attachUser } = require('./middleware/auth');
 const { authRoutes, profileRoutes } = require('./routes/auth');
+const { economyRoutes, matchRoutes, rankingRoutes } = require('./routes/economy');
 const { inviteRoutes } = require('./routes/invite');
 const { RoomManager } = require('./realtime/roomManager');
 const { attachRealtime } = require('./realtime/io');
@@ -51,6 +54,8 @@ async function createPixelverseServer(overrides = {}) {
   const db = await createDb(config);
   await migrate(db);
   const auth = createAuthService(db, config);
+  const jwtVerifier = overrides.jwtVerifier || createSupabaseJwtVerifier(config);
+  const economy = createEconomyService(db, config, logger);
   const roomManager = new RoomManager({
     graceMs: config.roomGraceMs,
     roomTtlMs: config.roomTtlMs,
@@ -68,9 +73,10 @@ async function createPixelverseServer(overrides = {}) {
     logger,
     tickIntervalMs: config.gameTickMs
   });
+  gameHub.on('match:ended', ev => { economy.recordOnlineMatchEnded(ev); });
 
   const httpServer = http.createServer(app);
-  const realtime = attachRealtime({ httpServer, auth, config, roomManager, gameHub, logger });
+  const realtime = attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVerifier, economy, logger });
 
   const cspDirectives = {
     defaultSrc: ["'self'"],
@@ -94,7 +100,11 @@ async function createPixelverseServer(overrides = {}) {
   }));
 
   if (config.clientOrigins && config.clientOrigins.length) {
-    app.use(cors({ origin: config.clientOrigins, credentials: true }));
+    app.use(cors({
+      origin: config.clientOrigins,
+      credentials: true,
+      allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key']
+    }));
   }
 
   app.use(express.json({ limit: '16kb' }));
@@ -134,16 +144,19 @@ async function createPixelverseServer(overrides = {}) {
   });
 
   app.use('/api', (req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
-  app.use('/api', attachUser(auth, config));
+  app.use('/api', attachUser(auth, config, jwtVerifier, economy));
 
   app.use('/api/auth/register', strictLimiter);
   app.use('/api/auth/login', strictLimiter);
   app.use('/api/auth', authLimiter, authRoutes(auth, config));
-  app.use('/api/profile', profileLimiter, profileRoutes(auth));
+  app.use('/api/profile', profileLimiter, profileRoutes(auth, economy));
+  app.use('/api/economy', profileLimiter, economyRoutes(economy));
+  app.use('/api/matches', profileLimiter, matchRoutes(economy));
+  app.use('/api/rankings', profileLimiter, rankingRoutes(economy));
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found', message: 'Ruta no encontrada' }));
 
-  app.use('/r', inviteRoutes(roomManager));
+  app.use('/r', inviteRoutes(roomManager, config));
 
   /* Static SPA: only the allowlisted public files are exposed (never /server, /docs, .env…). */
   const staticOptions = {
@@ -206,7 +219,7 @@ async function createPixelverseServer(overrides = {}) {
     try { await db.close(); } catch (e) { /* already closed */ }
   }
 
-  return { app, httpServer, io: realtime.io, db, auth, roomManager, gameHub, config, listen, close };
+  return { app, httpServer, io: realtime.io, db, auth, economy, jwtVerifier, roomManager, gameHub, config, listen, close };
 }
 
 module.exports = { createPixelverseServer, staticGuard };

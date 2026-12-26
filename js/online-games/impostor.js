@@ -79,7 +79,7 @@
       if (!clues.length) return `<div class="onl-im-feed-empty">${esc(emptyText || 'Aún no hay pistas.')}</div>`;
       return clues.map((c, i) => `<div class="onl-im-clue ${c.userId === ctx.me ? 'is-me' : ''} ${c.auto ? 'is-auto' : ''}">
         <span class="onl-im-clue-num">${i + 1}</span>
-        <span class="onl-ava">${PV.sprite(avatarOf(s, c.userId) || c.avatar || 'robot')}</span>
+        <span class="onl-ava" style="padding:0">${PV.avatar(c.userId === ctx.me ? null : { avatar: avatarOf(s, c.userId) || c.avatar || 'astro' })}</span>
         <div class="onl-im-clue-main">
           <b>${esc(c.name || 'JUGADOR')}${c.userId === ctx.me ? ' <i>TÚ</i>' : ''}</b>
           <span>${esc(c.text || '')}</span>
@@ -262,7 +262,7 @@
           const selected = you.vote === p.userId;
           const pending = pendingVote === p.userId;
           return `<button class="onl-im-vote${selected ? ' is-selected' : ''}${pending ? ' is-pending' : ''}" type="button" data-im-vote="${esc(p.userId)}" ${locked ? 'disabled' : ''} aria-pressed="${selected}">
-            <span class="onl-ava">${PV.sprite(p.avatar || 'robot')}</span>
+            <span class="onl-ava" style="padding:0">${PV.avatar({ avatar: p.avatar || 'astro', frame: selected ? 'coral' : 'default' })}</span>
             <b>${esc(p.name || 'JUGADOR')}</b>
             ${p.userId === ctx.me ? '<span class="onl-tag turn">TÚ</span>' : ''}
             ${selected ? `<span class="onl-tag ok">${pending ? 'ENVIANDO…' : icon('check', 10) + ' TU VOTO'}</span>` : ''}
@@ -335,7 +335,7 @@
               : '<em class="onl-im-no-voters">Nadie le votó</em>';
             return `<div class="onl-im-count${isImp ? ' is-impostor' : ''}${ejected ? ' is-ejected' : ''}">
               <div class="onl-im-count-head">
-                <span class="onl-ava">${PV.sprite(c.avatar || avatarOf(s, c.targetId) || 'robot')}</span>
+                <span class="onl-ava" style="padding:0">${PV.avatar(c.targetId === ctx.me ? null : { avatar: c.avatar || avatarOf(s, c.targetId) || 'astro', frame: isImp ? 'coral' : 'default' })}</span>
                 <b>${esc(c.name || nameOf(s, c.targetId))}</b>
                 ${isImp ? '<span class="onl-tag dnf">IMPOSTOR</span>' : ''}
                 ${ejected ? `<span class="onl-tag turn">${icon('door', 10)} EXPULSADO</span>` : ''}
@@ -347,7 +347,7 @@
         : '<div class="onl-im-feed-empty">Sin votos.</div>';
       const scores = (s.players || []).slice().sort((a, b) => (b.score || 0) - (a.score || 0) || String(a.name).localeCompare(String(b.name)));
       const scoresHTML = scores.map(p => `<div class="onl-im-score-row${p.userId === ctx.me ? ' is-me' : ''}${p.left ? ' is-off' : ''}">
-        <span class="onl-ava">${PV.sprite(p.avatar || 'robot')}</span>
+        <span class="onl-ava" style="padding:0">${PV.avatar(p.userId === ctx.me ? null : { avatar: p.avatar || 'astro', frame: p.userId === impostorId ? 'coral' : 'default' })}</span>
         <b>${esc(p.name || 'JUGADOR')}${p.userId === ctx.me ? ' <i>TÚ</i>' : ''}</b>
         ${p.userId === impostorId ? '<span class="onl-tag dnf">IMPOSTOR</span>' : '<span class="onl-tag">TRIPULACIÓN</span>'}
         ${p.left ? '<span class="onl-tag dnf">ABANDONÓ</span>' : ''}

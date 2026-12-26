@@ -81,13 +81,13 @@
     }
     function onPadUndo(pad) {
       if (!state || state.phase !== 'drawing') return;
-      pad.popStroke();
+      if (!pad.isAdvanced || !pad.isAdvanced()) pad.popStroke();
       ops.push({ type: 'undo', payload: {} });
       pumpOps();
     }
     function onPadClear(pad) {
       if (!state || state.phase !== 'drawing') return;
-      pad.clearLocal();
+      if (!pad.isAdvanced || !pad.isAdvanced()) pad.clearLocal();
       ops.push({ type: 'clear', payload: {} });
       pumpOps();
     }
@@ -156,7 +156,7 @@
           <div data-dg-pad class="onl-dg-pad"></div>
           <p class="onl-phase-note">Dibuja con el ratón o el dedo. Los demás ven tus trazos en tiempo real mientras escriben sus respuestas.</p>
         </div>`;
-        drawPad = PV.createDrawPad(body.querySelector('[data-dg-pad]'), {
+        drawPad = PV.createAdvancedDrawPad(body.querySelector('[data-dg-pad]'), {
           colors: PALETTE, disabled: false,
           onBatch: onPadBatch, onUndo: onPadUndo, onClear: onPadClear, onLimit: onPadLimit
         });
@@ -264,7 +264,7 @@
               ${gains.map(g => {
                 const didHit = hits.some(h => h.userId === g.userId);
                 return `<div class="onl-dg-gain-row ${g.userId === ctx.me ? 'is-me' : ''}">
-                  <span class="onl-ava">${PV.sprite(avatarOf(s, g.userId))}</span>
+                  <span class="onl-ava" style="padding:0">${PV.avatar(g.userId === ctx.me ? null : { avatar: avatarOf(s, g.userId) || 'astro' })}</span>
                   <b>${esc(g.name || 'JUGADOR')}</b>
                   ${didHit ? '<span class="onl-tag ok">¡ACERTÓ!</span>' : (g.userId === lr.drawerId ? '<span class="onl-tag turn">DIBUJÓ</span>' : '')}
                   <em class="${g.gain > 0 ? 'plus' : ''}">+${fmt(g.gain || 0)}</em>

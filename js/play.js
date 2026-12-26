@@ -347,7 +347,7 @@
       const win = outcome === 'win', draw = outcome === 'draw';
       const kicker = win ? '✦ OBJETIVO COMPLETADO ✦' : (draw ? 'EMPATE TÉCNICO' : 'FIN DE PARTIDA');
       overlay.classList.add('active');
-      overlay.innerHTML = `<div class="result-card">
+      overlay.innerHTML = `<div class="result-card ${win || (res.isRecord && finalScore > 0) ? 'holo-border holo-sheen' : ''}">
         <div class="result-kicker ${win ? '' : (draw ? 'draw' : 'lose')}">${kicker}</div>
         <div class="result-score">${PV.fmt(finalScore)}</div>
         <div class="result-sub">PUNTOS</div>
@@ -357,11 +357,11 @@
           <div><span>XP GANADA</span><b>+${res.xpGain}</b></div>
           <div><span>PARTIDAS</span><b>${res.plays}</b></div>
         </div>
-        ${unlocked.length ? `<div class="result-unlocks">${unlocked.map(a => `<div class="unlock" style="--c:${a.color}">${PV.icon(a.icon, 18)}<b>${a.title}</b><span>+${a.xp} XP</span></div>`).join('')}</div>` : ''}
+        ${unlocked.length ? `<div class="result-unlocks">${unlocked.map(a => `<div class="unlock" style="--c:${a.color}">${PV.icon(a.icon, 18)}<b>${PV.esc(a.title)}</b><span>+${a.xp} XP</span></div>`).join('')}</div>` : ''}
         <div class="result-actions">
-          <button class="btn btn-primary btn-sm" data-result="retry">${PV.icon('restart', 12)} REINTENTAR</button>
+          <button class="btn btn-primary btn-sm" data-result="retry">${PV.icon('restart', 13)} REINTENTAR</button>
           <a class="btn btn-ghost btn-sm" href="#/game/${g.id}">VER JUEGO</a>
-          <a class="btn btn-ghost btn-sm" href="#/home">HUB</a>
+          <a class="btn btn-ghost btn-sm" href="#/home">INICIO</a>
         </div>
       </div>`;
       if (win || res.isRecord) { confetti(); PV.sfx('win'); }

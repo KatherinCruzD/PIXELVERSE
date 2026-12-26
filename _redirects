@@ -1,0 +1,6 @@
+# Cloudflare Pages SPA & invite redirects
+# Hash routing (#/home, #/room/CODE) resolves natively on /index.html.
+# If you enable backend Open Graph invites, replace the origin below with your Render URL:
+# /r/:code  https://pixelverse-backend.onrender.com/r/:code  302
+/r/:code  /#/room/:code  302
+/*  /index.html  200

@@ -27,6 +27,11 @@ function buildConfig(overrides = {}) {
     ? clientOriginsRaw
     : String(clientOriginsRaw).split(',').map(s => s.trim()).filter(Boolean);
 
+  const supabaseUrl = String(pick('supabaseUrl', 'SUPABASE_URL', '')).replace(/\/+$/, '');
+  const allowLegacyCookieAuth = merged.allowLegacyCookieAuth !== undefined
+    ? !!merged.allowLegacyCookieAuth
+    : (env.ALLOW_LEGACY_COOKIE_AUTH !== undefined ? env.ALLOW_LEGACY_COOKIE_AUTH !== '0' : !supabaseUrl);
+
   return {
     root: ROOT,
     nodeEnv,
@@ -34,12 +39,17 @@ function buildConfig(overrides = {}) {
     host: pick('host', 'HOST', '0.0.0.0'),
     databaseUrl: pick('databaseUrl', 'DATABASE_URL', ''),
     pgliteDir: pick('pgliteDir', 'PGLITE_DIR', path.join(ROOT, '.data', 'pglite')),
+    supabaseUrl,
+    supabaseJwksUrl: pick('supabaseJwksUrl', 'SUPABASE_JWKS_URL', supabaseUrl ? supabaseUrl + '/auth/v1/.well-known/jwks.json' : ''),
+    supabaseJwtAud: pick('supabaseJwtAud', 'SUPABASE_JWT_AUD', 'authenticated'),
+    allowLegacyCookieAuth,
     cookieName: pick('cookieName', 'COOKIE_NAME', 'pv_sid'),
     cookieSecure: merged.cookieSecure !== undefined ? !!merged.cookieSecure : (env.COOKIE_SECURE === '1' || nodeEnv === 'production'),
     trustProxy: merged.trustProxy !== undefined ? !!merged.trustProxy : env.TRUST_PROXY === '1',
     sessionTtlMs: num(pick('sessionTtlMs', 'SESSION_TTL_MS', 30 * 24 * 60 * 60 * 1000), 30 * 24 * 60 * 60 * 1000),
     guestSessionMax: num(pick('guestSessionMax', 'GUEST_MAX', 60), 60),
     clientOrigins,
+    frontendUrl: String(pick('frontendUrl', 'FRONTEND_URL', clientOrigins[0] || '')).replace(/\/+$/, ''),
     roomGraceMs: num(pick('roomGraceMs', 'ROOM_GRACE_MS', 45000), 45000),
     roomTtlMs: num(pick('roomTtlMs', 'ROOM_TTL_MS', 30 * 60 * 1000), 30 * 60 * 1000),
     cleanupIntervalMs: num(pick('cleanupIntervalMs', 'ROOM_CLEANUP_MS', 30000), 30000),

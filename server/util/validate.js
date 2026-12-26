@@ -13,7 +13,7 @@ const GAME_TITLES = {
   drawguess: 'DIBUJA Y ADIVINA', telephone: 'TELÉFONO ILUSTRADO', impostor: 'IMPOSTOR',
   sound: '¿QUÉ SONIDO ES?', forbidden: 'PALABRA PROHIBIDA', creative: 'RESPUESTA MÁS INGENIOSA', escape: 'ESCAPE ROOM', obstacles: 'CARRERA DE OBSTÁCULOS'
 };
-const AVATARS = ['robot', 'ninja', 'knight', 'alienArt'];
+const AVATARS = ['astro', 'robot', 'ninja', 'knight', 'fox', 'ghost', 'alienArt'];
 const USERNAME_RE = /^[A-Z0-9_-]{3,16}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 

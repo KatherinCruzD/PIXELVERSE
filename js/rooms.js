@@ -59,7 +59,16 @@
   /* ---------------- helpers ---------------- */
   function normalizeCode(raw) { return String(raw == null ? '' : raw).trim().toUpperCase(); }
   function validCode(code) { return /^[A-HJ-NP-Z2-9]{6}$/.test(code); }
-  function inviteLink(code) { return location.origin + '/r/' + code; }
+  function inviteLink(code) {
+    const cfg = window.PV_CONFIG || {};
+    if (cfg.INVITE_MODE === 'backend' && cfg.API_URL) {
+      return String(cfg.API_URL).replace(/\/+$/, '') + '/r/' + code;
+    }
+    if (cfg.INVITE_MODE === 'backend') {
+      return location.origin + '/r/' + code;
+    }
+    return location.origin + '/#/room/' + code;
+  }
 
   function saveSession(code, token) {
     try { sessionStorage.setItem(SESSION_PREFIX + code, JSON.stringify({ token })); } catch (e) { /* private mode */ }
@@ -94,6 +103,7 @@
     const map = {
       connected: ['on', 'EN LÍNEA', 'wifi'],
       connecting: ['wait', 'CONECTANDO…', 'clock'],
+      waking: ['wait', 'DESPERTANDO SERVIDOR…', 'clock'],
       disconnected: ['warn', 'RECONECTANDO…', 'wifi'],
       error: ['warn', 'SIN CONEXIÓN', 'wifi'],
       idle: ['wait', 'CONECTANDO…', 'clock']
@@ -145,10 +155,13 @@
     return `<div class="rm-lobby">${rooms.map(r => {
       const canJoin = r.state === 'lobby';
       const g = r.gameId ? PV.gameById(r.gameId) : null;
-      return `<div class="rm-lobby-row" style="--g1:${g ? g.color : '#22e6ff'}">
-        <div class="rm-lobby-info">
-          <b>${esc(g ? g.title : 'Sin minijuego')}</b>
-          <span>Sala <code>${esc(r.code)}</code> · Anfitrión: ${esc(r.hostName || '—')}</span>
+      return `<div class="rm-lobby-row" style="--g1:${g ? g.color : '#2AD4E8'}">
+        <div class="row" style="gap:12px;align-items:center;min-width:0">
+          ${g ? `<span class="pop-thumb" style="width:62px;height:40px">${PV.cover(g)}</span>` : ''}
+          <div class="rm-lobby-info">
+            <b>${esc(g ? g.title : 'Sin minijuego')}</b>
+            <span>Sala <code>${esc(r.code)}</code> · Anfitrión: ${esc(r.hostName || '—')}</span>
+          </div>
         </div>
         <div class="rm-lobby-meta">
           <span class="rm-tag ${canJoin ? 'ready' : 'ingame'}">${canJoin ? 'EN LOBBY' : 'EN PARTIDA'}</span>
@@ -181,6 +194,7 @@
             <form id="rm-create-form" class="rm-form" novalidate>
               <div class="rm-field">
                 <label for="rm-game">MINIJUEGO</label>
+                <div id="rm-game-preview" class="rm-game-preview"></div>
                 <div class="select"><select id="rm-game">${games.map(g => `<option value="${g.id}" ${g.id === pref.gameId ? 'selected' : ''}>${gameOptionLabel(g)}</option>`).join('')}</select></div>
                 <p class="rm-hint" id="rm-game-hint"></p>
               </div>
@@ -231,6 +245,12 @@
     function refreshCreateGame() {
       if (!gameSel || !maxSel) return;
       const g = PV.gameById(gameSel.value);
+      const previewEl = $('#rm-game-preview');
+      if (previewEl && g) {
+        previewEl.style.setProperty('--g1', g.color || '#2AD4E8');
+        previewEl.innerHTML = `<span class="rm-game-preview-art">${PV.cover(g)}</span>
+          <span class="rm-game-preview-info"><b>${esc(g.title)}</b><small>${esc(g.badge || '')} · ${PV.hasOnlineMode(g.id) ? 'Online autoritativo' : 'Solo sesión de sala'}</small></span>`;
+      }
       maxSel.innerHTML = maxOptionsHTML(gameSel.value, Number(maxSel.value) || pref.maxPlayers);
       if (gameHint) {
         gameHint.textContent = g
@@ -363,7 +383,7 @@
 
   function deadHTML(kind) {
     const map = {
-      not_found: ['search', 'SALA NO ENCONTRADA', 'La sala no existe o ya se cerró.'],
+      not_found: ['search', 'SALA NO ENCONTRADA', 'La sala no existe, se cerró o el servidor gratuito se reinició tras estar inactivo.'],
       kicked: ['lock', 'TE EXPULSARON DE LA SALA', 'El anfitrión te sacó de esta sala. Puedes crear otra o unirte a una distinta.'],
       closed: ['door', 'SALA CERRADA', 'La sala se cerró porque el anfitrión salió o quedó inactiva.'],
       offline: ['wifi', 'SIN CONEXIÓN CON EL SERVIDOR', 'No se pudo contactar con el servidor. Comprueba tu conexión e inténtalo de nuevo.']
@@ -471,7 +491,7 @@
     } else tags.push(`<span class="rm-tag ingame">${icon('play', 10)} EN PARTIDA</span>`);
     const canKick = isHost && !isMe && r.state === 'lobby';
     return `<div class="rm-player ${p.connected ? '' : 'is-off'} ${isMe ? 'is-me' : ''}">
-      <span class="rm-ava">${PV.sprite(p.avatar)}</span>
+      <span class="rm-ava" style="padding:0">${PV.avatar(isMe ? null : { avatar: p.avatar || 'astro', frame: p.isHost ? 'gold' : 'default' })}</span>
       <div class="rm-pinfo"><b>${esc(p.name)}</b><div class="rm-tags">${tags.join('')}</div></div>
       ${canKick ? `<button class="icon-btn rm-kick" type="button" data-rm="kick" data-user="${esc(p.userId)}" title="Expulsar jugador" aria-label="Expulsar a ${esc(p.name)}">${icon('close', 14)}</button>` : ''}
     </div>`;

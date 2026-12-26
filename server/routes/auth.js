@@ -59,16 +59,18 @@ function authRoutes(auth, config) {
   return r;
 }
 
-function profileRoutes(auth) {
+function profileRoutes(auth, economy) {
   const r = express.Router();
   r.get('/', requireUser, (req, res) => res.json({ user: req.user }));
   r.patch('/', requireUser, async (req, res, next) => {
     try {
       const body = req.body && typeof req.body === 'object' ? req.body : {};
-      const user = await auth.updateProfile(req.user.id, { name: body.name, avatar: body.avatar });
+      const user = (req.authType === 'supabase' && economy && economy.isSupabasePg)
+        ? await economy.updateEquippedProfile(req.user.id, { name: body.name, avatar: body.avatar, equipped: body.equipped })
+        : await auth.updateProfile(req.user.id, { name: body.name, avatar: body.avatar });
       res.json({ user });
     } catch (err) {
-      if (err instanceof AuthError) return res.status(err.status).json({ error: err.code, message: err.message });
+      if (err instanceof AuthError || err.name === 'EconomyError') return res.status(err.status || 400).json({ error: err.code, message: err.message });
       next(err);
     }
   });

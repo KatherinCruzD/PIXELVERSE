@@ -37,10 +37,18 @@
     const best = {}, playCounts = {};
     D.GAMES.forEach(g => { best[g.id] = 0; playCounts[g.id] = 0; });
     return {
-      name: 'JUGADOR_01', avatar: 'robot', xp: 0, gamesPlayed: 0, comboBest: 0,
+      name: 'JUGADOR_01', avatar: 'astro', xp: 0, gamesPlayed: 0, comboBest: 0,
       best, playCounts, visits: {}, lastPlayed: null, favorites: [], achievements: {},
+      cosmetics: {
+        palette: 'astral',
+        expression: 'happy',
+        accessory: 'none',
+        frame: 'default',
+        banner: 'obsidian',
+        title: 'viajero'
+      },
       settings: {
-        sfx: true, music: false, animations: true, scanlines: true, particles: true,
+        sfx: true, music: false, animations: true, scanlines: false, particles: true,
         performance: false, theme: 'neon'
       }
     };
@@ -72,6 +80,7 @@
         comboBest: Math.max(0, Number(s.comboBest) || 0),
         lastPlayed: validIds.has(s.lastPlayed) ? s.lastPlayed : null,
         settings: { ...d.settings, ...(s.settings || {}) },
+        cosmetics: { ...d.cosmetics, ...(s.cosmetics || {}) },
         best, playCounts, visits,
         achievements: (s.achievements && typeof s.achievements === 'object') ? s.achievements : {},
         favorites: Array.isArray(s.favorites) ? s.favorites.filter((id, i, a) => validIds.has(id) && a.indexOf(id) === i) : []
@@ -390,10 +399,47 @@
   PV.syncParticles = syncParticles;
 
   /* ---------------- shared UI builders ---------------- */
-  PV.cover = function (g, cls) {
+  PV.avatar = function (opts, cls) {
+    let cfg = opts;
+    if (!cfg) {
+      cfg = {
+        avatar: state.avatar || 'astro',
+        palette: (state.cosmetics && state.cosmetics.palette) || 'astral',
+        expression: (state.cosmetics && state.cosmetics.expression) || 'happy',
+        accessory: (state.cosmetics && state.cosmetics.accessory) || 'none',
+        frame: (state.cosmetics && state.cosmetics.frame) || 'default'
+      };
+    } else if (typeof cfg === 'string') {
+      const isMe = cfg === state.avatar && state.cosmetics;
+      cfg = {
+        avatar: cfg,
+        palette: isMe ? state.cosmetics.palette : (cfg === 'robot' ? 'astral' : cfg === 'ninja' ? 'berry' : cfg === 'knight' ? 'amber' : cfg === 'fox' ? 'coral' : cfg === 'ghost' ? 'mint' : 'mint'),
+        expression: isMe ? state.cosmetics.expression : 'happy',
+        accessory: isMe ? state.cosmetics.accessory : 'none',
+        frame: isMe ? state.cosmetics.frame : 'default'
+      };
+    }
+    const frame = cfg.frame || 'default';
+    return `<span class="pv-avatar frame-${PV.esc(frame)} ${cls || ''}">
+      <span class="pv-avatar-bg" style="background:radial-gradient(circle at 30% 20%, rgba(42,212,232,.22), transparent 65%), #13182B"></span>
+      ${ART.avatarCharacterSVG(cfg)}
+      <span class="pv-avatar-frame"></span>
+    </span>`;
+  };
+
+  PV.cover = function (g, cls, opts) {
+    const o = opts || {};
+    const useHero = o.hero || (cls && cls.includes('cover-hero'));
+    const src = useHero ? (g.coverHero || g.coverThumb) : (g.coverThumb || g.coverHero);
+    const loading = o.eager ? 'eager' : 'lazy';
+    const artHTML = src
+      ? `<img class="cover-img" src="${src}" alt="${PV.esc(g.title)}" loading="${loading}" decoding="async">`
+      : `<div class="cover-sprite">${PV.sprite(g.sprite)}</div>`;
     return `<div class="cover ${cls || ''}" style="--g1:${g.color};--g2:${g.color2}">
-      <div class="cover-grid"></div><div class="cover-glow"></div>
-      <div class="cover-sprite">${PV.sprite(g.sprite)}</div><div class="cover-scan"></div></div>`;
+      <div class="cover-glow"></div>
+      ${artHTML}
+      <div class="cover-vignette"></div>
+    </div>`;
   };
 
   PV.diffBadge = function (g) {
@@ -405,39 +451,42 @@
     return `<a class="cat-tag" href="#/browse" data-cat="${c.id}" style="--g1:${c.color}">${c.name}</a>`;
   };
 
-  PV.gameCard = function (g) {
+  PV.gameCard = function (g, opts) {
+    const o = opts || {};
     const fav = state.favorites.includes(g.id);
     const canSolo = g.solo !== false;
     const canOnline = g.online === true;
     const players = g.maxPlayers
-      ? (g.minPlayers && g.minPlayers !== g.maxPlayers ? `${g.minPlayers}-${g.maxPlayers}` : `${g.maxPlayers}`)
+      ? (g.minPlayers && g.minPlayers !== g.maxPlayers ? `${g.minPlayers}–${g.maxPlayers}` : `${g.maxPlayers}`)
       : '1';
-    const modes = [
-      canSolo ? '<span class="mode-tag mode-solo">SOLO</span>' : '',
-      canOnline ? '<span class="mode-tag mode-online">ONLINE</span>' : ''
-    ].filter(Boolean).join('');
-    return `<article class="gamecard" style="--g1:${g.color};--g2:${g.color2}">
-      <a class="gamecard-link" href="#/game/${g.id}" aria-label="Ver ${g.title}">
+    const modeLabel = canOnline && canSolo ? 'SOLO · ONLINE' : (canOnline ? 'ONLINE' : 'SOLO');
+    const modeCls = canOnline ? 'is-online' : 'is-local';
+    const ctaHref = canSolo ? `#/play/${g.id}` : '#/rooms';
+    const ctaAttr = canSolo ? '' : ` data-online-game="${g.id}"`;
+    const ctaLabel = canSolo ? 'JUGAR AHORA' : 'CREAR SALA';
+    const ctaIcon = canSolo ? 'play' : 'users';
+    return `<article class="gamecard ${o.wide ? 'is-wide' : ''} ${o.poster ? 'is-poster' : ''}" style="--g1:${g.color};--g2:${g.color2}">
+      <a class="gamecard-link" href="#/game/${g.id}" aria-label="Ver ${PV.esc(g.title)}">
         <div class="gamecard-cover">
-          ${PV.cover(g)}
-          <span class="badge">${g.badge}</span>
-          <span class="game-status ${canOnline ? 'is-online' : 'is-local'}"><i></i>${canOnline ? 'EN LINEA' : 'LOCAL'}</span>
+          ${PV.cover(g, '', { hero: !!o.wide, eager: !!o.eager })}
+          <div class="cover-scrim"></div>
+          <span class="badge badge-glass">${PV.esc(g.badge)}</span>
+          <span class="game-status ${modeCls}"><i></i>${modeLabel}</span>
         </div>
       </a>
-      <button class="fav-btn ${fav ? 'is-fav' : ''}" data-action="fav" data-id="${g.id}" aria-label="Favorito" aria-pressed="${fav}">${PV.icon('heart', 16)}</button>
+      <button class="fav-btn ${fav ? 'is-fav' : ''}" data-action="fav" data-id="${g.id}" aria-label="${fav ? 'Quitar de favoritos' : 'Añadir a favoritos'}" aria-pressed="${fav}">${PV.icon('heart', 15)}</button>
       <div class="gamecard-body">
-        <div class="gamecard-cats">${g.categories.slice(0, 2).map(PV.catTag).join('')}</div>
-        <h3><a href="#/game/${g.id}">${g.title}</a></h3>
-        <p class="gamecard-desc">${g.tagline}</p>
-        <div class="gamecard-facts">
-          <span class="players-fact">${PV.icon('users', 13)} ${players} ${g.maxPlayers > 1 ? 'jugadores' : 'jugador'}</span>
-          <span class="modes-fact">${modes || '<span class="mode-tag mode-solo">SOLO</span>'}</span>
+        <div class="gamecard-top-row">
+          <div class="gamecard-cats">${g.categories.slice(0, 2).map(PV.catTag).join('')}</div>
+          <span class="gamecard-rating">${PV.icon('star', 12)} ${g.rating.toFixed(1)}</span>
         </div>
-        <div class="gamecard-meta">
-          <span>${PV.icon('star', 13)} ${g.rating.toFixed(1)}</span>
+        <h3><a href="#/game/${g.id}">${PV.esc(g.title)}</a></h3>
+        <p class="gamecard-desc">${PV.esc(g.tagline)}</p>
+        <div class="gamecard-meta-row">
+          <span class="players-fact">${PV.icon('users', 13)} ${players} ${g.maxPlayers > 1 ? 'jug.' : 'jug.'}</span>
           ${PV.diffBadge(g)}
+          <a class="gamecard-cta" href="${ctaHref}"${ctaAttr}>${PV.icon(ctaIcon, 13)} ${ctaLabel}</a>
         </div>
-        <a class="gamecard-action" href="#/play/${g.id}">${PV.icon('play', 13)} JUGAR AHORA ${PV.icon('right', 12)}</a>
       </div>
     </article>`;
   };
@@ -478,8 +527,10 @@
 
   PV.themeSwatches = theme => {
     const map = {
-      neon: ['#22e6ff', '#ff2bd6', '#9dff3c'], synthwave: ['#ff7a2f', '#9d4dff', '#ffe93c'],
-      matrix: ['#9dff3c', '#22e6ff', '#ffe93c'], amber: ['#ffb020', '#ff4d2f', '#ffe93c']
+      neon: ['#2AD4E8', '#9E7BFF', '#FF6B5B'],
+      synthwave: ['#FF8C42', '#B07CFF', '#FFD166'],
+      matrix: ['#5CE6A0', '#2AD4E8', '#FFE066'],
+      amber: ['#FFB84D', '#FF6B5B', '#9FE084']
     };
     return (map[theme] || map.neon).map(c => `<i style="background:${c};color:${c}"></i>`).join('');
   };
@@ -489,32 +540,36 @@
     { key: 'home', label: 'Inicio', href: '#/home', icon: 'home' },
     { key: 'browse', label: 'Juegos', href: '#/browse', icon: 'grid' },
     { key: 'rooms', label: 'Salas', href: '#/rooms', icon: 'users' },
-    { key: 'ranking', label: 'Ranking', href: '#/ranking', icon: 'trophy' },
-    { key: 'achievements', label: 'Logros', href: '#/achievements', icon: 'medal' },
-    { key: 'favorites', label: 'Favoritos', href: '#/favorites', icon: 'heart' },
+    { key: 'events', label: 'Eventos', href: '#/events', icon: 'calendar' },
     { key: 'profile', label: 'Perfil', href: '#/profile', icon: 'user' }
   ];
   PV.NAV = NAV;
 
   function buildNav() {
     const main = $('#mainnav'), bottom = $('#bottomnav');
-    if (main) main.innerHTML = NAV.map(n => `<a class="nav-link" data-nav="${n.key}" href="${n.href}">${PV.icon(n.icon, 15)}${n.label}</a>`).join('');
-    if (bottom) bottom.innerHTML = NAV.map(n => `<a class="bn-link" data-nav="${n.key}" href="${n.href}">${PV.icon(n.icon, 19)}<span>${n.label}</span></a>`).join('');
+    if (main) main.innerHTML = NAV.map(n => `<a class="nav-link" data-nav="${n.key}" href="${n.href}">${PV.icon(n.icon, 16)}${n.label}</a>`).join('');
+    if (bottom) bottom.innerHTML = NAV.map(n => `<a class="bn-link" data-nav="${n.key}" href="${n.href}">${PV.icon(n.icon, 20)}<span>${n.label}</span></a>`).join('');
   }
 
   PV.setActiveNav = function (route) {
-    const key = route === 'game' || route === 'play' ? 'browse' : (route === 'room' ? 'rooms' : route);
+    let key = route;
+    if (route === 'game' || route === 'play' || route === 'categories') key = 'browse';
+    else if (route === 'room') key = 'rooms';
+    else if (route === 'customize' || route === 'inventory' || route === 'achievements' || route === 'favorites' || route === 'ranking') key = 'profile';
     $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === key));
   };
 
   PV.refreshChrome = function () {
     const av = $('#avatar-btn');
-    if (av) av.innerHTML = PV.sprite(state.avatar);
+    if (av) av.innerHTML = PV.avatar();
     const brand = $('#brand-mark');
-    if (brand) brand.innerHTML = PV.sprite('alienArt');
+    if (brand) brand.innerHTML = ART.brandMarkSVG();
+    const bootMark = $('#boot-mark');
+    if (bootMark) bootMark.innerHTML = ART.brandMarkSVG();
     const bs = $('#btn-search'); if (bs) bs.innerHTML = PV.icon('search', 18);
+    const br = $('#btn-ranking'); if (br) br.innerHTML = PV.icon('trophy', 18);
     const bg = $('#btn-settings'); if (bg) bg.innerHTML = PV.icon('gear', 18);
-    $$('.theme-card').forEach(c => c.classList.toggle('active', c.dataset.theme === state.settings.theme));
+    $$('.theme-card').forEach(c => c.classList.toggle('active', c.dataset.themeChoice === state.settings.theme));
     $$('.avatar-opt').forEach(c => c.classList.toggle('active', c.dataset.avatar === state.avatar));
   };
 

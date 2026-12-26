@@ -4,17 +4,17 @@
    The browser never mutates room state directly: every action is validated here
    and in RoomManager, then broadcast as an authoritative snapshot ('room:state'). */
 const { Server } = require('socket.io');
-const { parseCookies } = require('../middleware/auth');
+const { parseCookies, bearerTokenFromHeader } = require('../middleware/auth');
 const { createRateLimiter } = require('./rateLimit');
 const { RoomError } = require('./roomManager');
 const { normalizeCode, isValidCode } = require('../util/ids');
 
-function attachRealtime({ httpServer, auth, config, roomManager, gameHub, logger = console }) {
+function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVerifier, economy, logger = console }) {
   const io = new Server(httpServer, {
     maxHttpBufferSize: 64 * 1024,
     serveClient: true,
     cors: config.clientOrigins && config.clientOrigins.length
-      ? { origin: config.clientOrigins, credentials: true }
+      ? { origin: config.clientOrigins, credentials: true, allowedHeaders: ['Content-Type', 'Authorization'] }
       : undefined
   });
 
@@ -22,10 +22,28 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, logger
   const gameLimiter = createRateLimiter({ capacity: 120, refillPerSec: 40 });
   let lobbyDebounce = null;
 
+  async function resolveSocketUser(handshake) {
+    const authPayload = (handshake && handshake.auth) || {};
+    const token = (typeof authPayload.token === 'string' && authPayload.token.trim())
+      || bearerTokenFromHeader(handshake && handshake.headers && handshake.headers.authorization);
+
+    if (token && jwtVerifier && jwtVerifier.enabled) {
+      const claims = await jwtVerifier.verify(token);
+      if (claims) {
+        return economy ? await economy.ensureProfileFromClaims(claims) : { id: claims.userId, name: 'JUGADOR', avatar: 'astro', isGuest: claims.isAnonymous };
+      }
+    }
+
+    if (config.allowLegacyCookieAuth) {
+      const cookieToken = parseCookies(handshake && handshake.headers && handshake.headers.cookie)[config.cookieName];
+      if (cookieToken) return await auth.userByToken(cookieToken);
+    }
+    return null;
+  }
+
   io.use(async (socket, next) => {
     try {
-      const token = parseCookies(socket.handshake.headers && socket.handshake.headers.cookie)[config.cookieName];
-      const user = token ? await auth.userByToken(token) : null;
+      const user = await resolveSocketUser(socket.handshake);
       if (!user) {
         const err = new Error('unauthorized');
         err.data = { code: 'unauthorized' };
@@ -189,6 +207,23 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, logger
   /* ---------------- socket handlers ---------------- */
   io.on('connection', socket => {
     const user = socket.data.user;
+
+    socket.on('auth:refresh', async (raw, ack) => {
+      const p = payloadOf(raw);
+      const token = typeof p.token === 'string' ? p.token.trim() : '';
+      if (!token || !jwtVerifier || !jwtVerifier.enabled) {
+        return reply(ack, { ok: false, error: 'invalid_token', message: 'Token no válido' });
+      }
+      try {
+        const claims = await jwtVerifier.verify(token);
+        if (!claims || claims.userId !== user.id) {
+          return reply(ack, { ok: false, error: 'unauthorized', message: 'Sesión no coincide' });
+        }
+        reply(ack, { ok: true, exp: claims.exp });
+      } catch (err) {
+        reply(ack, { ok: false, error: 'unauthorized', message: 'Token expirado o inválido' });
+      }
+    });
 
     socket.on('lobby:list', (raw, ack) => {
       if (typeof raw === 'function') { ack = raw; raw = {}; }

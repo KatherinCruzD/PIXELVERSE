@@ -9,8 +9,9 @@ function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-function inviteRoutes(roomManager) {
+function inviteRoutes(roomManager, config) {
   const r = express.Router();
+  const baseFrontend = String((config && config.frontendUrl) || '').replace(/\/+$/, '');
 
   r.get('/:code', (req, res) => {
     const code = normalizeCode(req.params.code);
@@ -24,7 +25,7 @@ function inviteRoutes(roomManager) {
       title = 'Únete a la sala ' + code + ' de ' + game + ' — PIXELVERSE';
       desc = players + '/' + snap.maxPlayers + ' jugadores en la sala' + (snap.state === 'lobby' ? ' · esperando jugadores' : ' · partida en curso');
     }
-    const target = valid ? '/#/room/' + code : '/#/rooms';
+    const target = (baseFrontend ? baseFrontend : '') + (valid ? '/#/room/' + code : '/#/rooms');
     res.setHeader('Cache-Control', 'no-store');
     res.type('html').send(`<!DOCTYPE html>
 <html lang="es"><head>

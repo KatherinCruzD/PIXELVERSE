@@ -262,7 +262,7 @@
         <div class="onl-tp-chains">
           ${chains.map(chain => `<section class="onl-tp-chain">
             <header class="onl-tp-chain-head">
-              <span class="onl-ava">${PV.sprite(chain.originAvatar || 'robot')}</span>
+              <span class="onl-ava" style="padding:0">${PV.avatar({ avatar: chain.originAvatar || 'astro' })}</span>
               <b>CADENA DE ${esc(chain.originName || 'JUGADOR')}</b>
               <span class="onl-tp-chain-count">${chain.items.length} PASOS</span>
             </header>

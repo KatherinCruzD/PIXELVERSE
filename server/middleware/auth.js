@@ -1,5 +1,5 @@
 'use strict';
-/* Cookie parsing, session resolution and cookie helpers. */
+/* Cookie parsing, Bearer JWT extraction (Supabase Auth), session resolution and cookie helpers. */
 
 function parseCookies(header) {
   const out = {};
@@ -14,6 +14,12 @@ function parseCookies(header) {
     try { out[k] = decodeURIComponent(v); } catch (e) { out[k] = v; }
   });
   return out;
+}
+
+function bearerTokenFromHeader(header) {
+  if (!header || typeof header !== 'string') return null;
+  const m = /^Bearer\s+(.+)$/i.exec(header.trim());
+  return m && m[1] ? m[1].trim() : null;
 }
 
 function sessionTokenFromRequest(req, config) {
@@ -36,12 +42,39 @@ function clearSessionCookie(res, config) {
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
-function attachUser(auth, config) {
+function attachUser(auth, config, jwtVerifier, economy) {
   return async function (req, res, next) {
     try {
-      const token = sessionTokenFromRequest(req, config);
-      req.sessionToken = token;
-      req.user = token ? await auth.userByToken(token) : null;
+      req.user = null;
+      req.sessionToken = null;
+      req.authType = null;
+
+      /* 1. Preferred: Supabase Auth Bearer JWT */
+      const bearer = bearerTokenFromHeader(req.headers && req.headers.authorization);
+      if (bearer && jwtVerifier && jwtVerifier.enabled) {
+        try {
+          const claims = await jwtVerifier.verify(bearer);
+          if (claims) {
+            req.authClaims = claims;
+            req.authType = 'supabase';
+            req.user = economy ? await economy.ensureProfileFromClaims(claims) : { id: claims.userId, name: 'JUGADOR', avatar: 'astro', isGuest: claims.isAnonymous };
+            return next();
+          }
+        } catch (err) {
+          req.authError = err && err.message ? err.message : 'invalid_token';
+          return next();
+        }
+      }
+
+      /* 2. Legacy cookie fallback (enabled in local dev/tests; disable with ALLOW_LEGACY_COOKIE_AUTH=0) */
+      if (config.allowLegacyCookieAuth) {
+        const token = sessionTokenFromRequest(req, config);
+        req.sessionToken = token;
+        if (token) {
+          req.user = await auth.userByToken(token);
+          if (req.user) req.authType = 'cookie';
+        }
+      }
       next();
     } catch (err) { next(err); }
   };
@@ -52,4 +85,4 @@ function requireUser(req, res, next) {
   next();
 }
 
-module.exports = { parseCookies, sessionTokenFromRequest, setSessionCookie, clearSessionCookie, attachUser, requireUser };
+module.exports = { parseCookies, bearerTokenFromHeader, sessionTokenFromRequest, setSessionCookie, clearSessionCookie, attachUser, requireUser };

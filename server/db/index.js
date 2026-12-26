@@ -10,10 +10,12 @@ const path = require('path');
 async function createDb(config) {
   if (config.databaseUrl) {
     const { Pool } = require('pg');
-    const needsSsl = /sslmode=require/i.test(config.databaseUrl);
+    const needsSsl = /sslmode=require/i.test(config.databaseUrl) || /pooler\.supabase\.com/i.test(config.databaseUrl);
     const pool = new Pool({
       connectionString: config.databaseUrl,
       max: 5,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 10000,
       ssl: needsSsl ? { rejectUnauthorized: false } : undefined
     });
     await pool.query('SELECT 1');
