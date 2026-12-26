@@ -117,7 +117,76 @@ function rankResults(players, scoreOf, opts = {}) {
   return rows;
 }
 
+const MAX_LINES = 320;
+const MAX_LINE_BATCH = 40;
+const MAX_LINE_WIDTH = 24;
+
+/* Normalizes a client segment [x1,y1,x2,y2,color,width] (0–1000 coords, 0–7 color,
+   1–24 width). Returns null when the segment is malformed. */
+function normalizeLine(raw) {
+  if (!Array.isArray(raw) || raw.length !== 6) return null;
+  const nums = raw.map(Number);
+  if (!nums.every(Number.isFinite)) return null;
+  const [x1, y1, x2, y2, color, width] = nums;
+  const c = Math.round(color);
+  const w = Math.round(width);
+  if (c < 0 || c > 7 || w < 1 || w > MAX_LINE_WIDTH) return null;
+  const coord = v => Math.max(0, Math.min(1000, Math.round(v)));
+  return [coord(x1), coord(y1), coord(x2), coord(y2), c, w];
+}
+
+/* Server-side stroke canvas shared by drawing games. Each draw() call is a stroke
+   batch (up to 40 segments); append=true extends the last stroke so clients can
+   split long strokes across requests while undo still removes the whole stroke. */
+class LineCanvas {
+  constructor() {
+    this.strokes = [];
+    this.count = 0;
+  }
+
+  draw(rawLines, append) {
+    if (!Array.isArray(rawLines) || rawLines.length === 0) {
+      throw new GameError('invalid_lines', 'Trazos no válidos');
+    }
+    if (rawLines.length > MAX_LINE_BATCH) {
+      throw new GameError('invalid_lines', 'Demasiados trazos en una sola petición');
+    }
+    const lines = rawLines.map(normalizeLine);
+    if (lines.some(l => !l)) throw new GameError('invalid_lines', 'Trazos no válidos');
+    if (this.count + lines.length > MAX_LINES) {
+      throw new GameError('drawing_full', 'El lienzo está lleno');
+    }
+    if (append && this.strokes.length) this.strokes[this.strokes.length - 1].push(...lines);
+    else this.strokes.push(lines);
+    this.count += lines.length;
+    return lines;
+  }
+
+  undo() {
+    const stroke = this.strokes.pop();
+    if (!stroke) return 0;
+    this.count -= stroke.length;
+    return stroke.length;
+  }
+
+  clear() {
+    this.strokes = [];
+    this.count = 0;
+  }
+
+  flat() {
+    const out = [];
+    for (const stroke of this.strokes) for (const line of stroke) out.push(line.slice());
+    return out;
+  }
+
+  snapshot() {
+    return this.strokes.map(s => s.map(l => l.slice()));
+  }
+}
+
 module.exports = {
   GameError, hashSeed, makeRng, randInt, pick, shuffle, normalizeText, normalizeWord,
-  cleanText, levenshtein, clamp, rankResults
+  cleanText, levenshtein, clamp, rankResults,
+  MAX_LINES, MAX_LINE_BATCH, MAX_LINE_WIDTH, normalizeLine, LineCanvas
 };

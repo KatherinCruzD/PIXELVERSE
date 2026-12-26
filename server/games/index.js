@@ -4,5 +4,8 @@
 module.exports = {
   stop: require('./stop'),
   trivia: require('./trivia'),
-  connect4: require('./connect4')
+  connect4: require('./connect4'),
+  drawguess: require('./drawguess'),
+  telephone: require('./telephone'),
+  impostor: require('./impostor')
 };

@@ -280,6 +280,60 @@
         'Solitario: empiezas tú (ficha azul) contra una IA que responde tras cada jugada; ganas 1000 pts si haces cuatro en línea.'
       ],
       solo: true, online: true, minPlayers: 2, maxPlayers: 2
+    },
+    {
+      id: 'drawguess', title: 'DIBUJA Y ADIVINA', tagline: 'Una palabra secreta, sesenta segundos de lienzo y un montón de adivinadores.',
+      desc: 'Un jugador ve una palabra secreta y tiene sesenta segundos para dibujarla en el lienzo. El resto mira los trazos en tiempo real y escribe sus respuestas: cuanto antes acierten, más puntos suman. Cada ronda cambia de dibujante y la palabra solo se revela cuando termina. En online el servidor elige las palabras, valida cada trazo y reparte los puntos.',
+      categories: ['party', 'dibujo', 'velocidad'], color: '#ff2bd6', color2: '#22e6ff', sprite: 'robot',
+      difficulty: 'Fácil', diff: 1, rating: 4.7, plays: 41800, released: '2026-12-02',
+      featured: true, badge: 'NUEVO',
+      controls: ['CLIC / ARRASTRA — dibujar en el lienzo', 'CLIC — elegir palabra y color', 'DESHACER / BORRAR — corregir el dibujo', 'ENTER — enviar respuesta'],
+      tip: 'Dibuja lo esencial primero: los aciertos rápidos valen más y cada acierto extra suma al dibujante.',
+      rules: [
+        'Cada ronda tiene un dibujante y el resto adivina. El dibujante elige en secreto una de 3 palabras (15 s): si no elige a tiempo, se le asigna una automáticamente.',
+        'Con la palabra elegida, el dibujante tiene 60 segundos para dibujarla en el lienzo. Solo el dibujante ve la palabra y puede dibujar, deshacer o borrar; los demás ven los trazos en directo y nunca ven la palabra hasta la revelación.',
+        'Los adivinadores pueden intentarlo tantas veces como quieran. Al acertar, la ronda termina para todos y se revela la palabra, el dibujo y los puntos.',
+        'Puntuación: 300 pts base por acierto + hasta 200 pts según la velocidad (más rápido = más puntos). El dibujante suma 150 pts por cada jugador que acierte.',
+        'Se juegan min(jugadores, 4) rondas: cada jugador dibuja una vez y, si hay más de 4, se rotan los turnos. Tras cada ronda hay 5 segundos de revelación y la siguiente empieza automáticamente.',
+        'Gana quien más puntos acumule al terminar todas las rondas. Si un jugador abandona, se cierra la ronda y se recolocan los turnos; si queda un solo jugador activo, la partida termina y los abandonos cuentan como DNF.'
+      ],
+      solo: false, online: true, minPlayers: 2, maxPlayers: 8
+    },
+    {
+      id: 'telephone', title: 'TELÉFONO ILUSTRADO', tagline: 'Dibuja lo que lees, adivina lo que ves y mira cómo se transforma la cadena.',
+      desc: 'El mensaje viaja de jugador en jugador: uno dibuja un reto, el siguiente adivina qué es, otro dibuja esa respuesta y el siguiente la interpreta. Cada paso alterna dibujo y adivinanza hasta completar todas las cadenas. Al final se revela cada cadena completa con todos sus pasos y puntos. En online el servidor valida los trazos, guarda los borradores y calcula la puntuación.',
+      categories: ['party', 'dibujo', 'palabras'], color: '#22e6ff', color2: '#9dff3c', sprite: 'ninja',
+      difficulty: 'Fácil', diff: 1, rating: 4.8, plays: 38400, released: '2026-12-06',
+      featured: true, badge: 'NUEVO',
+      controls: ['CLIC / ARRASTRA — dibujar en el lienzo', 'DESHACER / BORRAR — corregir el dibujo', 'ENTER — enviar dibujo o respuesta', 'La cadena avanza cuando todos envían'],
+      tip: 'No intentes ser perfecto: un dibujo claro y rápido vale más que uno bonito que se queda sin enviar.',
+      rules: [
+        'Cada cadena empieza con un reto distinto para cada jugador. Los pasos se alternan entre dibujo (60 s) y adivinanza (40 s), y cada jugador recibe el trabajo del anterior.',
+        'En los pasos de dibujo ves el reto (o la respuesta que escribió el jugador anterior) y lo dibujas en el lienzo. Puedes deshacer, borrar y enviar cuando quieras; tu borrador se autoguarda cada pocos segundos.',
+        'En los pasos de adivinanza ves el dibujo anterior (o un aviso si quedó en blanco) y escribes qué crees que es. Tu borrador de texto también se guarda.',
+        'Puntuación: +100 pts por un dibujo no vacío; +100 pts por una respuesta válida, +300 si es muy parecida a la idea original y +600 si es exacta. Un dibujo o respuesta en blanco suma 0.',
+        'Cuando todos envían o se agota el tiempo, se pasa al siguiente paso (se usa el último borrador de dibujo guardado). Al completar todos los pasos se revelan todas las cadenas completas con sus puntos.',
+        'En la revelación puedes pulsar «Estoy listo» para acelerar el final (máximo 10 s). Si un jugador abandona la partida, esta termina y se muestran los resultados.'
+      ],
+      solo: false, online: true, minPlayers: 2, maxPlayers: 8
+    },
+    {
+      id: 'impostor', title: 'IMPOSTOR', tagline: 'Todos conocen la palabra… menos uno. Da pistas, observa y vota antes de que te engañen.',
+      desc: 'La tripulación comparte una palabra secreta; el impostor solo conoce la categoría. Por turnos, cada jugador da una pista sin poder decir la palabra y todos intentan detectar quién está improvisando. Después llega la votación secreta: si expulsan al impostor gana la tripulación; si hay empate o nadie vota, el impostor sobrevive. En online las pistas y los votos se validan en el servidor.',
+      categories: ['party', 'logica', 'palabras'], color: '#ff5c7a', color2: '#9d4dff', sprite: 'alienArt',
+      difficulty: 'Media', diff: 2, rating: 4.8, plays: 46200, released: '2026-12-10',
+      featured: true, badge: 'NUEVO',
+      controls: ['TECLADO — escribe tu pista y pulsa ENTER', 'CLIC — votar a un sospechoso', 'El voto es secreto y se puede cambiar', '25 s por pista · 30 s de votación'],
+      tip: 'Como tripulación, desconfía de las pistas demasiado vagas; como impostor, repite el estilo de los demás sin decir la palabra.',
+      rules: [
+        'Se reparte 1 impostor aleatorio y una palabra secreta con su categoría. La tripulación ve la palabra; el impostor solo ve la categoría y nunca ve la palabra hasta el resultado.',
+        'Ronda de pistas: por turnos (orden aleatorio, 25 s cada uno) cada jugador escribe una pista. No se puede escribir la palabra secreta ni su raíz; si se agota el tiempo se registra «SIN PISTA» y pasa el turno.',
+        'Votación secreta (30 s): nadie puede votarse a sí mismo y cada jugador puede cambiar su voto mientras no vote todo el mundo. Nadie ve los votos ajenos hasta el resultado.',
+        'Resultado: si el más votado es el impostor (sin empate), la tripulación gana. Si hay empate o nadie vota, el impostor sobrevive y gana.',
+        'Puntuación: tripulación +500 pts si gana (+100 extra si votó al impostor); impostor +1.000 pts si sobrevive. Si el impostor abandona, la tripulación gana; si quedan menos de 3 jugadores activos, la partida termina y gana el impostor.',
+        'Tras el resultado se revela la palabra, el impostor y los votos durante 6 segundos o hasta que todos pulsen «Estoy listo».'
+      ],
+      solo: false, online: true, minPlayers: 3, maxPlayers: 8
     }
   ];
   /* Defaults for the original catalogue: they keep solo mode and have no online engine yet. */

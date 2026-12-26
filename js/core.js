@@ -4,7 +4,7 @@
   const D = window.PV_DATA, ART = window.PV_ART;
   const PV = (window.PV = {});
   PV.D = D; PV.ART = ART;
-  PV.VERSION = '2.9.0';
+  PV.VERSION = '2.10.0';
 
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));

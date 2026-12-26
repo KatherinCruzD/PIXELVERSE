@@ -11,12 +11,17 @@
 
   PV.RESULT_REASONS = {
     host_ended: 'El anfitrión canceló la partida antes de terminar.',
-    rounds_complete: 'Se completaron las 5 rondas.',
+    rounds_complete: 'Se completaron todas las rondas.',
     not_enough_players: 'La partida terminó porque faltaban jugadores.',
     questions_complete: 'Se respondieron las 10 preguntas.',
     connect4_win: 'Cuatro en línea.',
     board_full: 'El tablero se llenó sin una línea de cuatro.',
     opponent_left: 'Tu rival abandonó la partida.',
+    chains_complete: 'Se completaron todas las cadenas.',
+    player_left: 'Un jugador abandonó la partida.',
+    impostor_left: 'El impostor abandonó la partida.',
+    crew_win: 'La tripulación descubrió al impostor.',
+    impostor_win: 'El impostor sobrevivió a la votación.',
     abandoned: 'Todos los jugadores abandonaron la partida.',
     start_failed: 'No se pudo iniciar la partida.',
     unknown_game: 'Minijuego desconocido.'
@@ -24,7 +29,7 @@
 
   /* Online views are plain scripts loaded on demand (like solo minigames). This
      registry expands progressively as each game group is implemented. */
-  PV.ONLINE_MODULES = { stop: true, trivia: true, connect4: true };
+  PV.ONLINE_MODULES = { stop: true, trivia: true, connect4: true, drawguess: true, telephone: true, impostor: true };
   window.PV_ONLINE_GAMES = window.PV_ONLINE_GAMES || {};
   PV.registerOnlineGame = function (id, factory) {
     window.PV_ONLINE_GAMES[id] = factory;
@@ -176,6 +181,7 @@
         if (p.ready && !p.left) tags.push('<span class="onl-tag ok">LISTO</span>');
         if (p.submitted) tags.push('<span class="onl-tag ok">ENVIADO</span>');
         if (p.answered) tags.push('<span class="onl-tag ok">RESPONDIÓ</span>');
+        if (p.hit && !endedInfo) tags.push('<span class="onl-tag ok">¡ACERTÓ!</span>');
         if ((p.streak || 0) >= 2) tags.push(`<span class="onl-tag streak">RACHA x${p.streak}</span>`);
         const disc = p.disc === 1 ? '<span class="onl-disc d1" title="Ficha 1"></span>' : p.disc === 2 ? '<span class="onl-disc d2" title="Ficha 2"></span>' : '';
         const gain = (p.lastGain || 0) > 0 ? `<span class="onl-gain">+${PV.fmt(p.lastGain)}</span>` : '';
@@ -318,5 +324,316 @@
         try { host.innerHTML = ''; } catch (e) { /* host may be gone */ }
       }
     };
+  };
+
+  /* =====================================================================
+     SHARED DRAWING PAD (online drawing views: Dibuja y Adivina, Teléfono)
+     Draws on a <canvas> in normalized 0–1000 coordinates using the same
+     [x1,y1,x2,y2,color,width] segments the server validates. It is only a
+     capture surface: rules, persistence and undo authority stay on the server.
+     - onBatch(batch, { append }): batches of ≤40 segments as they are drawn
+       (append=false starts a new stroke, true extends it).
+     - onUndo / onClear: optional hooks; without them the pad edits locally.
+     - reload(lines): replace local drawing with an authoritative flat list.
+     ===================================================================== */
+  const DPAD_LIMIT = 320, DPAD_BATCH = 40;
+  const DPAD_WIDTHS = [2, 5, 10];
+  const DPAD_PALETTE = ['#f4f7ff', '#0a0c1c', '#ff5c7a', '#ffb347', '#ffe93c', '#9dff3c', '#22e6ff', '#9d4dff'];
+
+  PV.DPAD_MAX_LINES = DPAD_LIMIT;
+
+  PV.createDrawPad = function (root, options) {
+    const opts = options || {};
+    const palette = Array.isArray(opts.colors) && opts.colors.length >= 8 ? opts.colors.slice(0, 8) : DPAD_PALETTE.slice();
+    const widths = Array.isArray(opts.widths) && opts.widths.length ? opts.widths.slice(0, 4) : DPAD_WIDTHS.slice();
+    const maxLines = Math.min(Number(opts.maxLines) || DPAD_LIMIT, DPAD_LIMIT);
+    const batchSize = Math.max(1, Math.min(Number(opts.batchSize) || DPAD_BATCH, DPAD_BATCH));
+    const showToolbar = opts.toolbar !== false;
+    let color = 0;
+    let width = widths[Math.min(1, widths.length - 1)];
+    let strokes = [];
+    let lineCount = 0;
+    let current = null;
+    let activePointer = null;
+    let lastPt = null;
+    let pendingBatch = [];
+    let batchTimer = 0;
+    let firstFlush = true;
+    let enabled = opts.disabled !== true;
+    let limitNotified = false;
+    let destroyed = false;
+
+    root.innerHTML = `<div class="dpad">
+      ${showToolbar ? `<div class="dpad-tools">
+        <div class="dpad-colors" role="group" aria-label="Colores">${palette.map((c, i) => `<button class="dpad-swatch${i === color ? ' on' : ''}" type="button" data-dpad-color="${i}" style="--sw:${PV.esc(c)}" aria-label="Color ${i + 1}" aria-pressed="${i === color}"></button>`).join('')}</div>
+        <div class="dpad-widths" role="group" aria-label="Grosor">${widths.map(w => `<button class="dpad-width${w === width ? ' on' : ''}" type="button" data-dpad-width="${w}" aria-label="Grosor ${w}" aria-pressed="${w === width}"><i style="width:${Math.min(16, Math.max(5, w * 1.5))}px;height:${Math.min(16, Math.max(5, w * 1.5))}px"></i></button>`).join('')}</div>
+        <div class="dpad-actions">
+          <button class="dpad-btn" type="button" data-dpad-undo>${PV.icon('left', 11)} DESHACER</button>
+          <button class="dpad-btn" type="button" data-dpad-clear>${PV.icon('close', 11)} BORRAR</button>
+        </div>
+      </div>` : ''}
+      <div class="dpad-stage"><canvas class="dpad-canvas" aria-label="Lienzo de dibujo"></canvas></div>
+    </div>`;
+    const canvas = root.querySelector('.dpad-canvas');
+    const wrap = root.querySelector('.dpad');
+    const c2d = canvas.getContext('2d');
+
+    function emitChange() {
+      if (opts.onChange) { try { opts.onChange(); } catch (e) { console.error('[drawpad change]', e); } }
+    }
+    function emitLimit() {
+      if (limitNotified) return;
+      limitNotified = true;
+      if (opts.onLimit) { try { opts.onLimit(maxLines); } catch (e) { console.error('[drawpad limit]', e); } }
+    }
+    function pixelRatio() {
+      const dpr = window.devicePixelRatio || 1;
+      return document.body.classList.contains('perf-mode') ? 1 : Math.min(dpr, 2);
+    }
+    function ensureSize() {
+      const W = canvas.clientWidth, H = canvas.clientHeight;
+      if (!W || !H) return null;
+      const dpr = pixelRatio();
+      const pw = Math.max(1, Math.round(W * dpr)), ph = Math.max(1, Math.round(H * dpr));
+      if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+      c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { W, H };
+    }
+    function drawSeg(seg) {
+      const W = canvas.clientWidth, H = canvas.clientHeight;
+      if (!W || !H) return;
+      const k = Math.min(W, H) / 1000;
+      c2d.lineCap = 'round';
+      c2d.lineJoin = 'round';
+      c2d.strokeStyle = palette[seg[4]] || '#fff';
+      c2d.lineWidth = Math.max(1.2, seg[5] * k * 2.4);
+      c2d.beginPath();
+      c2d.moveTo(seg[0] / 1000 * W, seg[1] / 1000 * H);
+      c2d.lineTo(seg[2] / 1000 * W, seg[3] / 1000 * H);
+      c2d.stroke();
+    }
+    function redraw() {
+      if (destroyed || !c2d) return;
+      const size = ensureSize();
+      if (!size) return;
+      c2d.clearRect(0, 0, size.W, size.H);
+      for (const s of strokes) for (const seg of s) drawSeg(seg);
+    }
+    function flat() {
+      const out = [];
+      for (const s of strokes) for (const seg of s) out.push(seg.slice());
+      return out;
+    }
+    function roundCoord(v) { return Math.max(0, Math.min(1000, Math.round(v))); }
+    function toNorm(e) {
+      const r = canvas.getBoundingClientRect();
+      if (!r.width || !r.height) return { x: 0, y: 0 };
+      return { x: roundCoord((e.clientX - r.left) / r.width * 1000), y: roundCoord((e.clientY - r.top) / r.height * 1000) };
+    }
+    function flushBatch() {
+      if (batchTimer) { clearTimeout(batchTimer); batchTimer = 0; }
+      if (!pendingBatch.length) return;
+      const batch = pendingBatch.map(seg => seg.slice());
+      const append = !firstFlush;
+      pendingBatch = [];
+      firstFlush = false;
+      if (opts.onBatch) {
+        try { opts.onBatch(batch, { append }); } catch (e) { console.error('[drawpad batch]', e); }
+      }
+    }
+    function scheduleFlush() {
+      if (batchTimer || !pendingBatch.length) return;
+      batchTimer = setTimeout(() => { batchTimer = 0; flushBatch(); }, 140);
+    }
+    function addSegment(a, b) {
+      if (!current) return false;
+      if (lineCount >= maxLines) { emitLimit(); return false; }
+      const seg = [a.x, a.y, b.x, b.y, color, width];
+      current.push(seg);
+      lineCount++;
+      pendingBatch.push(seg);
+      drawSeg(seg);
+      if (pendingBatch.length >= batchSize) flushBatch();
+      else scheduleFlush();
+      if (lineCount >= maxLines) emitLimit();
+      emitChange();
+      return true;
+    }
+
+    function onDown(e) {
+      if (!enabled || destroyed || activePointer != null) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      ensureSize();
+      flushBatch(); // leftover batches from the previous stroke keep append=true
+      activePointer = e.pointerId;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      firstFlush = true;
+      current = [];
+      strokes.push(current);
+      lastPt = toNorm(e);
+    }
+    function onMove(e) {
+      if (activePointer !== e.pointerId || !current) return;
+      e.preventDefault();
+      const pt = toNorm(e);
+      if (pt.x === lastPt.x && pt.y === lastPt.y) return;
+      addSegment(lastPt, pt);
+      lastPt = pt;
+    }
+    function onUp(e) {
+      if (activePointer !== e.pointerId) return;
+      if (current && current.length === 0 && lastPt) {
+        /* Click/tap without dragging draws a small dot. */
+        const a = lastPt;
+        const b = { x: a.x >= 997 ? 997 : Math.min(1000, a.x + 3), y: a.y };
+        addSegment(a, b);
+      }
+      activePointer = null;
+      current = null;
+      lastPt = null;
+      try { canvas.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      flushBatch();
+    }
+
+    function popStroke() {
+      if (activePointer != null || !strokes.length) return false;
+      const removed = strokes.pop();
+      lineCount = Math.max(0, lineCount - removed.length);
+      limitNotified = false;
+      redraw();
+      emitChange();
+      return true;
+    }
+    function clearLocal() {
+      if (batchTimer) { clearTimeout(batchTimer); batchTimer = 0; }
+      pendingBatch = [];
+      if (activePointer != null) { activePointer = null; current = null; lastPt = null; }
+      strokes = [];
+      lineCount = 0;
+      limitNotified = false;
+      redraw();
+      emitChange();
+    }
+    function reload(lines) {
+      if (batchTimer) { clearTimeout(batchTimer); batchTimer = 0; }
+      pendingBatch = [];
+      activePointer = null;
+      current = null;
+      lastPt = null;
+      firstFlush = true;
+      strokes = [];
+      lineCount = 0;
+      limitNotified = false;
+      const src = Array.isArray(lines) ? lines : [];
+      for (const raw of src) {
+        if (!Array.isArray(raw) || raw.length !== 6) continue;
+        if (lineCount >= maxLines) break;
+        strokes.push([raw.slice()]);
+        lineCount++;
+      }
+      redraw();
+    }
+    function matches(lines) {
+      const a = flat();
+      const b = Array.isArray(lines) ? lines : [];
+      if (a.length !== b.length) return false;
+      const sa = JSON.stringify(a), sb = JSON.stringify(b);
+      return sa === sb;
+    }
+    function setEnabled(on) {
+      enabled = !!on && !destroyed;
+      if (!enabled && activePointer != null) {
+        if (current && current.length === 0) strokes.pop();
+        activePointer = null;
+        current = null;
+        lastPt = null;
+        flushBatch();
+      }
+      for (const node of [root, wrap]) {
+        if (!node) continue;
+        node.classList.toggle('is-disabled', !enabled);
+        node.classList.toggle('is-readonly', !enabled);
+      }
+      canvas.setAttribute('aria-disabled', String(!enabled));
+      const t = root.querySelector('.dpad-tools');
+      if (t) t.hidden = !enabled;
+      root.querySelectorAll('.dpad-tools button').forEach(b => { b.disabled = !enabled; });
+    }
+    function onRootClick(e) {
+      const sw = e.target.closest('[data-dpad-color]');
+      if (sw) {
+        if (!enabled) return;
+        color = Math.max(0, Math.min(palette.length - 1, Number(sw.dataset.dpadColor) || 0));
+        root.querySelectorAll('[data-dpad-color]').forEach(b => {
+          const on = Number(b.dataset.dpadColor) === color;
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+        return;
+      }
+      const wb = e.target.closest('[data-dpad-width]');
+      if (wb) {
+        if (!enabled) return;
+        width = widths.includes(Number(wb.dataset.dpadWidth)) ? Number(wb.dataset.dpadWidth) : width;
+        root.querySelectorAll('[data-dpad-width]').forEach(b => {
+          const on = Number(b.dataset.dpadWidth) === width;
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+        return;
+      }
+      if (e.target.closest('[data-dpad-undo]')) {
+        if (!enabled || activePointer != null) return;
+        flushBatch();
+        if (opts.onUndo) opts.onUndo(api);
+        else popStroke();
+        return;
+      }
+      if (e.target.closest('[data-dpad-clear]')) {
+        if (!enabled || activePointer != null) return;
+        flushBatch();
+        if (opts.onClear) opts.onClear(api);
+        else clearLocal();
+      }
+    }
+
+    canvas.addEventListener('pointerdown', onDown);
+    canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerup', onUp);
+    canvas.addEventListener('pointercancel', onUp);
+    root.addEventListener('click', onRootClick);
+    let ro = null;
+    const onWinResize = () => redraw();
+    if (typeof ResizeObserver === 'function') {
+      ro = new ResizeObserver(() => { if (!destroyed) redraw(); });
+      ro.observe(canvas);
+    } else {
+      window.addEventListener('resize', onWinResize);
+    }
+
+    const api = {
+      flat, reload, matches, popStroke, clearLocal, setEnabled, redraw,
+      isDrawing() { return activePointer != null; },
+      hasPending() { return activePointer != null || pendingBatch.length > 0 || batchTimer !== 0; },
+      count() { return lineCount; },
+      enabled() { return enabled; },
+      maxLines,
+      destroy() {
+        if (destroyed) return;
+        destroyed = true;
+        if (batchTimer) { clearTimeout(batchTimer); batchTimer = 0; }
+        if (ro) { try { ro.disconnect(); } catch (e) { /* ignore */ } }
+        window.removeEventListener('resize', onWinResize);
+        canvas.removeEventListener('pointerdown', onDown);
+        canvas.removeEventListener('pointermove', onMove);
+        canvas.removeEventListener('pointerup', onUp);
+        canvas.removeEventListener('pointercancel', onUp);
+        root.removeEventListener('click', onRootClick);
+        strokes = []; pendingBatch = []; current = null;
+      }
+    };
+    setEnabled(enabled);
+    return api;
   };
 })();
