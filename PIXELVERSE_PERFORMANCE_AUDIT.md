@@ -156,3 +156,12 @@ En una pantalla normal en `Home`, el navegador debe componer simultáneamente:
 | **Opt-11** | Añadir opción **"Modo Rendimiento"** en Configuración (baja partículas, sin blur, sin scanlines, sin sombras pesadas) | Disponible en móviles de gama baja y respeta `prefers-reduced-motion` | Ninguna |
 
 > **Meta cualitativa y cuantitativa tras aplicar Opt-1..Opt-11:** scroll fluido a 60 FPS en escritorio y estable en móvil gama media, frame time `<16,6 ms` en los 4 juegos Canvas en escritorio (sin picos de GC), arranque ligero sin código de juegos no usados y cero dependencias de terceros en runtime. Todos los números finales deberán confirmarse midiendo en dispositivo real tras cada fase.
+## Fase 3 — Etapa 1 (rediseño de tarjetas)
+
+- Se añadió a las tarjetas compartidas información visible de modos SOLO/ONLINE, aforo y disponibilidad; el estado se deriva de los campos existentes `solo`, `online`, `minPlayers` y `maxPlayers`.
+- La acción principal se mantiene dentro de las rutas existentes (`#/play/<id>`).
+- El estado visual usa rellenos y bordes translúcidos en lugar de nuevos filtros de blur.
+- Los estados interactivos continúan priorizando `transform`, `opacity` y resaltes ya pintados por CSS; no se añadieron listeners de scroll ni dependencias.
+- La cuadrícula conserva configuraciones de 1–3 columnas según ancho y reduce el contenido auxiliar en móvil.
+- `prefers-reduced-motion` ya desactiva animaciones globalmente; el modo de rendimiento mantiene los efectos desactivados.
+

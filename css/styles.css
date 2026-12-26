@@ -267,6 +267,29 @@ body.no-particles #bg-particles{ display:none; }
 .gamecard-meta .icon{ width:13px; height:13px; color:var(--g1); }
 .gamecard-meta .diff{ margin-left:auto; }
 
+/* game-card capabilities */
+.game-status{ position:absolute; right:10px; bottom:9px; z-index:5; display:inline-flex; align-items:center; gap:6px;
+  padding:5px 8px; border-radius:3px; font-family:var(--font-pixel); font-size:6px; letter-spacing:.08em;
+  color:#dfe5ff; background:rgba(5,6,14,.88); border:1px solid var(--line2); }
+.game-status i{ width:6px; height:6px; border-radius:50%; background:var(--dim); }
+.game-status.is-online i{ background:#9dff3c; box-shadow:0 0 9px #9dff3c; }
+.game-status.is-local i{ background:var(--a1); box-shadow:0 0 8px var(--a1); }
+.gamecard-facts{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:2px;
+  color:var(--muted); font-size:11.5px; }
+.players-fact{ display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.modes-fact{ display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end; }
+.mode-tag{ padding:3px 6px; border-radius:3px; font-family:var(--font-pixel); font-size:6px; letter-spacing:.06em;
+  border:1px solid var(--line2); background:rgba(255,255,255,.025); }
+.mode-solo{ color:var(--a1); border-color:color-mix(in srgb,var(--a1) 38%,transparent); }
+.mode-online{ color:#9dff3c; border-color:rgba(157,255,60,.38); background:rgba(157,255,60,.07); }
+.gamecard-action{ display:flex; align-items:center; justify-content:center; gap:8px; margin-top:2px; min-height:38px;
+  border-radius:5px; border:1px solid color-mix(in srgb,var(--g1) 38%,transparent);
+  background:color-mix(in srgb,var(--g1) 9%,transparent); color:var(--g1);
+  font-family:var(--font-pixel); font-size:7px; letter-spacing:.08em; transition:transform .2s,background .2s,border-color .2s; }
+.gamecard-action .icon:last-child{ margin-left:auto; }
+.gamecard-action:hover{ transform:translateY(-2px); background:color-mix(in srgb,var(--g1) 17%,transparent);
+  border-color:var(--g1); box-shadow:0 0 18px color-mix(in srgb,var(--g1) 18%,transparent); }
+
 /* ---------- hero ---------- */
 .hero{ position:relative; display:grid; grid-template-columns:1.06fr .94fr; gap:clamp(20px,4vw,48px); align-items:center;
   padding:clamp(22px,3.6vw,46px); border:1px solid var(--line); border-radius:14px; overflow:hidden;

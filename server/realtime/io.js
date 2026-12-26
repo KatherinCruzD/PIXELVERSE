@@ -9,7 +9,7 @@ const { createRateLimiter } = require('./rateLimit');
 const { RoomError } = require('./roomManager');
 const { normalizeCode, isValidCode } = require('../util/ids');
 
-function attachRealtime({ httpServer, auth, config, roomManager, logger = console }) {
+function attachRealtime({ httpServer, auth, config, roomManager, gameHub, logger = console }) {
   const io = new Server(httpServer, {
     maxHttpBufferSize: 64 * 1024,
     serveClient: true,
@@ -19,6 +19,7 @@ function attachRealtime({ httpServer, auth, config, roomManager, logger = consol
   });
 
   const limiter = createRateLimiter({ capacity: 60, refillPerSec: 20 });
+  const gameLimiter = createRateLimiter({ capacity: 120, refillPerSec: 40 });
   let lobbyDebounce = null;
 
   io.use(async (socket, next) => {
@@ -47,9 +48,14 @@ function attachRealtime({ httpServer, auth, config, roomManager, logger = consol
   }
 
   function fail(ack, err) {
-    if (err instanceof RoomError) {
+    if (err && (err instanceof RoomError || err.name === 'RoomError' || err.name === 'GameError') && typeof err.code === 'string') {
       const out = { ok: false, error: err.code, message: err.message };
-      if (err.extra) out.room = err.extra.room;
+      const extra = err.extra || null;
+      if (extra) {
+        if (extra.room !== undefined) out.room = extra.room;
+        if (extra.state !== undefined) out.state = extra.state;
+        if (extra.matchId !== undefined) out.matchId = extra.matchId;
+      }
       return reply(ack, out);
     }
     logger.error('[realtime] handler error:', err && err.stack ? err.stack : err);
@@ -92,8 +98,8 @@ function attachRealtime({ httpServer, auth, config, roomManager, logger = consol
     }
   }
 
-  function withAction(ack, socket, fn) {
-    const gate = limiter.take(socket.id);
+  function withAction(ack, socket, fn, whichLimiter) {
+    const gate = (whichLimiter || limiter).take(socket.id);
     if (!gate.ok) {
       return reply(ack, { ok: false, error: 'rate_limited', message: 'Demasiadas acciones seguidas; espera un momento', retryAfterMs: gate.retryAfterMs });
     }
@@ -104,6 +110,10 @@ function attachRealtime({ httpServer, auth, config, roomManager, logger = consol
       fail(ack, err);
     }
   }
+
+  function withGameAction(ack, socket, fn) { withAction(ack, socket, fn, gameLimiter); }
+
+  function hasEngine(gameId) { return !!(gameHub && gameHub.hasEngine(gameId)); }
 
   function lobbyList() {
     return roomManager.listPublicRooms();
@@ -155,6 +165,27 @@ function attachRealtime({ httpServer, auth, config, roomManager, logger = consol
   roomManager.on('match:aborted', onAborted);
   roomManager.on('lobby:changed', scheduleLobbyBroadcast);
 
+  /* ---------------- hub → sockets ---------------- */
+  if (gameHub) {
+    gameHub.setTransport({
+      sendToUser(code, userId, event, payload) {
+        for (const sid of roomManager.getSocketIds(code, userId)) {
+          const s = io.sockets.sockets.get(sid);
+          if (s) s.emit(event, payload);
+        }
+      },
+      broadcast(code, event, payload) {
+        io.to('room:' + code).emit(event, payload);
+      },
+      sendToOthers(code, excludedUserId, event, payload) {
+        const excluded = roomManager.getSocketIds(code, excludedUserId);
+        let target = io.to('room:' + code);
+        if (excluded.length && typeof target.except === 'function') target = target.except(excluded);
+        target.emit(event, payload);
+      }
+    });
+  }
+
   /* ---------------- socket handlers ---------------- */
   io.on('connection', socket => {
     const user = socket.data.user;
@@ -180,6 +211,7 @@ function attachRealtime({ httpServer, auth, config, roomManager, logger = consol
         if (!isValidCode(code)) throw new RoomError('room_not_found', 'Código de sala inválido');
         const out = roomManager.joinRoom(code, user, { socketId: socket.id });
         bind(socket, out.snapshot.code);
+        if (gameHub) gameHub.syncPlayer(out.snapshot.code, user.id);
         return { token: out.token, room: out.snapshot, rejoined: !!out.rejoined };
       });
     });
@@ -191,6 +223,7 @@ function attachRealtime({ httpServer, auth, config, roomManager, logger = consol
         if (!isValidCode(code)) throw new RoomError('rejoin_failed', 'No se pudo recuperar tu lugar en la sala');
         const out = roomManager.rejoinRoom(code, user.id, typeof p.token === 'string' ? p.token : '', socket.id);
         bind(socket, out.snapshot.code);
+        if (gameHub) gameHub.syncPlayer(out.snapshot.code, user.id);
         return { room: out.snapshot };
       });
     });
@@ -254,8 +287,11 @@ function attachRealtime({ httpServer, auth, config, roomManager, logger = consol
       const p = payloadOf(raw);
       withAction(ack, socket, () => {
         const code = boundCode(socket);
-        checkVersion(p, currentSnapshot(socket, code));
-        const room = roomManager.startMatch(code, user.id);
+        const snap = currentSnapshot(socket, code);
+        checkVersion(p, snap);
+        const room = gameHub && hasEngine(snap.gameId)
+          ? gameHub.startMatch(code, user.id)
+          : roomManager.startMatch(code, user.id);
         return { room };
       });
     });
@@ -265,8 +301,32 @@ function attachRealtime({ httpServer, auth, config, roomManager, logger = consol
       withAction(ack, socket, () => {
         const code = boundCode(socket);
         checkVersion(p, currentSnapshot(socket, code));
-        const room = roomManager.endMatch(code, user.id);
+        const room = gameHub && gameHub.hasSession(code)
+          ? gameHub.abortMatch(code, user.id)
+          : roomManager.endMatch(code, user.id);
         return { room };
+      });
+    });
+
+    socket.on('game:action', (raw, ack) => {
+      const p = payloadOf(raw);
+      withGameAction(ack, socket, () => {
+        const code = boundCode(socket);
+        currentSnapshot(socket, code);
+        if (!gameHub) throw new RoomError('no_active_game', 'No hay una partida en curso en esta sala');
+        const out = gameHub.action(code, user.id, p);
+        return { matchId: out.matchId };
+      });
+    });
+
+    socket.on('game:sync', (raw, ack) => {
+      const p = payloadOf(raw);
+      withGameAction(ack, socket, () => {
+        const code = boundCode(socket);
+        currentSnapshot(socket, code);
+        if (!gameHub || !gameHub.hasSession(code)) throw new RoomError('no_active_game', 'No hay una partida en curso en esta sala');
+        const sent = gameHub.syncPlayer(code, user.id);
+        return { synced: !!sent };
       });
     });
 

@@ -4,7 +4,7 @@
   const D = window.PV_DATA, ART = window.PV_ART;
   const PV = (window.PV = {});
   PV.D = D; PV.ART = ART;
-  PV.VERSION = '2.8.0';
+  PV.VERSION = '2.9.0';
 
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -407,11 +407,21 @@
 
   PV.gameCard = function (g) {
     const fav = state.favorites.includes(g.id);
+    const canSolo = g.solo !== false;
+    const canOnline = g.online === true;
+    const players = g.maxPlayers
+      ? (g.minPlayers && g.minPlayers !== g.maxPlayers ? `${g.minPlayers}-${g.maxPlayers}` : `${g.maxPlayers}`)
+      : '1';
+    const modes = [
+      canSolo ? '<span class="mode-tag mode-solo">SOLO</span>' : '',
+      canOnline ? '<span class="mode-tag mode-online">ONLINE</span>' : ''
+    ].filter(Boolean).join('');
     return `<article class="gamecard" style="--g1:${g.color};--g2:${g.color2}">
       <a class="gamecard-link" href="#/game/${g.id}" aria-label="Ver ${g.title}">
         <div class="gamecard-cover">
           ${PV.cover(g)}
           <span class="badge">${g.badge}</span>
+          <span class="game-status ${canOnline ? 'is-online' : 'is-local'}"><i></i>${canOnline ? 'EN LINEA' : 'LOCAL'}</span>
         </div>
       </a>
       <button class="fav-btn ${fav ? 'is-fav' : ''}" data-action="fav" data-id="${g.id}" aria-label="Favorito" aria-pressed="${fav}">${PV.icon('heart', 16)}</button>
@@ -419,11 +429,15 @@
         <div class="gamecard-cats">${g.categories.slice(0, 2).map(PV.catTag).join('')}</div>
         <h3><a href="#/game/${g.id}">${g.title}</a></h3>
         <p class="gamecard-desc">${g.tagline}</p>
+        <div class="gamecard-facts">
+          <span class="players-fact">${PV.icon('users', 13)} ${players} ${g.maxPlayers > 1 ? 'jugadores' : 'jugador'}</span>
+          <span class="modes-fact">${modes || '<span class="mode-tag mode-solo">SOLO</span>'}</span>
+        </div>
         <div class="gamecard-meta">
           <span>${PV.icon('star', 13)} ${g.rating.toFixed(1)}</span>
-          <span>${PV.icon('users', 13)} ${PV.fmt(g.plays)}</span>
           ${PV.diffBadge(g)}
         </div>
+        <a class="gamecard-action" href="#/play/${g.id}">${PV.icon('play', 13)} JUGAR AHORA ${PV.icon('right', 12)}</a>
       </div>
     </article>`;
   };

@@ -8,7 +8,7 @@
      Each module registers itself in window.PV_GAMES[id]. Promises are cached so
      double clicks / prefetch never inject the same script twice. */
   window.PV_GAMES = window.PV_GAMES || {};
-  PV.GAME_MODULES = ['nova', 'memory', 'hyperclick', 'runner', 'blocks', 'survivor', 'circuit', 'commander'];
+  PV.GAME_MODULES = ['nova', 'memory', 'hyperclick', 'runner', 'blocks', 'survivor', 'circuit', 'commander', 'stop', 'trivia', 'connect4'];
   const gameLoads = new Map();
   PV.gameLoaded = id => !!(window.PV_GAMES && window.PV_GAMES[id]);
 
@@ -77,9 +77,57 @@
       `<button class="touch-btn" data-key="${key}" data-hold="${hold ? 1 : 0}" aria-label="${label}">${label}</button>`).join('')}</div>`;
   }
 
+  function noSoloHTML(g) {
+    const snd = state.settings.sfx;
+    const rules = Array.isArray(g.rules) && g.rules.length
+      ? `<div class="solo-off-rules"><b>CÓMO SE JUEGA</b><ol class="rules-list">${g.rules.map(r => `<li>${PV.esc(r)}</li>`).join('')}</ol></div>`
+      : '';
+    return `<section class="play-view no-solo-view" style="--g1:${g.color};--g2:${g.color2}">
+      <div class="play-head">
+        <a class="icon-btn" href="#/game/${g.id}" aria-label="Volver al juego" title="Volver">${PV.icon('left', 18)}</a>
+        <div class="play-title-wrap"><span class="play-kicker">MINIJUEGO · ${PV.esc(String(g.difficulty || 'Media').toUpperCase())}</span><h2 class="play-title">${PV.esc(g.title)}</h2></div>
+        <div class="play-head-actions">
+          <button class="icon-btn" data-action="sound" aria-label="${snd ? 'Silenciar sonido' : 'Activar sonido'}" aria-pressed="${snd}" title="${snd ? 'Silenciar sonido' : 'Activar sonido'}">${PV.icon(snd ? 'sound' : 'mute', 16)}</button>
+        </div>
+      </div>
+      <div class="solo-off-panel panel">
+        <div class="solo-off-ico">${PV.icon('users', 34)}</div>
+        <h3 class="solo-off-title">ESTE MINIJUEGO SE JUEGA EN SALA ONLINE</h3>
+        <p class="solo-off-text">${PV.esc(g.tagline || '')} No tiene modo solitario ni récord local: crea una sala o únete con un código y juega con amigos en tiempo real.</p>
+        ${rules}
+        <div class="row solo-off-actions">
+          <a class="btn btn-primary" href="#/rooms" data-online-game="${g.id}">${PV.icon('users', 15)} JUGAR ONLINE</a>
+          <a class="btn btn-ghost" href="#/game/${g.id}">${PV.icon('left', 12)} VOLVER A LA FICHA</a>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  function initNoSolo() {
+    const btn = document.querySelector('.play-head-actions [data-action="sound"]');
+    const ac = new AbortController();
+    const sync = () => {
+      if (!btn) return;
+      const on = !!state.settings.sfx;
+      btn.setAttribute('aria-pressed', String(on));
+      btn.setAttribute('aria-label', on ? 'Silenciar sonido' : 'Activar sonido');
+      btn.title = on ? 'Silenciar sonido' : 'Activar sonido';
+      btn.innerHTML = PV.icon(on ? 'sound' : 'mute', 16);
+    };
+    if (btn) btn.addEventListener('click', () => {
+      state.settings.sfx = !state.settings.sfx;
+      PV.save(); PV.applySettings(); sync();
+      PV.sfx('click');
+      PV.toast({ title: 'SONIDO', msg: state.settings.sfx ? 'Activado' : 'Silenciado', icon: state.settings.sfx ? 'sound' : 'mute', color: state.settings.sfx ? 'var(--a1)' : '#8b93c8', duration: 1500 });
+    }, { signal: ac.signal });
+    PV.onCleanup(() => ac.abort());
+    sync();
+  }
+
   PV.renderPlay = function (id) {
     const g = PV.gameById(id);
     if (!g) return { html: PV.emptyState('search', 'JUEGO NO ENCONTRADO', 'Ese minijuego no está disponible.', '<a class="btn btn-ghost btn-sm" href="#/browse">VOLVER</a>') };
+    if (g.solo === false) return { html: noSoloHTML(g), init: () => initNoSolo(g) };
     PV.markVisit(g.id);
     return { html: playHTML(g), init: () => initPlay(g) };
   };

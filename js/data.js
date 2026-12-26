@@ -157,7 +157,12 @@
     { id: 'estrategia', name: 'Estrategia', icon: 'flag', color: '#9d4dff', desc: 'Piensa antes de actuar' },
     { id: 'plataformas', name: 'Plataformas', icon: 'runner', color: '#22e6ff', desc: 'Salta y corre' },
     { id: 'supervivencia', name: 'Supervivencia', icon: 'skull', color: '#9dff3c', desc: 'Aguanta hasta el final' },
-    { id: 'puzzle', name: 'Puzzle', icon: 'blocks', color: '#ff7a2f', desc: 'Encaja las piezas' }
+    { id: 'puzzle', name: 'Puzzle', icon: 'blocks', color: '#ff7a2f', desc: 'Encaja las piezas' },
+    { id: 'party', name: 'Fiesta', icon: 'users', color: '#ffe93c', desc: 'Juega con amigos' },
+    { id: 'palabras', name: 'Palabras', icon: 'spark', color: '#22e6ff', desc: 'Ingenio y vocabulario' },
+    { id: 'dibujo', name: 'Dibujo', icon: 'palette', color: '#ff2bd6', desc: 'Dibuja y adivina' },
+    { id: 'trivia', name: 'Trivia', icon: 'brain', color: '#9d4dff', desc: 'Cultura y preguntas' },
+    { id: 'ritmo', name: 'Ritmo', icon: 'music', color: '#9dff3c', desc: 'Sigue el compás' }
   ];
 
   const GAMES = [
@@ -224,8 +229,64 @@
       difficulty: 'Media', diff: 2, rating: 4.4, plays: 52900, released: '2026-08-21',
       featured: false, badge: 'TÁCTICO', controls: ['CLIC — reclamar celda', 'Los nodos amarillos valen doble', 'La IA responde tras cada turno'],
       tip: 'Corta las líneas de la IA antes de expandirte: el territorio vale más que la cantidad.'
+    },
+    {
+      id: 'stop', title: 'STOP / BASTA', tagline: 'La letra manda: escribe una respuesta por categoría antes de que alguien grite ¡BASTA!',
+      desc: 'Una letra, cinco categorías y un reloj en contra. Escribe nombre, animal, ciudad o país, comida y objeto que empiecen por la letra sorteada. Cuando alguien grite ¡BASTA! solo quedan unos segundos para terminar, y después empieza la validación: impugna las respuestas dudosas de tus rivales y defiende las tuyas.',
+      categories: ['party', 'palabras', 'velocidad'], color: '#ffe93c', color2: '#ff7a2f', sprite: 'flagArt',
+      difficulty: 'Media', diff: 2, rating: 4.8, plays: 48200, released: '2026-11-10',
+      featured: true, badge: 'NUEVO',
+      controls: ['TECLADO — escribe una respuesta por categoría', 'ENTER — pasar a la siguiente categoría', '¡BASTA! — cerrar la ronda (quedan 10 s)', 'CLIC — impugnar respuestas dudosas en la validación'],
+      tip: 'No lo pienses demasiado: una respuesta válida siempre puntúa más que dejar el hueco vacío.',
+      rules: [
+        'Se juegan 5 rondas. Cada ronda sortea una letra y debes escribir una respuesta de cada categoría (NOMBRE, ANIMAL, CIUDAD O PAÍS, COMIDA y OBJETO) que empiece por esa letra y tenga al menos 2 letras.',
+        'En online, cualquiera puede pulsar ¡BASTA! para cerrar la ronda: aún quedan 10 segundos para terminar de escribir. Si nadie lo pulsa, la ronda se cierra a los 60 segundos.',
+        'En online, durante la validación los demás jugadores pueden impugnar respuestas dudosas. Una respuesta se rechaza si la impugnan al menos la mitad + 1 de los demás jugadores.',
+        'Puntuación por categoría: 100 pts si es válida y única, 50 pts si es válida pero se repite con otro jugador y 0 pts si está vacía, no empieza por la letra, es demasiado corta o resulta impugnada.',
+        'Bonus: quien pulsó ¡BASTA! suma 20 pts extra si sus 5 respuestas son válidas. En online gana quien más puntos acumule tras 5 rondas. En solitario juegas 5 rondas de 30 segundos y ganas al llegar a 1.300 pts.'
+      ],
+      solo: true, online: true, minPlayers: 2, maxPlayers: 12
+    },
+    {
+      id: 'trivia', title: 'TRIVIA ARENA', tagline: 'Diez preguntas, un reloj y una racha que multiplica tus puntos.',
+      desc: 'Demuestra cuánto sabes y demuestra que lo sabes rápido. Diez preguntas de cultura general con cuatro opciones y quince segundos para responder. La velocidad y las rachas de aciertos multiplican tus puntos, pero un solo fallo rompe la cadena. En online, la respuesta correcta solo se revela cuando todos han respondido o se agota el tiempo.',
+      categories: ['trivia', 'party', 'velocidad'], color: '#9d4dff', color2: '#22e6ff', sprite: 'brainArt',
+      difficulty: 'Media', diff: 2, rating: 4.7, plays: 39100, released: '2026-11-14',
+      featured: true, badge: 'NUEVO',
+      controls: ['CLIC — elegir respuesta', '1–4 / A–D — elegir respuesta', '15 s por pregunta', 'Responde rápido: la velocidad suma puntos'],
+      tip: 'No arriesgues al azar si dudas: fallar rompe la racha y las rachas largas valen hasta ×1,5.',
+      rules: [
+        'Cada partida tiene 10 preguntas de cultura general repartidas por categorías. Cada pregunta muestra 4 opciones y un reloj de 15 segundos.',
+        'Puntuación por acierto: 500 pts base + hasta 500 pts de velocidad según lo rápido que respondas, multiplicado por tu racha (×1,1 desde 2 aciertos seguidos, ×1,25 desde 3 y ×1,5 desde 5).',
+        'Fallar o quedarse sin tiempo rompe la racha y otorga 0 pts. La respuesta correcta nunca se muestra antes de tiempo: se revela cuando todos los jugadores conectados responden o al agotarse el reloj.',
+        'En online gana quien más puntos sume tras las 10 preguntas. En solitario respondes las 10 preguntas y ganas si aciertas al menos 7.'
+      ],
+      solo: true, online: true, minPlayers: 2, maxPlayers: 12
+    },
+    {
+      id: 'connect4', title: 'CONECTA 4', tagline: 'Suelta fichas, bloquea a tu rival y alinea cuatro antes de que se agote tu turno.',
+      desc: 'El clásico de estrategia llega con reloj: tablero de 7 columnas por 6 filas, fichas que caen hasta la casilla libre más baja y un turno de 25 segundos. Alinea cuatro en horizontal, vertical o diagonal. En online el servidor valida cada jugada, detecta las líneas de cuatro y suelta una ficha automática si dejas pasar el tiempo.',
+      categories: ['estrategia', 'logica', 'party'], color: '#22e6ff', color2: '#ffe93c', sprite: 'blocksArt',
+      difficulty: 'Media', diff: 2, rating: 4.6, plays: 44800, released: '2026-11-18',
+      featured: false, badge: 'CLÁSICO',
+      controls: ['CLIC — soltar ficha en la columna', '1–7 — soltar ficha en esa columna', '25 s por turno (si se agota, se suelta una ficha automática)', 'P — pausa (solo en solitario)'],
+      tip: 'Controla la columna central y vigila las tres en raya del rival: bloquéalas antes de crear la tuya.',
+      rules: [
+        'Tablero de 7 columnas × 6 filas. Los jugadores se turnan para soltar una ficha y esta cae hasta la casilla libre más baja de la columna.',
+        'Las fichas no se mueven ni se saltan. Una columna llena no admite jugadas: elige otra.',
+        'Gana quien alinee cuatro fichas en línea (horizontal, vertical o diagonal). Si el tablero se llena sin una línea de cuatro, es empate.',
+        'Online: 2 jugadores y 25 segundos por turno. Si se agota el tiempo, el servidor suelta una ficha automáticamente en una columna válida.',
+        'Puntuación: 1000 pts por victoria, 500 por empate y 100 por derrota. Si un jugador abandona, el otro gana automáticamente.',
+        'Solitario: empiezas tú (ficha azul) contra una IA que responde tras cada jugada; ganas 1000 pts si haces cuatro en línea.'
+      ],
+      solo: true, online: true, minPlayers: 2, maxPlayers: 2
     }
   ];
+  /* Defaults for the original catalogue: they keep solo mode and have no online engine yet. */
+  GAMES.forEach(g => {
+    if (g.online === undefined) g.online = false;
+    if (g.solo === undefined) g.solo = true;
+  });
 
   const ACHIEVEMENTS = [
     { id: 'first', title: 'PRIMER SALTO', desc: 'Juega tu primer minijuego.', icon: 'play', color: '#22e6ff', xp: 60 },

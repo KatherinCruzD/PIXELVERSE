@@ -43,7 +43,8 @@ function buildConfig(overrides = {}) {
     roomGraceMs: num(pick('roomGraceMs', 'ROOM_GRACE_MS', 45000), 45000),
     roomTtlMs: num(pick('roomTtlMs', 'ROOM_TTL_MS', 30 * 60 * 1000), 30 * 60 * 1000),
     cleanupIntervalMs: num(pick('cleanupIntervalMs', 'ROOM_CLEANUP_MS', 30000), 30000),
-    maxPlayersHard: 8
+    maxPlayersHard: 12,
+    gameTickMs: num(pick('gameTickMs', 'GAME_TICK_MS', 100), 100)
   };
 }
 

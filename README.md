@@ -2,9 +2,9 @@
 
 Plataforma de minijuegos pixel art (SPA estática en JavaScript vanilla) con backend propio para sesiones y **salas multijugador en tiempo real**.
 
-- **8 minijuegos en solitario** (Nova Strike, Memory Grid, Hyper Click, Pixel Runner, Block Cascade, Pixel Survivor, Circuit Rush, Pixel Commander) con carga diferida por módulo.
-- **Salas online (v2.8.0, en pruebas)**: crear sala pública o privada, unirse por código o enlace de invitación, participantes en vivo, listo, expulsión, cambio de anfitrión, reconexión y sesión de partida sincronizada.
-- **Importante**: el juego online de los 8 minijuegos **aún no está integrado**. «Iniciar partida» solo abre una sesión de partida sincronizada de la sala (estado y participantes en tiempo real); el modo solitario de los juegos sigue funcionando igual.
+- **11 minijuegos**: los 8 originales (Nova Strike, Memory Grid, Hyper Click, Pixel Runner, Block Cascade, Void Survivor, Circuit Logic/Grid Commander) en solitario con carga diferida, más **Stop/Basta**, **Trivia Arena** y **Conecta 4** (v2.9.0) con modo solitario y modo online real.
+- **Salas online reales (v2.9.0)**: crear sala pública o privada, unirse por código o enlace de invitación, participantes en vivo, listo, expulsión, cambio de anfitrión, reconexión y **partidas online autoritativas del servidor** para Stop/Basta (2–12), Trivia Arena (2–12) y Conecta 4 (2), con resultados oficiales y revancha.
+- **Importante**: los 8 minijuegos originales **aún no tienen modo online** (su ficha lo indica como «PRÓXIMAMENTE»); en ellos «Iniciar partida» solo abre una sesión sincronizada de la sala y se juegan en solitario. Los 9 juegos nuevos restantes (Grupos B, C y D) están pendientes.
 
 Documentación: [`docs/CHANGELOG.md`](docs/CHANGELOG.md) (cambios por fase), `PIXELVERSE_ARCHITECTURE.md`, `PIXELVERSE_DEVELOPMENT_ROADMAP.md`, `PIXELVERSE_PERFORMANCE_AUDIT.md`.
 
@@ -68,8 +68,9 @@ npm run test:integration
 - `tests/helpers.test.mjs`: utilidades (ids, validadores, cookies, rate limiter, lista blanca de estáticos).
 - `tests/roomManager.test.mjs`: motor de salas (`server/realtime/roomManager.js`).
 - `tests/integration.test.mjs`: servidor real + HTTP + Socket.IO (auth, salas, reconexión, límites, seguridad).
+- `tests/gamesA.test.mjs`: motores online autoritativos del Grupo A (Stop/Basta, Trivia Arena, Conecta 4), `GameHub` y flujo Socket.IO de partida.
 
-Estado actual: **30/30 pruebas correctas**. No necesitan PostgreSQL: usan PGlite en memoria (`memory://`).
+Estado actual: **39/39 pruebas correctas** (`npm test`, ~15 s). No necesitan PostgreSQL: usan PGlite en memoria (`memory://`).
 
 ## Arquitectura (resumen)
 
@@ -102,15 +103,17 @@ js/
 - [x] Fase 1 — Estabilización de los 8 minijuegos.
 - [x] Fase 2 — Rendimiento y carga diferida.
 - [x] Fase 3 — Backend, auth, salas en tiempo real y UI de salas (v2.8.0). Entregable base para aprobar antes de seguir.
-- [ ] Fase 4 — Motor multijugador común definitivo por juego (turnos, puntuaciones, validación de acciones, reconexión en partida).
+- [x] Fase 4 — Motor multijugador común autoritativo (`GameHub`) + Grupo A: Stop/Basta, Trivia Arena y Conecta 4 con solitario y online (v2.9.0).
 - [ ] Fase 5 — Modos online de los 8 minijuegos existentes.
-- [ ] Fase 6 — 12 juegos nuevos (no iniciar hasta validar y aprobar las salas).
+- [ ] Fase 6 — 12 juegos nuevos por grupos: Grupo A hecho; pendientes Grupos B (Dibuja y adivina, Teléfono ilustrado, Impostor), C (Mímica relámpago, Cadena de palabras, Reversi) y D (Puzzle Rush, Maze Race, Rhythm Clash).
 
-## Limitaciones conocidas (v2.8.0)
+## Limitaciones conocidas (v2.9.0)
 
 - **PostgreSQL real no probado**: el entorno de desarrollo no tenía PostgreSQL ni Docker; se verificó todo con el fallback PGlite (local y en memoria). Antes de producción hay que probar con `DATABASE_URL` apuntando a un PostgreSQL real.
-- **Juego online no integrado**: iniciar/finalizar partida es una sesión de lobby sincronizada; los 8 juegos solo tienen modo solitario.
+- **Online parcial**: solo Stop/Basta, Trivia Arena y Conecta 4 tienen partida online real. Los 8 juegos originales y los 9 nuevos pendientes aún no; en ellos iniciar/finalizar partida es una sesión de lobby sincronizada.
+- **Solitario**: los 8 originales mantienen su modo solitario; Stop, Trivia y Conecta 4 añaden modo solitario propio.
 - **Salas en memoria**: se pierden al reiniciar el servidor; no hay despliegue multi-instancia.
 - **Rankings/XP**: siguen siendo locales/simulados en el cliente; las tablas `matches`, `match_players`, etc. existen pero aún no tienen endpoints.
 - **Sin UI de cuenta**: el registro/login existe en la API y en tests, pero la SPA usa solo sesión de invitado automática.
 - **Invitaciones `/r/:code`**: la página con metadatos Open Graph solo conoce salas activas en memoria; si la sala ya no existe, redirige a `/#/room/<CÓDIGO>` y la SPA muestra «Sala no encontrada».
+- **Personaje/rediseño visual**: el creador de personajes, las skins y el rediseño visual completo siguen pendientes; el avatar de las salas usa los sprites existentes.

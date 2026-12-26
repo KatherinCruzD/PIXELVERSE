@@ -41,6 +41,8 @@ class RoomManager extends EventEmitter {
     this.roomTtlMs = num(options.roomTtlMs, 30 * 60 * 1000);
     this.minPlayers = 2;
     this.maxPlayersHard = num(options.maxPlayersHard, 8) || 8;
+    this.deferMatchAbort = false;
+    this.gameMeta = {};
     this.now = typeof options.now === 'function' ? options.now : () => Date.now();
     this.codeFactory = typeof options.codeFactory === 'function' ? options.codeFactory : () => randomCode(6);
     this.tokenFactory = typeof options.tokenFactory === 'function' ? options.tokenFactory : () => randomToken(18);
@@ -167,10 +169,78 @@ class RoomManager extends EventEmitter {
     this._emit('match:aborted', room.code, reason || 'players_disconnected');
   }
 
+  /* Per-game rules metadata (min/max players/title). Without metadata the
+     legacy defaults (global minPlayers, room capacity) apply unchanged. */
+  setGameMeta(map) {
+    const out = {};
+    if (map && typeof map === 'object') {
+      for (const id of Object.keys(map)) {
+        const m = map[id];
+        if (!m || typeof m !== 'object') continue;
+        const min = Math.min(this.maxPlayersHard, Math.max(2, Math.floor(Number(m.minPlayers) || 2)));
+        const max = Math.min(this.maxPlayersHard, Math.max(min, Math.floor(Number(m.maxPlayers) || this.maxPlayersHard)));
+        out[id] = { minPlayers: min, maxPlayers: max, title: typeof m.title === 'string' ? m.title : (GAME_TITLES[id] || id) };
+      }
+    }
+    this.gameMeta = out;
+  }
+
+  /* true/false or a predicate (code) => boolean, so deferred abort can be
+     enabled only while an authoritative game session actually exists. */
+  setDeferMatchAbort(value) { this.deferMatchAbort = value; }
+
+  _shouldDefer(room) {
+    const d = this.deferMatchAbort;
+    return typeof d === 'function' ? !!d(room.code) : !!d;
+  }
+
+  _metaFor(gameId) {
+    return gameId && this.gameMeta ? this.gameMeta[gameId] || null : null;
+  }
+
+  _minPlayersForRoom(room) {
+    const m = this._metaFor(room.gameId);
+    return m ? m.minPlayers : this.minPlayers;
+  }
+
+  _maxPlayersForRoom(room) {
+    const m = this._metaFor(room.gameId);
+    return m ? Math.min(room.maxPlayers, m.maxPlayers) : room.maxPlayers;
+  }
+
+  /* Finish the active match (engine result, host cancel or legacy end) and
+     return the room to the lobby with an authoritative lastMatch record. */
+  finishMatch(code, info = {}) {
+    const room = this._getRoom(code);
+    if (!room) throw new RoomError('room_not_found', 'La sala no existe o se cerró');
+    if (room.state !== 'in_game' || !room.match) return this.getSnapshot(room.code);
+    const t = this.now();
+    const results = Array.isArray(info.results) ? info.results.slice(0, 64) : [];
+    room.lastMatch = {
+      id: room.match.id,
+      gameId: room.match.gameId,
+      startedAt: room.match.startedAt,
+      finishedAt: t,
+      status: info.status || 'finished',
+      reason: info.reason || null,
+      results
+    };
+    room.match = null;
+    room.state = 'lobby';
+    room.matchCount += 1;
+    this._resetReady(room);
+    this._bump(room);
+    this._emit('room:update', room.code, this.getSnapshot(room.code));
+    if (room.isPublic) this._emit('lobby:changed');
+    return this.getSnapshot(room.code);
+  }
+
   /* Remove a player (leave, grace expiry or kick). Returns {closed}. */
   _removePlayer(room, userId, reason) {
     const player = room.players.get(userId);
     if (!player) return { closed: false };
+    const wasInGame = room.state === 'in_game';
+    const defer = this._shouldDefer(room);
     this._clearGrace(player);
     room.players.delete(userId);
     this._bump(room);
@@ -183,12 +253,17 @@ class RoomManager extends EventEmitter {
       this._migrateHost(room);
       this._bump(room);
     }
-    if (room.state === 'in_game' && this._connectedCount(room) < this.minPlayers) {
-      this._abortMatch(room, reason || 'player_left');
+    if (wasInGame && !defer) {
+      const m = this._metaFor(room.gameId);
+      const need = m ? this._minPlayersForRoom(room) : this.minPlayers;
+      if (this._connectedCount(room) < need) this._abortMatch(room, reason || 'player_left');
     }
     this._touch(room);
     this._emit('room:update', room.code, this.getSnapshot(room.code));
     this._notifyLobby(room);
+    if (wasInGame && defer && this._rooms.has(room.code)) {
+      this._emit('player:removed', room.code, String(userId), reason || 'left');
+    }
     return { closed: false };
   }
 
@@ -226,6 +301,12 @@ class RoomManager extends EventEmitter {
     if (!Number.isInteger(rawMax) || rawMax < this.minPlayers || rawMax > this.maxPlayersHard) {
       throw new RoomError('invalid_max_players', 'Jugadores permitidos: ' + this.minPlayers + '–' + this.maxPlayersHard);
     }
+    let capacity = rawMax;
+    const meta = this._metaFor(gameId);
+    if (meta) {
+      if (capacity < meta.minPlayers) throw new RoomError('invalid_max_players', 'Este minijuego necesita al menos ' + meta.minPlayers + ' jugadores');
+      if (capacity > meta.maxPlayers) capacity = meta.maxPlayers;
+    }
 
     let code = null;
     for (let i = 0; i < 32; i++) {
@@ -241,7 +322,7 @@ class RoomManager extends EventEmitter {
       gameId,
       hostId: u.id,
       state: 'lobby',
-      maxPlayers: rawMax,
+      maxPlayers: capacity,
       players: new Map(),
       kicked: new Set(),
       createdAt: t,
@@ -281,11 +362,12 @@ class RoomManager extends EventEmitter {
       this._bump(room);
       this._emit('room:update', room.code, this.getSnapshot(room.code));
       this._notifyLobby(room);
+      this._emit('player:reconnected', room.code, existing.userId);
       return { token, snapshot: this.getSnapshot(room.code), rejoined: true };
     }
 
     if (room.state !== 'lobby') throw new RoomError('match_in_progress', 'La partida ya comenzó; espera a la próxima');
-    if (room.players.size >= room.maxPlayers) throw new RoomError('room_full', 'La sala está llena');
+    if (room.players.size >= this._maxPlayersForRoom(room)) throw new RoomError('room_full', 'La sala está llena');
 
     const player = this._makePlayer(u, socketId, ++this._joinSeq);
     const token = this._issueToken(room, player);
@@ -310,6 +392,7 @@ class RoomManager extends EventEmitter {
     this._bump(room);
     this._emit('room:update', room.code, this.getSnapshot(room.code));
     this._notifyLobby(room);
+    this._emit('player:reconnected', room.code, uid);
     return { snapshot: this.getSnapshot(room.code), token };
   }
 
@@ -334,9 +417,11 @@ class RoomManager extends EventEmitter {
     player.ready = false;
     this._bump(room);
     this._scheduleGrace(room, player, player.userId);
-    if (room.state === 'in_game') this._abortMatch(room, 'players_disconnected');
+    const defer = this._shouldDefer(room);
+    if (room.state === 'in_game' && !defer) this._abortMatch(room, 'players_disconnected');
     this._emit('room:update', room.code, this.getSnapshot(room.code));
     this._notifyLobby(room);
+    if (defer) this._emit('player:disconnected', room.code, player.userId);
     return true;
   }
 
@@ -356,6 +441,10 @@ class RoomManager extends EventEmitter {
     this._requireLobby(room);
     if (typeof gameId !== 'string' || !validGameId(gameId)) throw new RoomError('invalid_game', 'Minijuego inválido');
     if (room.gameId !== gameId) {
+      const meta = this._metaFor(gameId);
+      if (meta && room.players.size > meta.maxPlayers) {
+        throw new RoomError('too_many_players', 'Ese minijuego admite como máximo ' + meta.maxPlayers + ' jugadores; expulsa a alguno antes de cambiarlo');
+      }
       room.gameId = gameId;
       this._resetReady(room);
       this._bump(room);
@@ -398,7 +487,9 @@ class RoomManager extends EventEmitter {
     this._mustHost(room, userId);
     this._requireLobby(room);
     if (!room.gameId) throw new RoomError('no_game_selected', 'Elige un minijuego antes de iniciar');
-    if (room.players.size < this.minPlayers) throw new RoomError('not_enough_players', 'Se necesitan al menos ' + this.minPlayers + ' jugadores');
+    const minPlayers = this._minPlayersForRoom(room);
+    if (room.players.size < minPlayers) throw new RoomError('not_enough_players', 'Se necesitan al menos ' + minPlayers + ' jugadores');
+    if (room.players.size > room.maxPlayers) throw new RoomError('too_many_players', 'Hay demasiados jugadores para este minijuego');
     if (this._connectedCount(room) < room.players.size) throw new RoomError('players_disconnected', 'Hay jugadores desconectados; espera a que vuelvan');
     for (const p of room.players.values()) {
       if (!p.ready) throw new RoomError('not_all_ready', 'Todos los jugadores deben estar listos');
@@ -416,30 +507,23 @@ class RoomManager extends EventEmitter {
     const room = this._mustRoom(code);
     this._mustHost(room, userId);
     if (room.state !== 'in_game' || !room.match) throw new RoomError('invalid_state', 'No hay una partida en curso');
-    const t = this.now();
-    room.lastMatch = { id: room.match.id, gameId: room.match.gameId, startedAt: room.match.startedAt, finishedAt: t, status: 'finished' };
-    room.match = null;
-    room.state = 'lobby';
-    room.matchCount += 1;
-    this._resetReady(room);
-    this._bump(room);
-    this._emit('room:update', room.code, this.getSnapshot(room.code));
-    if (room.isPublic) this._emit('lobby:changed');
-    return this.getSnapshot(room.code);
+    return this.finishMatch(code, { results: [], status: 'finished', reason: 'host_ended' });
   }
 
   getSnapshot(code) {
     const room = this._getRoom(code);
     if (!room) return null;
+    const meta = this._metaFor(room.gameId);
     return {
       code: room.code,
       isPublic: room.isPublic,
       gameId: room.gameId,
-      gameTitle: room.gameId ? (GAME_TITLES[room.gameId] || room.gameId) : null,
+      gameTitle: room.gameId ? ((meta && meta.title) || GAME_TITLES[room.gameId] || room.gameId) : null,
       hostId: room.hostId,
       state: room.state,
-      maxPlayers: room.maxPlayers,
-      minPlayers: this.minPlayers,
+      maxPlayers: meta ? Math.min(room.maxPlayers, meta.maxPlayers) : room.maxPlayers,
+      minPlayers: meta ? meta.minPlayers : this.minPlayers,
+      gameMeta: meta ? { minPlayers: meta.minPlayers, maxPlayers: meta.maxPlayers } : null,
       version: room.version,
       createdAt: room.createdAt,
       updatedAt: room.updatedAt,

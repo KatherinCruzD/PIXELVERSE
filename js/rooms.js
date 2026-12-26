@@ -26,7 +26,27 @@
     not_all_ready: 'Todos los jugadores deben estar listos.',
     players_disconnected: 'Hay jugadores desconectados; espera a que vuelvan.',
     invalid_game: 'Minijuego inválido.',
-    invalid_max_players: 'Número de jugadores inválido (2–8).',
+    invalid_max_players: 'Número de jugadores inválido para este minijuego.',
+    too_many_players: 'Demasiados jugadores para este minijuego.',
+    unsupported_game: 'Ese minijuego todavía no tiene modo online.',
+    match_finished: 'La partida ya terminó.',
+    no_active_game: 'No hay ninguna partida activa en esta sala.',
+    stale_match: 'La partida cambió; espera un momento.',
+    not_your_turn: 'Todavía no es tu turno.',
+    invalid_column: 'Columna no válida.',
+    column_full: 'Esa columna está llena.',
+    wrong_phase: 'La fase actual no permite esa acción.',
+    stale_question: 'Esa pregunta ya no está activa.',
+    already_answered: 'Ya respondiste esta pregunta.',
+    invalid_option: 'Opción no válida.',
+    basta_called: 'La ronda ya está cerrada.',
+    invalid_flag: 'No puedes impugnar esa respuesta.',
+    empty_answer: 'Esa respuesta está vacía.',
+    already_invalid: 'Esa respuesta ya no se puede impugnar.',
+    left_match: 'Has abandonado esta partida.',
+    start_failed: 'No se pudo iniciar la partida.',
+    invalid_action: 'Acción no válida.',
+    not_in_match: 'No participas en la partida activa.',
     cannot_kick_self: 'No puedes expulsarte a ti mismo.',
     rejoin_failed: 'No se pudo recuperar tu lugar en la sala.',
     stale_connection: 'Tu sesión de sala se abrió en otra pestaña.',
@@ -87,6 +107,35 @@
     return g ? g.title : 'Sin minijuego';
   }
 
+  /* Per-game capacity. Legacy games without explicit limits keep 2–8. */
+  function gameLimits(gameId) {
+    const g = gameId ? PV.gameById(gameId) : null;
+    const min = Math.max(2, Number(g && g.minPlayers) || 2);
+    const max = Math.max(min, Math.min(12, Number(g && g.maxPlayers) || 8));
+    return { min, max };
+  }
+  function clampMax(gameId, n) {
+    const l = gameLimits(gameId);
+    const v = Math.round(Number(n) || 4);
+    return Math.max(l.min, Math.min(l.max, v));
+  }
+  function maxOptionsHTML(gameId, current) {
+    const l = gameLimits(gameId);
+    const sel = clampMax(gameId, current);
+    const out = [];
+    for (let n = l.min; n <= l.max; n++) out.push(`<option value="${n}" ${n === sel ? 'selected' : ''}>${n === 1 ? '1 jugador' : n + ' jugadores'}</option>`);
+    return out.join('');
+  }
+  function sortedGames() {
+    return D.GAMES.slice().sort((a, b) => Number(!!b.online) - Number(!!a.online));
+  }
+  function gameOptionLabel(g) {
+    return esc(g.title) + (g.online ? ' · ONLINE' : ' · SOLO SESIÓN');
+  }
+  function isOnlineRoom(r) {
+    return !!(r && r.state === 'in_game' && r.match && PV.hasOnlineMode(r.gameId));
+  }
+
   /* =====================================================================
      ROOMS HUB (#/rooms)
      ===================================================================== */
@@ -111,6 +160,10 @@
   }
 
   function roomsHTML(pref) {
+    const onlineGames = D.GAMES.filter(g => PV.hasOnlineMode(g.id));
+    const onlineNames = onlineGames.map(g => `<b>${esc(g.title)}</b>`).join(', ');
+    const games = sortedGames();
+    if (!PV.gameById(pref.gameId)) pref.gameId = (onlineGames[0] || D.GAMES[0]).id;
     return `
       <div class="page-head">
         <div>
@@ -120,7 +173,7 @@
         </div>
         <div class="row"><span id="rooms-conn">${connChip(net.status)}</span><a class="btn btn-ghost btn-sm" href="#/home">${icon('home', 13)} INICIO</a></div>
       </div>
-      <div class="rm-note rm-note-top">${icon('shield', 16)}<span><b>FASE MULTIJUGADOR EN PRUEBAS.</b> Crear salas, unirse por código, ver participantes en vivo, marcar «listo», expulsar, iniciar y cerrar la partida ya funciona de verdad. El juego online de cada minijuego todavía no está integrado: por ahora «iniciar partida» abre una sesión de partida sincronizada de la sala.</span></div>
+      <div class="rm-note rm-note-top">${icon('shield', 16)}<span><b>PARTIDAS ONLINE REALES:</b> ${onlineNames || 'ningún minijuego todavía'}. El servidor valida jugadas, tiempos, puntuaciones y resultados. Los minijuegos marcados «SOLO SESIÓN» aún no tienen modo online: al iniciar solo se sincroniza la sesión de partida de la sala y se juegan en solitario.</span></div>
       <div class="rooms-grid">
         <div class="rooms-col">
           <section class="panel rm-panel">
@@ -128,7 +181,8 @@
             <form id="rm-create-form" class="rm-form" novalidate>
               <div class="rm-field">
                 <label for="rm-game">MINIJUEGO</label>
-                <div class="select"><select id="rm-game">${D.GAMES.map(g => `<option value="${g.id}" ${g.id === pref.gameId ? 'selected' : ''}>${esc(g.title)}</option>`).join('')}</select></div>
+                <div class="select"><select id="rm-game">${games.map(g => `<option value="${g.id}" ${g.id === pref.gameId ? 'selected' : ''}>${gameOptionLabel(g)}</option>`).join('')}</select></div>
+                <p class="rm-hint" id="rm-game-hint"></p>
               </div>
               <div class="rm-form-row">
                 <div class="rm-field">
@@ -140,7 +194,7 @@
                 </div>
                 <div class="rm-field">
                   <label for="rm-max">JUGADORES</label>
-                  <div class="select"><select id="rm-max">${[2, 3, 4, 5, 6, 7, 8].map(n => `<option value="${n}" ${n === pref.maxPlayers ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+                  <div class="select"><select id="rm-max">${maxOptionsHTML(pref.gameId, pref.maxPlayers)}</select></div>
                 </div>
               </div>
               <button class="btn btn-primary" type="submit" id="rm-create-btn">${icon('users', 14)} CREAR SALA</button>
@@ -163,14 +217,36 @@
   }
 
   V.rooms = function () {
-    const pref = V._roomsPrefs || (V._roomsPrefs = { gameId: D.GAMES[0].id, isPublic: false, maxPlayers: 4 });
+    const firstOnline = D.GAMES.find(g => PV.hasOnlineMode(g.id));
+    const pref = V._roomsPrefs || (V._roomsPrefs = { gameId: (firstOnline || D.GAMES[0]).id, isPublic: false, maxPlayers: 4 });
     return { html: roomsHTML(pref), init: () => initRooms(pref) };
   };
 
   function initRooms(pref) {
     const connEl = $('#rooms-conn'), listEl = $('#rm-lobby-list'), countEl = $('#rm-lobby-count');
     const createForm = $('#rm-create-form'), joinForm = $('#rm-join-form'), codeInput = $('#rm-code');
+    const gameSel = $('#rm-game'), maxSel = $('#rm-max'), gameHint = $('#rm-game-hint');
     let alive = true, busy = false, rooms = [], lobbyLoaded = false, socket = null;
+
+    function refreshCreateGame() {
+      if (!gameSel || !maxSel) return;
+      const g = PV.gameById(gameSel.value);
+      maxSel.innerHTML = maxOptionsHTML(gameSel.value, Number(maxSel.value) || pref.maxPlayers);
+      if (gameHint) {
+        gameHint.textContent = g
+          ? (PV.hasOnlineMode(g.id)
+            ? 'Modo online real · ' + (g.minPlayers === g.maxPlayers ? g.minPlayers : g.minPlayers + '–' + g.maxPlayers) + ' jugadores.'
+            : 'Sin modo online todavía: la sala solo sincroniza la sesión de partida; el minijuego se juega en solitario.')
+          : '';
+      }
+    }
+    if (gameSel) {
+      gameSel.addEventListener('change', () => {
+        pref.gameId = gameSel.value;
+        refreshCreateGame();
+      });
+      refreshCreateGame();
+    }
 
     const setConn = status => { if (alive && connEl) connEl.innerHTML = connChip(status); };
     const unsubStatus = net.onStatus(setConn);
@@ -224,7 +300,7 @@
       if (busy) return;
       pref.gameId = $('#rm-game').value;
       pref.isPublic = $('#rm-vis').value === 'public';
-      pref.maxPlayers = Number($('#rm-max').value) || 4;
+      pref.maxPlayers = clampMax(pref.gameId, Number($('#rm-max').value) || 4);
       busy = true;
       const btn = $('#rm-create-btn');
       if (btn) btn.disabled = true;
@@ -310,6 +386,79 @@
     return { html: roomShellHTML(code), init: () => initRoom(code) };
   };
 
+  /* Honest panel with the selected game's rules, mode and limits (lobby). */
+  function rulesPanelHTML(r) {
+    const g = r && r.gameId ? PV.gameById(r.gameId) : null;
+    if (!g) return '';
+    const online = PV.hasOnlineMode(g.id);
+    const rules = Array.isArray(g.rules) && g.rules.length
+      ? `<ol class="rules-list">${g.rules.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`
+      : '<p class="rm-hint">Este minijuego todavía no tiene reglas detalladas en el catálogo.</p>';
+    const modeLine = online
+      ? `Modo online real: ${g.minPlayers === g.maxPlayers ? g.minPlayers : g.minPlayers + '–' + g.maxPlayers} jugadores. El servidor valida las reglas, los tiempos, las puntuaciones y los resultados.`
+      : 'Este minijuego aún no tiene modo online: la sala solo sincroniza la sesión de partida (inicio y fin). Puedes jugarlo en solitario desde su ficha.';
+    return `<section class="panel rm-panel rm-rules-panel">
+      <div class="panel-title">${icon('shield', 16)} CÓMO SE JUEGA
+        <span class="rm-mode-pill ${online ? 'on' : 'off'}">${online ? 'ONLINE' : 'SOLO SESIÓN'}</span></div>
+      ${rules}
+      ${g.tip ? `<p class="rm-rules-tip">${icon('spark', 12)} <b>Consejo:</b> ${esc(g.tip)}</p>` : ''}
+      <p class="rm-hint">${modeLine}</p>
+    </section>`;
+  }
+
+  /* Official results of the last finished/aborted match (shown in the lobby). */
+  function lastMatchHTML(r, me) {
+    const lm = r && r.lastMatch;
+    if (!lm) return '';
+    const g = lm.gameId ? PV.gameById(lm.gameId) : null;
+    const title = g ? g.title : gameTitle(lm.gameId);
+    const when = lm.finishedAt ? new Date(lm.finishedAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '';
+    const head = `<div class="panel-title">${icon('trophy', 16)} RESULTADOS DE LA ÚLTIMA PARTIDA
+      <span class="rm-count">${esc(title)}${when ? ' · ' + esc(when) : ''}</span></div>`;
+    if (lm.status === 'aborted' || !Array.isArray(lm.results) || !lm.results.length) {
+      const aborted = lm.status === 'aborted';
+      const why = aborted
+        ? (lm.reason === 'host_ended' ? ' La canceló el anfitrión.' : ' La partida no llegó a terminar.')
+        : '';
+      return `<section class="panel rm-panel onl-lastmatch is-aborted">
+        ${head}
+        <div class="rm-last-aborted">${icon('flag', 14)} ${aborted ? 'Partida cancelada sin resultados.' : 'Sesión de partida finalizada sin resultados.'}${why} La sala ya está en el lobby: pulsa «ESTOY LISTO» para empezar otra.</div>
+      </section>`;
+    }
+    return `<section class="panel rm-panel onl-lastmatch" style="--g1:${g ? g.color : '#22e6ff'};--g2:${g ? g.color2 : '#ff2bd6'}">
+      ${head}
+      ${PV.renderResultsRows(lm.results, me.id)}
+      <p class="rm-hint">La sala ya está en el lobby: pulsa «ESTOY LISTO» y que el anfitrión inicie la revancha.</p>
+    </section>`;
+  }
+
+  /* Full-width shell for an authoritative online match. The generic controller
+     (PV.mountOnlineGame) mounts the game view inside #rm-online-mount. */
+  function onlineRoomHTML(r, isHost) {
+    const g = PV.gameById(r.gameId) || { title: r.gameTitle || r.gameId, color: '#22e6ff', color2: '#ff2bd6' };
+    const started = r.match && r.match.startedAt
+      ? new Date(r.match.startedAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '';
+    const connected = r.players.filter(p => p.connected).length;
+    return `<div class="onl-wrap" style="--g1:${g.color || '#22e6ff'};--g2:${g.color2 || '#ff2bd6'}">
+      <div class="onl-top">
+        <div class="onl-top-info">
+          <div class="onl-eyebrow"><span class="dot"></span> PARTIDA ONLINE · SALA ${esc(r.code)}</div>
+          <h2 class="onl-title">${esc(g.title)}</h2>
+          <div class="onl-room-line">
+            <button class="onl-code" type="button" data-rm="copy-code" title="Copiar código de sala">${icon('copy', 12)} ${esc(r.code)}</button>
+            <span class="onl-meta" data-onl-room-conn>${icon('users', 12)} ${connected}/${r.players.length} conectados</span>
+            ${started ? `<span class="onl-meta">${icon('play', 11)} inicio ${esc(started)}</span>` : ''}
+          </div>
+        </div>
+        <div class="onl-top-actions">
+          ${isHost ? `<button class="btn btn-ghost btn-sm" type="button" data-rm="end">${icon('flag', 12)} CANCELAR PARTIDA</button>` : ''}
+          <button class="btn btn-ghost btn-sm" type="button" data-rm="leave">${icon('door', 12)} SALIR</button>
+        </div>
+      </div>
+      <div id="rm-online-mount" class="onl-mount-box"><div class="onl-loading">${icon('clock', 16)} PREPARANDO PARTIDA…</div></div>
+    </div>`;
+  }
+
   function playerRowHTML(p, r, me, isHost) {
     const isMe = p.userId === me.id;
     const tags = [];
@@ -351,19 +500,19 @@
         </div>`;
     }
 
-    const last = r.lastMatch
-      ? `<div class="rm-last">${icon('flag', 12)} Última partida: <b>${esc(gameTitle(r.lastMatch.gameId))}</b> finalizada · ${esc(new Date(r.lastMatch.finishedAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }))}</div>`
-      : '';
+    const online = !!r.gameId && PV.hasOnlineMode(r.gameId);
+    const lobbyNote = online
+      ? `<b>Modo online real.</b> Al iniciar, todos entran en la partida con reglas, tiempos y resultados validados por el servidor. Hacen falta al menos <b>${r.minPlayers}</b> jugadores listos y conectados.`
+      : `<b>Este minijuego aún no tiene modo online.</b> «Iniciar partida» abre una sesión sincronizada de la sala (inicio y fin); el minijuego se juega en solitario mientras esperas. Su modo online llegará en próximas actualizaciones.`;
     return `
-      ${last}
       <div class="rm-ready-row">
         <div class="rm-ready-state">${meP && meP.ready ? `${icon('check', 14)} Estás <b>listo</b>` : `${icon('clock', 14)} Aún no estás listo`}</div>
         ${readyBtn}
       </div>
-      <div class="rm-note">${icon('shield', 15)}<span><b>Modo online en preparación.</b> «Iniciar partida» abre la sesión de partida sincronizada de la sala (estado y jugadores en tiempo real). El juego online de los 8 minijuegos aún no está conectado a esta sala.</span></div>
+      <div class="rm-note">${icon('shield', 15)}<span>${lobbyNote}</span></div>
       <div class="rm-actions">
         ${isHost
-          ? `<button class="btn btn-primary" type="button" data-rm="start" ${canStart ? '' : 'disabled'}>${icon('play', 14)} INICIAR PARTIDA</button>
+          ? `<button class="btn btn-primary" type="button" data-rm="start" ${canStart ? '' : 'disabled'}>${icon('play', 14)} ${online ? 'INICIAR PARTIDA' : 'INICIAR SESIÓN'}</button>
              <span class="rm-hint">${canStart ? 'Todo listo: puedes iniciar la partida.' : esc(reason)}</span>`
           : `<p class="rm-wait">${icon('clock', 13)} Esperando a que el anfitrión inicie la partida…</p>`}
       </div>`;
@@ -391,6 +540,7 @@
     const root = $('#rm-room-root'), subEl = $('#rm-room-sub'), connEl = $('#rm-room-conn');
     let alive = true, socket = null, room = null, me = null;
     let joined = false, dead = null, busy = false, needsRejoin = false, promptBusy = false;
+    let onlineHandle = null, onlineKey = '';
 
     const handlers = [];
     function on(sock, ev, fn) { sock.on(ev, fn); handlers.push([ev, fn]); }
@@ -398,9 +548,42 @@
     const unsubStatus = net.onStatus(setConn);
     PV.onCleanup(() => {
       alive = false;
+      destroyOnline();
       unsubStatus();
       if (socket) for (const [ev, fn] of handlers) socket.off(ev, fn);
     });
+
+    /* ---------- authoritative online match controller ---------- */
+    function destroyOnline() {
+      if (onlineHandle) {
+        try { onlineHandle.destroy(); } catch (e) { console.error('[online destroy]', e); }
+        onlineHandle = null;
+      }
+      onlineKey = '';
+    }
+    function mountOnline(r) {
+      const mountEl = $('#rm-online-mount');
+      if (!mountEl || !r || !r.match) return;
+      try {
+        onlineHandle = PV.mountOnlineGame({
+          host: mountEl,
+          gameId: r.gameId,
+          roomCode: r.code,
+          matchId: r.match.id,
+          me: net.user,
+          socket,
+          isHost: r.hostId === net.user.id,
+          game: PV.gameById(r.gameId)
+        });
+      } catch (err) {
+        console.error('[online mount]', err);
+        mountEl.innerHTML = `<div class="onl-error">${icon('close', 22)}<span>NO SE PUDO INICIAR EL MINIJUEGO ONLINE</span></div>`;
+      }
+    }
+    function updateOnlineShell(r) {
+      const meta = root.querySelector('[data-onl-room-conn]');
+      if (meta) meta.innerHTML = `${icon('users', 12)} ${r.players.filter(p => p.connected).length}/${r.players.length} conectados`;
+    }
 
     /* ---------- rendering ---------- */
     function renderDead() {
@@ -428,10 +611,30 @@
       const meP = r.players.find(p => p.userId === me.id) || null;
       const isHost = r.hostId === me.id;
       const invite = inviteLink(r.code);
+
+      /* Online game with a server-authoritative engine: full-width match shell.
+         Keep the mounted controller alive across room snapshots unless the match
+         or the host role really changed. */
+      if (isOnlineRoom(r)) {
+        const key = [r.match.id, r.gameId, isHost ? 'h' : 'g', r.code].join('|');
+        if (key !== onlineKey || !root.querySelector('#rm-online-mount')) {
+          destroyOnline();
+          if (subEl) subEl.textContent = 'Partida online en curso · ' + (r.isPublic ? 'Sala pública' : 'Sala privada') + ' · ' + (isHost ? 'Eres el anfitrión' : 'Eres jugador');
+          root.innerHTML = onlineRoomHTML(r, isHost);
+          onlineKey = key;
+          mountOnline(r);
+        } else {
+          updateOnlineShell(r);
+        }
+        return;
+      }
+      destroyOnline();
+
       if (subEl) subEl.textContent = (r.isPublic ? 'Sala pública' : 'Sala privada') + ' · ' + (r.state === 'in_game' ? 'Partida en curso' : 'Esperando jugadores') + ' · ' + (isHost ? 'Eres el anfitrión' : 'Eres jugador');
       root.innerHTML = `
         <div class="rooms-grid">
           <div class="rooms-col">
+            ${lastMatchHTML(r, me)}
             <section class="panel rm-panel">
               <div class="panel-title">${icon('users', 16)} JUGADORES <span class="rm-count">${r.players.length}/${r.maxPlayers}</span>
                 <span class="rm-state ${r.state === 'in_game' ? 'ingame' : 'lobby'}">${r.state === 'in_game' ? icon('play', 11) + ' PARTIDA EN CURSO' : icon('clock', 11) + ' EN LOBBY'}</span></div>
@@ -458,6 +661,7 @@
               ${settingsHTML(r, isHost)}
               <p class="rm-hint">Máximo ${r.maxPlayers} jugadores · mínimo ${r.minPlayers} para iniciar.</p>
             </section>
+            ${rulesPanelHTML(r)}
             <section class="panel rm-panel rm-danger-panel">
               <button class="btn btn-danger btn-block" type="button" data-rm="leave">${icon('door', 14)} SALIR DE LA SALA</button>
             </section>
@@ -467,8 +671,9 @@
 
     function render() {
       if (!alive) return;
-      if (dead) return renderDead();
+      if (dead) { destroyOnline(); return renderDead(); }
       if (joined && room) return renderRoom();
+      destroyOnline();
       return renderPrompt();
     }
 
@@ -616,7 +821,17 @@
       else if (a === 'copy-link') copyInvite(inviteLink(room.code), 'ENLACE COPIADO');
       else if (a === 'leave') {
         const isHost = room.hostId === me.id;
-        if (isHost && room.players.length > 1 && room.state === 'lobby') {
+        if (room.state === 'in_game' && room.match) {
+          const online = PV.hasOnlineMode(room.gameId);
+          PV.confirm({
+            title: online ? '¿ABANDONAR LA PARTIDA?' : '¿SALIR DE LA SESIÓN?',
+            body: online
+              ? 'Si abandonas ahora tu resultado será <b>DNF</b> (0 pts) y el resto de jugadores seguirá jugando sin ti. Para una revancha tendrás que volver a unirte a la sala.'
+              : 'La sesión de partida sincronizada se cancelará y la sala volverá al lobby. El minijuego no tiene modo online todavía.',
+            confirmLabel: online ? 'ABANDONAR' : 'SALIR', danger: true,
+            onConfirm: () => { doLeave(); }
+          });
+        } else if (isHost && room.players.length > 1 && room.state === 'lobby') {
           PV.confirm({
             title: '¿SALIR DE LA SALA?',
             body: 'Eres el anfitrión: si sales, el anfitrión pasará a otro jugador.',

@@ -78,6 +78,21 @@
       return;
     }
 
+    /* "JUGAR ONLINE" on a game detail page preselects that game in the room form. */
+    const onlineLink = e.target.closest('[data-online-game]');
+    if (onlineLink) {
+      const id = onlineLink.dataset.onlineGame;
+      const og = PV.gameById(id);
+      if (og) {
+        const pref = PV.views._roomsPrefs || (PV.views._roomsPrefs = { gameId: id, isPublic: false, maxPlayers: 4 });
+        pref.gameId = id;
+        const min = Math.max(2, Number(og.minPlayers) || 2);
+        const max = Math.max(min, Math.min(12, Number(og.maxPlayers) || 8));
+        pref.maxPlayers = Math.max(min, Math.min(max, Number(pref.maxPlayers) || 4));
+        PV.sfx('click');
+      }
+    }
+
     const cat = e.target.closest('[data-cat]');
     if (cat) {
       const id = cat.dataset.cat;

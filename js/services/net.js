@@ -200,6 +200,8 @@
         const err = new Error((res && res.message) || 'Acción rechazada por el servidor');
         err.code = (res && res.error) || 'unknown';
         err.room = (res && res.room) || null;
+        err.state = (res && res.state) || null;
+        err.matchId = (res && res.matchId) || null;
         reject(err);
       });
     });

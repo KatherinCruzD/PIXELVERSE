@@ -1,6 +1,6 @@
 {
   "name": "pixelverse",
-  "version": "2.8.0",
+  "version": "2.9.0",
   "private": true,
   "description": "PIXELVERSE — plataforma de minijuegos pixel art con salas multijugador en tiempo real",
   "main": "server/index.js",

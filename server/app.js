@@ -16,6 +16,8 @@ const { authRoutes, profileRoutes } = require('./routes/auth');
 const { inviteRoutes } = require('./routes/invite');
 const { RoomManager } = require('./realtime/roomManager');
 const { attachRealtime } = require('./realtime/io');
+const { GameHub } = require('./games/hub');
+const games = require('./games');
 const pkg = require('../package.json');
 
 const STATIC_ROOTS = ['/css/', '/js/', '/assets/'];
@@ -60,8 +62,15 @@ async function createPixelverseServer(overrides = {}) {
   app.disable('x-powered-by');
   if (config.trustProxy) app.set('trust proxy', 1);
 
+  const gameHub = new GameHub({
+    roomManager,
+    games,
+    logger,
+    tickIntervalMs: config.gameTickMs
+  });
+
   const httpServer = http.createServer(app);
-  const realtime = attachRealtime({ httpServer, auth, config, roomManager, logger });
+  const realtime = attachRealtime({ httpServer, auth, config, roomManager, gameHub, logger });
 
   const cspDirectives = {
     defaultSrc: ["'self'"],
@@ -191,12 +200,13 @@ async function createPixelverseServer(overrides = {}) {
     if (closed) return;
     closed = true;
     try { await realtime.close(); } catch (e) { /* already closed */ }
+    gameHub.dispose();
     if (httpServer.listening) await new Promise(resolve => httpServer.close(() => resolve()));
     roomManager.dispose();
     try { await db.close(); } catch (e) { /* already closed */ }
   }
 
-  return { app, httpServer, io: realtime.io, db, auth, roomManager, config, listen, close };
+  return { app, httpServer, io: realtime.io, db, auth, roomManager, gameHub, config, listen, close };
 }
 
 module.exports = { createPixelverseServer, staticGuard };

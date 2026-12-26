@@ -255,6 +255,8 @@
     const best = state.best[g.id] || 0;
     const plays = state.playCounts[g.id] || 0;
     const fav = state.favorites.includes(g.id);
+    const online = !!PV.hasOnlineMode(g.id);
+    const solo = g.solo !== false;
     const related = D.GAMES.filter(x => x.id !== g.id && x.categories.some(c => g.categories.includes(c))).slice(0, 3);
     if (related.length < 3) D.GAMES.forEach(x => { if (related.length < 3 && x.id !== g.id && !related.includes(x)) related.push(x); });
     const html = `
@@ -275,7 +277,8 @@
             ${PV.diffBadge(g)}
           </div>
           <div class="detail-actions">
-            <a class="btn btn-primary btn-play" href="#/play/${g.id}">${icon('play', 16)} JUGAR AHORA</a>
+            ${solo ? `<a class="btn ${online ? 'btn-ghost' : 'btn-primary'} btn-play" href="#/play/${g.id}">${icon('play', 16)} ${online ? 'JUGAR EN SOLITARIO' : 'JUGAR AHORA'}</a>` : ''}
+            ${online ? `<a class="btn ${solo ? 'btn-ghost' : 'btn-primary btn-play'}" href="#/rooms" data-online-game="${g.id}">${icon('users', 15)} JUGAR ONLINE</a>` : ''}
             <button class="btn btn-ghost" data-action="fav" data-id="${g.id}" aria-pressed="${fav}">${icon('heart', 15)} ${fav ? 'EN FAVORITOS' : 'FAVORITO'}</button>
           </div>
           <div class="detail-stats">
@@ -286,10 +289,35 @@
         </div>
       </section>
       <div class="detail-body" style="--g1:${g.color};--g2:${g.color2}">
-        <div class="panel">
-          <div class="panel-title">${icon('spark', 16)} DESCRIPCIÓN</div>
-          <p class="prose">${g.desc}</p>
-          <div class="tip">${icon('bolt', 16)}<span><b>CONSEJO PRO:</b> ${g.tip}</span></div>
+        <div class="detail-main">
+          <div class="panel">
+            <div class="panel-title">${icon('spark', 16)} DESCRIPCIÓN</div>
+            <p class="prose">${g.desc}</p>
+            <div class="tip">${icon('bolt', 16)}<span><b>CONSEJO PRO:</b> ${g.tip}</span></div>
+          </div>
+          ${Array.isArray(g.rules) && g.rules.length ? `<div class="panel">
+            <div class="panel-title">${icon('shield', 16)} CÓMO SE JUEGA</div>
+            <ol class="rules-list">${g.rules.map(r => `<li>${esc(r)}</li>`).join('')}</ol>
+          </div>` : ''}
+          <div class="panel">
+            <div class="panel-title">${icon('gamepad', 16)} MODOS DE JUEGO</div>
+            <div class="mode-grid">
+              <div class="mode-card ${solo ? 'on' : 'off'}">
+                <div class="mode-ico">${icon('user', 18)}</div>
+                <b>UN JUGADOR</b>
+                <span>${solo ? 'Modo solitario offline con récords personales y logros.' : 'Este minijuego no tiene modo solitario: se juega en sala online.'}</span>
+                <em>${solo ? 'DISPONIBLE' : 'NO DISPONIBLE'}</em>
+              </div>
+              <div class="mode-card ${online ? 'on' : 'off'}">
+                <div class="mode-ico">${icon('users', 18)}</div>
+                <b>ONLINE</b>
+                <span>${online
+                  ? `Salas reales de ${g.minPlayers === g.maxPlayers ? g.minPlayers : g.minPlayers + '–' + g.maxPlayers} jugadores con reglas, tiempos y resultados validados por el servidor.`
+                  : 'Todavía no disponible para este minijuego: su modo online llegará en próximas actualizaciones.'}</span>
+                <em>${online ? 'DISPONIBLE' : 'PRÓXIMAMENTE'}</em>
+              </div>
+            </div>
+          </div>
         </div>
         <aside class="panel">
           <div class="panel-title">${icon('gamepad', 16)} CONTROLES</div>
