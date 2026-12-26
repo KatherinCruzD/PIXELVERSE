@@ -37,6 +37,15 @@
       controls: ['CLIC — inspeccionar objetos o pedir pistas', 'ESCRIBIR — introducir códigos'],
       rules: ['Los objetos inspeccionados se comparten con todo el equipo.', 'Resuelve tres códigos antes de agotar el tiempo.', 'Las pistas son limitadas. La misión contrarreloj reduce el tiempo disponible.'],
       solo: false, online: true, minPlayers: 2, maxPlayers: 8
+    },
+    {
+      id: 'obstacles', title: 'CARRERA DE OBSTÁCULOS', tagline: 'Cambia de carril, salta y llega primero.',
+      desc: 'Dos carreras con recorridos distintos. Evita barreras y recoge impulsos para sumar puntos por posición.',
+      categories: ['velocidad', 'accion'], color: '#FF7F3E', color2: '#2AD4E8', sprite: 'runnerArt',
+      difficulty: 'Media', diff: 2, released: '2026-12-26', plays: 0, rating: 0, badge: 'CARRERA ONLINE',
+      controls: ['↑ / ↓ o W / S — cambiar carril', 'ESPACIO — saltar', 'BOTONES TÁCTILES — cambiar carril o saltar'],
+      rules: ['Todos recorren el mismo mapa en tres carriles.', 'Las barreras reducen velocidad. Los círculos dorados dan un impulso.', 'Se suman puntos por llegada en dos carreras. El servidor calcula posiciones y resultados.'],
+      solo: false, online: true, minPlayers: 2, maxPlayers: 8
     }
   ];
   window.PV_DATA.GAMES.push(...entries);

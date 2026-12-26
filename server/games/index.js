@@ -11,5 +11,6 @@ module.exports = {
   sound: require('./sound'),
   forbidden: require('./forbidden'),
   creative: require('./creative'),
-  escape: require('./escape')
+  escape: require('./escape'),
+  obstacles: require('./race')
 };
