@@ -33,7 +33,10 @@ services:
       - key: CLIENT_ORIGIN
         sync: false
       - key: FRONTEND_URL
-        sync: false
+        fromService:
+          name: pixelverse-frontend
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
 
   - type: web
     name: pixelverse-frontend
