@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="56%" cy="48%" r="74%">
+      <stop offset="0%" stop-color="#3C2332"/>
+      <stop offset="50%" stop-color="#17142C"/>
+      <stop offset="100%" stop-color="#090B17"/>
+    </radialGradient>
+    <radialGradient id="orbHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFD23F" stop-opacity="0.72"/>
+      <stop offset="48%" stop-color="#FF6B35" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FF6B35" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbCore" cx="36%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#FFFBE0"/>
+      <stop offset="32%" stop-color="#FFD94A"/>
+      <stop offset="72%" stop-color="#FF8A2B"/>
+      <stop offset="100%" stop-color="#D93D26"/>
+    </radialGradient>
+    <radialGradient id="bombBody" cx="34%" cy="28%" r="68%">
+      <stop offset="0%" stop-color="#4B2840"/>
+      <stop offset="58%" stop-color="#1F1226"/>
+      <stop offset="100%" stop-color="#0D0814"/>
+    </radialGradient>
+    <radialGradient id="cyanOrb" cx="34%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#E6FFFF"/>
+      <stop offset="45%" stop-color="#3DE0F5"/>
+      <stop offset="100%" stop-color="#12729E"/>
+    </radialGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#bg)"/>
+  <circle cx="465" cy="222" r="245" fill="url(#orbHalo)"/>
+
+  <!-- Concentric shockwave rings -->
+  <circle cx="465" cy="222" r="190" stroke="#FFD23F" stroke-width="2" stroke-opacity="0.20" stroke-dasharray="18 14"/>
+  <circle cx="465" cy="222" r="150" stroke="#FF8A2B" stroke-width="3" stroke-opacity="0.34"/>
+  <circle cx="465" cy="222" r="118" stroke="#FFE88A" stroke-width="4" stroke-opacity="0.52"/>
+
+  <!-- Background spike bomb left -->
+  <g transform="translate(215 296)" opacity="0.9">
+    <path d="M0 -50 L9 -36 L26 -42 L24 -25 L42 -22 L32 -7 L46 8 L30 14 L34 32 L16 28 L8 45 L-4 32 L-22 40 L-22 22 L-40 19 L-30 4 L-44 -12 L-26 -17 L-30 -35 L-12 -30 Z" fill="#FF3D68"/>
+    <circle r="31" fill="url(#bombBody)" stroke="#FF5C7A" stroke-width="2.5"/>
+    <ellipse cx="-10" cy="-12" rx="9" ry="5" transform="rotate(-30 -10 -12)" fill="rgba(255,255,255,0.22)"/>
+  </g>
+
+  <!-- Background spike bomb top-right -->
+  <g transform="translate(658 122) scale(0.76)" opacity="0.82">
+    <path d="M0 -50 L9 -36 L26 -42 L24 -25 L42 -22 L32 -7 L46 8 L30 14 L34 32 L16 28 L8 45 L-4 32 L-22 40 L-22 22 L-40 19 L-30 4 L-44 -12 L-26 -17 L-30 -35 L-12 -30 Z" fill="#FF3D68"/>
+    <circle r="31" fill="url(#bombBody)" stroke="#FF5C7A" stroke-width="2.5"/>
+    <ellipse cx="-10" cy="-12" rx="9" ry="5" transform="rotate(-30 -10 -12)" fill="rgba(255,255,255,0.2)"/>
+  </g>
+
+  <!-- Secondary cyan bonus orb -->
+  <g transform="translate(278 138)">
+    <circle r="30" fill="url(#cyanOrb)" filter="url(#glow)" opacity="0.9"/>
+    <ellipse cx="-9" cy="-11" rx="9" ry="5.5" transform="rotate(-28 -9 -11)" fill="rgba(255,255,255,0.72)"/>
+  </g>
+
+  <!-- Hero golden energy orb -->
+  <g transform="translate(465 222)">
+    <circle r="92" fill="url(#orbCore)" filter="url(#glow)"/>
+    <circle r="86" stroke="#FFF4BE" stroke-width="3" stroke-opacity="0.72"/>
+    <!-- Glossy toy-like specular -->
+    <ellipse cx="-26" cy="-32" rx="28" ry="15" transform="rotate(-28 -26 -32)" fill="rgba(255,255,255,0.76)"/>
+    <circle cx="-42" cy="-6" r="6" fill="rgba(255,255,255,0.52)"/>
+    <!-- Crisp inner lightning diamond -->
+    <path d="M12 -46 L-18 4 L4 4 L-12 46 L24 -8 L2 -8 Z" fill="#FFFFFF" filter="url(#glow)"/>
+  </g>
+
+  <!-- Stylized impact reticle -->
+  <g transform="translate(465 222)" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.88">
+    <path d="M-126 -40 L-126 -62 L-104 -62"/>
+    <path d="M126 -40 L126 -62 L104 -62"/>
+    <path d="M-126 40 L-126 62 L-104 62"/>
+    <path d="M126 40 L126 62 L104 62"/>
+  </g>
+
+  <!-- Radiant splash droplets -->
+  <g fill="#FFE066">
+    <circle cx="352" cy="148" r="7"/>
+    <circle cx="585" cy="175" r="8"/>
+    <circle cx="556" cy="322" r="6"/>
+    <circle cx="364" cy="316" r="5"/>
+    <circle cx="622" cy="276" r="9" fill="#FF6B35"/>
+    <circle cx="315" cy="218" r="6" fill="#FF9A4D"/>
+  </g>
+</svg>

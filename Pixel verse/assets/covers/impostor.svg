@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="22%" r="78%">
+      <stop offset="0%" stop-color="#3E1E36"/>
+      <stop offset="52%" stop-color="#17132A"/>
+      <stop offset="100%" stop-color="#070914"/>
+    </radialGradient>
+    <linearGradient id="spot" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#FF6B5B" stop-opacity="0.45"/>
+      <stop offset="72%" stop-color="#FF5C72" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#FF5C72" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="tableGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF5C72" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#7B61FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="crewC" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#65E8FA"/>
+      <stop offset="100%" stop-color="#19668C"/>
+    </linearGradient>
+    <linearGradient id="crewV" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#C6A8FF"/>
+      <stop offset="100%" stop-color="#4A329E"/>
+    </linearGradient>
+    <linearGradient id="impBody" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF8AA0"/>
+      <stop offset="48%" stop-color="#FF4567"/>
+      <stop offset="100%" stop-color="#6A183B"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="8" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#bg)"/>
+  <!-- Dramatic overhead cone spotlight -->
+  <polygon points="348,0 452,0 710,450 90,450" fill="url(#spot)"/>
+  <ellipse cx="400" cy="360" rx="290" ry="70" fill="url(#tableGlow)"/>
+
+  <!-- Round mystery table -->
+  <ellipse cx="400" cy="365" rx="215" ry="52" fill="#0B0E1D" stroke="rgba(255,107,91,0.34)" stroke-width="3"/>
+  <ellipse cx="400" cy="356" rx="195" ry="42" fill="#1D1730" stroke="rgba(210,220,255,0.18)" stroke-width="2"/>
+  <ellipse cx="400" cy="354" rx="54" ry="12" fill="rgba(255,92,114,0.32)" stroke="#FF5C72" stroke-width="2" filter="url(#glow)"/>
+
+  <!-- Back row crew silhouettes -->
+  <!-- Crew Left -->
+  <g transform="translate(278 240)">
+    <rect x="-32" y="-34" width="64" height="86" rx="30" fill="url(#crewV)" stroke="#DECFFF" stroke-width="2"/>
+    <rect x="-20" y="-12" width="40" height="20" rx="10" fill="#10152B"/>
+    <circle cx="-8" cy="-2" r="4" fill="#E8EFFF"/>
+    <circle cx="8" cy="-2" r="4" fill="#E8EFFF"/>
+  </g>
+  <!-- Crew Center -->
+  <g transform="translate(400 222)">
+    <rect x="-34" y="-36" width="68" height="90" rx="32" fill="url(#crewC)" stroke="#C6F9FF" stroke-width="2"/>
+    <rect x="-22" y="-14" width="44" height="22" rx="11" fill="#0D192B"/>
+    <circle cx="-9" cy="-3" r="4.2" fill="#E8FFFF"/>
+    <circle cx="9" cy="-3" r="4.2" fill="#E8FFFF"/>
+  </g>
+  <!-- Crew Right back -->
+  <g transform="translate(522 240)">
+    <rect x="-32" y="-34" width="64" height="86" rx="30" fill="url(#crewC)" stroke="#C6F9FF" stroke-width="2" opacity="0.88"/>
+    <rect x="-20" y="-12" width="40" height="20" rx="10" fill="#0D192B"/>
+    <circle cx="-8" cy="-2" r="4" fill="#E8FFFF"/>
+    <circle cx="8" cy="-2" r="4" fill="#E8FFFF"/>
+  </g>
+
+  <!-- Crew Foreground Left -->
+  <g transform="translate(186 292)">
+    <rect x="-42" y="-44" width="84" height="114" rx="38" fill="url(#crewV)" stroke="#E3D7FF" stroke-width="2.5"/>
+    <rect x="-26" y="-18" width="54" height="26" rx="13" fill="#12162E"/>
+    <circle cx="-9" cy="-5" r="5" fill="#FFFFFF"/>
+    <circle cx="11" cy="-5" r="5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Elongated suspicious shadow cast by Impostor -->
+  <ellipse cx="628" cy="396" rx="95" ry="20" fill="#FF3D68" opacity="0.22"/>
+
+  <!-- Hero Foreground Right: The IMPOSTOR (sly glowing eyes!) -->
+  <g transform="translate(598 286)" filter="url(#glow)">
+    <rect x="-48" y="-52" width="96" height="128" rx="44" fill="url(#impBody)" stroke="#FFD1DC" stroke-width="3"/>
+    <!-- Dark visor -->
+    <rect x="-32" y="-22" width="62" height="30" rx="15" fill="#140919"/>
+    <!-- Mischievous narrowed glowing eyes -->
+    <path d="M-21 -10 L-5 -4 L-21 -1 Z" fill="#FFF0F4"/>
+    <path d="M18 -10 L2 -4 L18 -1 Z" fill="#FFF0F4"/>
+    <!-- Subtle sly smirk -->
+    <path d="M-12 24 Q2 32 14 21" stroke="#FFE1E8" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+  <!-- Subtle floating crimson sparks -->
+  <g fill="#FF6B5B" opacity="0.72">
+    <circle cx="662" cy="176" r="5"/>
+    <circle cx="520" cy="152" r="3.5" fill="#7B61FF"/>
+    <circle cx="164" cy="186" r="4" fill="#2AD4E8"/>
+    <circle cx="402" cy="118" r="3.5" fill="#FFC857"/>
+  </g>
+</svg>

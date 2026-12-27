@@ -1,0 +1,62 @@
+{
+  "season": {
+    "id": "temporada-astral",
+    "tag": "TEMPORADA 01",
+    "title": "Noches de Salón Astral",
+    "subtitle": "Salas en vivo, retos diarios y desafíos temáticos para descubrir el salón.",
+    "gameId": "impostor",
+    "accent": "#FF6B5B",
+    "accent2": "#9E7BFF",
+    "endsLabel": "Activa ahora"
+  },
+  "events": [
+    {
+      "id": "noche-impostor",
+      "kind": "SALA DESTACADA",
+      "title": "Noche de Impostor",
+      "desc": "Reúne de 3 a 8 amigos, da pistas sutiles y descubre quién improvisa antes de la votación secreta.",
+      "gameId": "impostor",
+      "mode": "online",
+      "reward": "+200 XP · Título",
+      "accent": "#FF5C72",
+      "accent2": "#7B61FF",
+      "schedule": "Salas abiertas · 3–8 jugadores"
+    },
+    {
+      "id": "maraton-dibujo",
+      "kind": "FIN DE SEMANA CREATIVO",
+      "title": "Maratón de Dibujo",
+      "desc": "Alterna entre Dibuja y Adivina y Teléfono Ilustrado para crear las cadenas más absurdas de la red.",
+      "gameId": "drawguess",
+      "mode": "online",
+      "reward": "+150 XP · Marco",
+      "accent": "#FF6B9D",
+      "accent2": "#2AD4E8",
+      "schedule": "Online · 2–8 jugadores"
+    },
+    {
+      "id": "duelo-conecta4",
+      "kind": "RETO TÁCTICO",
+      "title": "Duelo de Cuatro",
+      "desc": "Enfréntate a la IA o reta a un amigo en Conecta 4 con reloj de 25 segundos por jugada.",
+      "gameId": "connect4",
+      "mode": "both",
+      "reward": "+120 XP · Récord",
+      "accent": "#2AD4E8",
+      "accent2": "#FFC857",
+      "schedule": "Solo o Online · 2 jugadores"
+    },
+    {
+      "id": "tormenta-arcade",
+      "kind": "RÉCORD DE LA SEMANA",
+      "title": "Fiebre de Bloques",
+      "desc": "Supera las 2.500 puntos en Block Cascade y demuestra control total cuando cae más rápido.",
+      "gameId": "blocks",
+      "mode": "solo",
+      "reward": "+180 XP · Medalla",
+      "accent": "#FF7F3E",
+      "accent2": "#FFD23F",
+      "schedule": "Solitario · Récord local"
+    }
+  ]
+}

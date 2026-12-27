@@ -4,6 +4,7 @@
   const D = window.PV_DATA, ART = window.PV_ART;
   const PV = (window.PV = {});
   PV.D = D; PV.ART = ART;
+  PV.VERSION = '2.10.0';
 
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -17,42 +18,74 @@
   PV.catById = id => D.CATEGORIES.find(c => c.id === id);
   PV.gamesByCat = cat => D.GAMES.filter(g => g.categories.includes(cat));
 
+  /* ---------------- route cleanup registry ---------------- */
+  const cleanups = [];
+  PV.onCleanup = fn => { if (typeof fn === 'function') cleanups.push(fn); return fn; };
+  PV._cleanup = function () {
+    while (cleanups.length) {
+      const fn = cleanups.pop();
+      try { fn(); } catch (e) { console.error('[cleanup]', e); }
+    }
+  };
+
   /* ---------------- state ---------------- */
   const KEY = 'pixelverse_state_v2';
   const XP_PER_LEVEL = 500;
 
-  function seed() {
-    const now = Date.now(), day = 86400000;
-    const best = { nova: 2450, memory: 1800, hyperclick: 3200, runner: 1450, blocks: 2100, survivor: 1600, circuit: 1250, commander: 1400 };
-    const playCounts = { nova: 4, memory: 2, hyperclick: 3, runner: 2, blocks: 1, survivor: 1, circuit: 1, commander: 0 };
-    const visits = {}; Object.keys(playCounts).forEach(k => { if (playCounts[k] > 0) visits[k] = true; });
+  /* New profiles start clean: real progression only (no pre-seeded fake records). */
+  function freshState() {
+    const best = {}, playCounts = {};
+    D.GAMES.forEach(g => { best[g.id] = 0; playCounts[g.id] = 0; });
     return {
-      name: 'JUGADOR_01', avatar: 'robot', xp: 1860, gamesPlayed: 14, comboBest: 12,
-      best, playCounts, visits, lastPlayed: 'hyperclick',
-      favorites: ['nova', 'memory', 'runner', 'blocks'],
-      achievements: {
-        first: now - 12 * day, explorer: now - 9 * day, score1000: now - 7 * day,
-        collector: now - 6 * day, memory: now - 4 * day, combo10: now - 2 * day
+      name: 'JUGADOR_01', avatar: 'astro', xp: 0, gamesPlayed: 0, comboBest: 0,
+      best, playCounts, visits: {}, lastPlayed: null, favorites: [], achievements: {},
+      cosmetics: {
+        palette: 'astral',
+        expression: 'happy',
+        accessory: 'none',
+        frame: 'default',
+        banner: 'obsidian',
+        title: 'viajero'
       },
-      settings: { sfx: true, music: false, animations: true, scanlines: true, particles: true, theme: 'neon' }
+      settings: {
+        sfx: true, music: false, animations: true, scanlines: false, particles: true,
+        performance: false, theme: 'neon'
+      }
     };
   }
+  PV.freshState = freshState;
+
+  function validName(name) {
+    return typeof name === 'string' && /^[A-Z0-9_-]{3,16}$/.test(name.toUpperCase());
+  }
+  PV.validName = validName;
 
   function load() {
+    const d = freshState();
     try {
       const raw = localStorage.getItem(KEY);
-      if (!raw) return seed();
-      const s = JSON.parse(raw), d = seed();
+      if (!raw) return d;
+      const s = JSON.parse(raw);
+      const validIds = new Set(D.GAMES.map(g => g.id));
+      const best = { ...d.best }, playCounts = { ...d.playCounts };
+      Object.keys(s.best || {}).forEach(k => { if (validIds.has(k)) best[k] = Math.max(0, Number(s.best[k]) || 0); });
+      Object.keys(s.playCounts || {}).forEach(k => { if (validIds.has(k)) playCounts[k] = Math.max(0, Number(s.playCounts[k]) || 0); });
+      const visits = {};
+      Object.keys(s.visits || {}).forEach(k => { if (validIds.has(k)) visits[k] = true; });
       return {
         ...d, ...s,
+        name: validName(s.name) ? s.name.toUpperCase() : d.name,
+        xp: Math.max(0, Number(s.xp) || 0),
+        gamesPlayed: Math.max(0, Number(s.gamesPlayed) || 0),
+        comboBest: Math.max(0, Number(s.comboBest) || 0),
+        lastPlayed: validIds.has(s.lastPlayed) ? s.lastPlayed : null,
         settings: { ...d.settings, ...(s.settings || {}) },
-        best: { ...d.best, ...(s.best || {}) },
-        playCounts: { ...d.playCounts, ...(s.playCounts || {}) },
-        visits: { ...d.visits, ...(s.visits || {}) },
-        achievements: s.achievements || d.achievements,
-        favorites: Array.isArray(s.favorites) ? s.favorites : d.favorites
+        cosmetics: { ...d.cosmetics, ...(s.cosmetics || {}) },
+        best, playCounts, visits,
+        achievements: (s.achievements && typeof s.achievements === 'object') ? s.achievements : {},
+        favorites: Array.isArray(s.favorites) ? s.favorites.filter((id, i, a) => validIds.has(id) && a.indexOf(id) === i) : []
       };
-    } catch (e) { return seed(); }
+    } catch (e) { return d; }
   }
   const state = PV.state = load();
   PV.save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
@@ -80,9 +113,10 @@
         this.master.connect(this.ctx.destination);
       } catch (e) {}
     },
-    tone(freq, dur, type, vol, endFreq) {
+    /* All notes are scheduled against AudioContext.currentTime (no per-note timers). */
+    tone(freq, dur, type, vol, endFreq, offset) {
       if (!this.ctx || !state.settings.sfx) return;
-      const t = this.ctx.currentTime;
+      const t = this.ctx.currentTime + (offset || 0);
       const o = this.ctx.createOscillator(), g = this.ctx.createGain();
       o.type = type || 'square';
       o.frequency.setValueAtTime(freq, t);
@@ -101,30 +135,41 @@
         case 'hover': this.tone(900, 0.03, 'sine', 0.03); break;
         case 'shoot': this.tone(880, 0.06, 'sawtooth', 0.06, 620); break;
         case 'hit': this.tone(240, 0.09, 'square', 0.1, 120); break;
-        case 'coin': this.tone(880, 0.06, 'square', 0.09); setTimeout(() => this.tone(1320, 0.08, 'square', 0.08), 55); break;
+        case 'coin':
+          this.tone(880, 0.06, 'square', 0.09);
+          this.tone(1320, 0.08, 'square', 0.08, null, 0.055);
+          break;
         case 'jump': this.tone(420, 0.12, 'square', 0.08, 760); break;
         case 'land': this.tone(180, 0.06, 'sine', 0.06); break;
         case 'bad': this.tone(140, 0.18, 'sawtooth', 0.09, 80); break;
         case 'lose': this.tone(220, 0.3, 'sawtooth', 0.1, 70); break;
-        case 'clear': this.tone(660, 0.07, 'square', 0.09); setTimeout(() => this.tone(990, 0.1, 'square', 0.08), 60); break;
-        case 'win': [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.16, 'square', 0.09), i * 90)); break;
+        case 'clear':
+          this.tone(660, 0.07, 'square', 0.09);
+          this.tone(990, 0.1, 'square', 0.08, null, 0.06);
+          break;
+        case 'win':
+          [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.16, 'square', 0.09, null, i * 0.09));
+          break;
         default: this.tone(440, 0.05, 'square', 0.07);
       }
     },
     startMusic() {
       if (this.musicTimer) return;
+      if (!state.settings.music || !state.settings.sfx) return;
       this.init();
       if (!this.ctx) return;
       const notes = [130.8, 155.6, 196, 261.6, 196, 155.6, 174.6, 220];
       const bass = [65.4, 65.4, 77.8, 87.3, 65.4, 65.4, 58.3, 58.3];
       this.musicStep = 0;
-      this.musicTimer = setInterval(() => {
+      const step = () => {
         if (!state.settings.music || !state.settings.sfx) return;
         const i = this.musicStep % notes.length;
         this.tone(notes[i], 0.24, 'triangle', 0.028);
         if (i % 2 === 0) this.tone(bass[i], 0.5, 'sine', 0.035);
         this.musicStep++;
-      }, 300);
+      };
+      step();
+      this.musicTimer = setInterval(step, 300);
     },
     stopMusic() { if (this.musicTimer) { clearInterval(this.musicTimer); this.musicTimer = null; } }
   };
@@ -143,8 +188,10 @@
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, dur);
   };
 
-  /* ---------------- modal ---------------- */
+  /* ---------------- modal (single active instance) ---------------- */
+  let activeModal = null;
   PV.modal = function (opts) {
+    if (activeModal) activeModal.close();
     const root = $('#modal-root');
     const back = document.createElement('div');
     back.className = 'modal-back';
@@ -155,8 +202,20 @@
       ${opts.actions ? `<div class="modal-actions">${opts.actions.map((a, i) => `<button class="btn ${a.cls || 'btn-ghost'} ${a.small ? 'btn-sm' : ''}" data-mi="${i}">${a.label}</button>`).join('')}</div>` : ''}
     </div>`;
     root.appendChild(back);
-    const close = () => { back.remove(); document.removeEventListener('keydown', onKey); };
+    let focusTimer = 0;
+    let closing = false;
     const onKey = e => { if (e.key === 'Escape') close(); };
+    const close = () => {
+      if (!back.isConnected || closing) return;
+      closing = true;
+      if (focusTimer) { clearTimeout(focusTimer); focusTimer = 0; }
+      document.removeEventListener('keydown', onKey);
+      if (activeModal && activeModal.el === back) activeModal = null;
+      const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.body.classList.contains('no-anim') ? 0 : 170;
+      back.classList.add('closing');
+      setTimeout(() => { if (back.isConnected) back.remove(); }, duration);
+    };
     document.addEventListener('keydown', onKey);
     back.addEventListener('click', e => { if (e.target === back) close(); });
     $('.modal-x', back).addEventListener('click', close);
@@ -164,9 +223,11 @@
       const b = $(`[data-mi="${i}"]`, back);
       if (b) b.addEventListener('click', () => { if (a.onClick) a.onClick(); if (a.close !== false) close(); });
     });
-    setTimeout(() => { const inp = $('input', back); if (inp) inp.focus(); }, 60);
-    return { close, el: back };
+    focusTimer = setTimeout(() => { focusTimer = 0; const inp = $('input', back); if (inp) inp.focus(); }, 60);
+    activeModal = { close, el: back };
+    return activeModal;
   };
+  PV.closeModal = function () { if (activeModal) activeModal.close(); };
 
   PV.confirm = function (opts) {
     return PV.modal({
@@ -181,21 +242,15 @@
 
   /* ---------------- achievements ---------------- */
   PV.unlock = function (id, silent) {
+    if (PV.progression) return false;
     if (state.achievements[id]) return false;
     const a = D.ACHIEVEMENTS.find(x => x.id === id);
     if (!a) return false;
     state.achievements[id] = Date.now();
-    state.xp += a.xp;
-    const before = PV.levelInfo(state.xp - a.xp).level;
-    const after = PV.levelInfo(state.xp).level;
     PV.save();
     if (!silent) {
       PV.sfx('win');
-      PV.toast({ title: 'LOGRO DESBLOQUEADO', msg: `${a.title} · +${a.xp} XP`, icon: a.icon, color: a.color, duration: 4800 });
-    }
-    if (after > before && !silent) {
-      PV.toast({ title: 'SUBISTE DE NIVEL', msg: `Nivel ${after} · ${PV.levelInfo().title}`, icon: 'shield', color: 'var(--a3)', duration: 4200 });
-      PV.sfx('win');
+      PV.toast({ title: 'LOGRO LOCAL', msg: a.title, icon: a.icon, color: a.color, duration: 4800 });
     }
     return true;
   };
@@ -239,8 +294,7 @@
     state.playCounts[gameId] = (state.playCounts[gameId] || 0) + 1;
     state.lastPlayed = gameId;
     state.visits[gameId] = true;
-    const xpGain = 25 + Math.floor(score / 12) + (opts.win ? 60 : 0);
-    PV.grantXP(xpGain);
+    const xpGain = 0;
     const before = new Set(Object.keys(state.achievements));
     PV.checkAchievements({ gameId, score, win: opts.win });
     const unlocked = Object.keys(state.achievements).filter(k => !before.has(k));
@@ -266,34 +320,40 @@
     if (!state.visits[id]) { state.visits[id] = true; PV.save(); PV.checkAchievements({}); }
   };
 
-  /* ---------------- background particles ---------------- */
-  let particles = [], pctx = null, praf = 0, pW = 0, pH = 0;
-  function initParticles() {
-    const cv = $('#bg-particles'); if (!cv) return;
-    pctx = cv.getContext('2d');
-    resizeParticles();
-    window.addEventListener('resize', resizeParticles);
-    const colors = () => {
-      const cs = getComputedStyle(document.documentElement);
-      return [cs.getPropertyValue('--a1').trim(), cs.getPropertyValue('--a2').trim(), cs.getPropertyValue('--a3').trim(), '#8b93c8'];
-    };
-    particles = [];
-    const cols = colors();
-    for (let i = 0; i < 70; i++) particles.push({
-      x: Math.random() * pW, y: Math.random() * pH, vx: (Math.random() - 0.5) * 0.18, vy: -(0.15 + Math.random() * 0.5),
-      s: Math.random() < 0.75 ? 1 : 2, a: 0.15 + Math.random() * 0.55, c: cols[Math.floor(Math.random() * cols.length)]
-    });
-    if (praf) cancelAnimationFrame(praf);
-    const loop = () => {
-      if (!state.settings.particles) { praf = requestAnimationFrame(loop); return; }
+  /* ---------------- background particles (idle-safe) ---------------- */
+  let particles = [], pctx = null, praf = 0, pW = 0, pH = 0, pLast = 0, pPalette = [];
+  let pResizeTimer = 0;
+  const PARTICLE_COUNT = 70;
+
+  function particlePalette() {
+    const cs = getComputedStyle(document.documentElement);
+    return [cs.getPropertyValue('--a1').trim(), cs.getPropertyValue('--a2').trim(), cs.getPropertyValue('--a3').trim(), '#8b93c8'];
+  }
+  function particlesWanted() {
+    return !!state.settings.particles && !state.settings.performance &&
+      !document.hidden && !document.body.classList.contains('is-playing') && !!pctx;
+  }
+  function syncParticles() {
+    if (particlesWanted()) startParticles(); else stopParticles();
+  }
+  function stopParticles() {
+    if (praf) { cancelAnimationFrame(praf); praf = 0; }
+  }
+  function startParticles() {
+    if (praf || !particlesWanted()) return;
+    pLast = performance.now();
+    const loop = now => {
+      if (!particlesWanted()) { praf = 0; return; }
+      const dt = Math.min(0.05, (now - pLast) / 1000); pLast = now;
+      const k = dt * 60;
       pctx.clearRect(0, 0, pW, pH);
       for (const p of particles) {
-        p.x += p.vx; p.y += p.vy;
+        p.x += p.vx * k; p.y += p.vy * k;
         if (p.y < -4) { p.y = pH + 4; p.x = Math.random() * pW; }
-        if (p.x < -4) p.x = pW + 4; if (p.x > pW + 4) p.x = -4;
+        if (p.x < -4) p.x = pW + 4; else if (p.x > pW + 4) p.x = -4;
         pctx.globalAlpha = p.a;
-        pctx.fillStyle = p.c;
-        pctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
+        pctx.fillStyle = pPalette[p.ci];
+        pctx.fillRect(p.x | 0, p.y | 0, p.s, p.s);
       }
       pctx.globalAlpha = 1;
       praf = requestAnimationFrame(loop);
@@ -301,19 +361,84 @@
     praf = requestAnimationFrame(loop);
   }
   function resizeParticles() {
-    const cv = $('#bg-particles'); if (!cv) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cv = $('#bg-particles'); if (!cv || !pctx) return;
+    /* dpr = 1: particles are 1-2 px, a 4x backing store would only waste fill-rate. */
     pW = window.innerWidth; pH = window.innerHeight;
-    cv.width = pW * dpr; cv.height = pH * dpr;
+    cv.width = pW; cv.height = pH;
     cv.style.width = pW + 'px'; cv.style.height = pH + 'px';
-    pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const p of particles) {
+      if (p.x > pW) p.x = Math.random() * pW;
+      if (p.y > pH) p.y = Math.random() * pH;
+    }
   }
+  function refreshParticlePalette() {
+    pPalette = particlePalette();
+    for (const p of particles) if (p.ci >= pPalette.length) p.ci = 0;
+  }
+  function initParticles() {
+    const cv = $('#bg-particles'); if (!cv) return;
+    pctx = cv.getContext('2d');
+    pPalette = particlePalette();
+    particles = [];
+    for (let i = 0; i < PARTICLE_COUNT; i++) particles.push({
+      x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
+      vx: (Math.random() - 0.5) * 0.18, vy: -(0.15 + Math.random() * 0.5),
+      s: Math.random() < 0.75 ? 1 : 2, a: 0.15 + Math.random() * 0.55,
+      ci: Math.floor(Math.random() * pPalette.length)
+    });
+    resizeParticles();
+    window.addEventListener('resize', () => {
+      clearTimeout(pResizeTimer);
+      pResizeTimer = setTimeout(resizeParticles, 150);
+    });
+    document.addEventListener('visibilitychange', syncParticles);
+    syncParticles();
+  }
+  PV.syncParticles = syncParticles;
 
   /* ---------------- shared UI builders ---------------- */
-  PV.cover = function (g, cls) {
+  PV.avatar = function (opts, cls) {
+    let cfg = opts;
+    if (!cfg) {
+      cfg = {
+        ...(state.cosmetics || {}),
+        avatar: state.avatar || 'astro',
+        palette: (state.cosmetics && state.cosmetics.palette) || 'astral',
+        expression: (state.cosmetics && state.cosmetics.expression) || 'happy',
+        accessory: (state.cosmetics && state.cosmetics.accessory) || 'none',
+        frame: (state.cosmetics && state.cosmetics.frame) || 'default'
+      };
+    } else if (typeof cfg === 'string') {
+      const isMe = cfg === state.avatar && state.cosmetics;
+      cfg = {
+        avatar: cfg,
+        palette: isMe ? state.cosmetics.palette : (cfg === 'robot' ? 'astral' : cfg === 'ninja' ? 'berry' : cfg === 'knight' ? 'amber' : cfg === 'fox' ? 'coral' : cfg === 'ghost' ? 'mint' : 'mint'),
+        expression: isMe ? state.cosmetics.expression : 'happy',
+        accessory: isMe ? state.cosmetics.accessory : 'none',
+        frame: isMe ? state.cosmetics.frame : 'default'
+      };
+    }
+    const frame = cfg.frame || 'default';
+    return `<span class="pv-avatar frame-${PV.esc(frame)} ${cls || ''}">
+      <span class="pv-avatar-bg" style="background:radial-gradient(circle at 30% 20%, rgba(42,212,232,.22), transparent 65%), #13182B"></span>
+      ${ART.avatarCharacterSVG(cfg)}
+      <span class="pv-avatar-frame"></span>
+    </span>`;
+  };
+
+  PV.cover = function (g, cls, opts) {
+    const o = opts || {};
+    const useHero = o.hero || (cls && cls.includes('cover-hero'));
+    const src = useHero ? (g.coverHero || g.coverThumb) : (g.coverThumb || g.coverHero);
+    const loading = o.eager ? 'eager' : 'lazy';
+    const artHTML = src
+      ? `<img class="cover-img" src="${src}" alt="${PV.esc(g.title)}" loading="${loading}" decoding="async">`
+      : `<div class="cover-sprite">${PV.sprite(g.sprite)}</div>`;
     return `<div class="cover ${cls || ''}" style="--g1:${g.color};--g2:${g.color2}">
-      <div class="cover-grid"></div><div class="cover-glow"></div>
-      <div class="cover-sprite">${PV.sprite(g.sprite)}</div><div class="cover-scan"></div></div>`;
+      <div class="cover-glow"></div>
+      ${artHTML}
+      <div class="cover-vignette"></div>
+    </div>`;
   };
 
   PV.diffBadge = function (g) {
@@ -325,24 +450,41 @@
     return `<a class="cat-tag" href="#/browse" data-cat="${c.id}" style="--g1:${c.color}">${c.name}</a>`;
   };
 
-  PV.gameCard = function (g) {
+  PV.gameCard = function (g, opts) {
+    const o = opts || {};
     const fav = state.favorites.includes(g.id);
-    return `<article class="gamecard" style="--g1:${g.color};--g2:${g.color2}">
-      <a class="gamecard-link" href="#/game/${g.id}" aria-label="Ver ${g.title}">
+    const canSolo = g.solo !== false;
+    const canOnline = g.online === true;
+    const players = g.maxPlayers
+      ? (g.minPlayers && g.minPlayers !== g.maxPlayers ? `${g.minPlayers}–${g.maxPlayers}` : `${g.maxPlayers}`)
+      : '1';
+    const modeLabel = canOnline && canSolo ? 'SOLO · ONLINE' : (canOnline ? 'ONLINE' : 'SOLO');
+    const modeCls = canOnline ? 'is-online' : 'is-local';
+    const ctaHref = canSolo ? `#/play/${g.id}` : '#/rooms';
+    const ctaAttr = canSolo ? '' : ` data-online-game="${g.id}"`;
+    const ctaLabel = canSolo ? 'JUGAR AHORA' : 'CREAR SALA';
+    const ctaIcon = canSolo ? 'play' : 'users';
+    return `<article class="gamecard ${o.wide ? 'is-wide' : ''} ${o.poster ? 'is-poster' : ''}" style="--g1:${g.color};--g2:${g.color2}">
+      <a class="gamecard-link" href="#/game/${g.id}" aria-label="Ver ${PV.esc(g.title)}">
         <div class="gamecard-cover">
-          ${PV.cover(g)}
-          <span class="badge">${g.badge}</span>
+          ${PV.cover(g, '', { hero: !!o.wide, eager: !!o.eager })}
+          <div class="cover-scrim"></div>
+          <span class="badge badge-glass">${PV.esc(g.badge)}</span>
+          <span class="game-status ${modeCls}"><i></i>${modeLabel}</span>
         </div>
       </a>
-      <button class="fav-btn ${fav ? 'is-fav' : ''}" data-action="fav" data-id="${g.id}" aria-label="Favorito" aria-pressed="${fav}">${PV.icon('heart', 16)}</button>
+      <button class="fav-btn ${fav ? 'is-fav' : ''}" data-action="fav" data-id="${g.id}" aria-label="${fav ? 'Quitar de favoritos' : 'Añadir a favoritos'}" aria-pressed="${fav}">${PV.icon('heart', 15)}</button>
       <div class="gamecard-body">
-        <div class="gamecard-cats">${g.categories.slice(0, 2).map(PV.catTag).join('')}</div>
-        <h3><a href="#/game/${g.id}">${g.title}</a></h3>
-        <p class="gamecard-desc">${g.tagline}</p>
-        <div class="gamecard-meta">
-          <span>${PV.icon('star', 13)} ${g.rating.toFixed(1)}</span>
-          <span>${PV.icon('users', 13)} ${PV.fmt(g.plays)}</span>
+        <div class="gamecard-top-row">
+          <div class="gamecard-cats">${g.categories.slice(0, 2).map(PV.catTag).join('')}</div>
+          <span class="gamecard-rating">${PV.icon('star', 12)} ${g.rating.toFixed(1)}</span>
+        </div>
+        <h3><a href="#/game/${g.id}">${PV.esc(g.title)}</a></h3>
+        <p class="gamecard-desc">${PV.esc(g.tagline)}</p>
+        <div class="gamecard-meta-row">
+          <span class="players-fact">${PV.icon('users', 13)} ${players} ${g.maxPlayers > 1 ? 'jug.' : 'jug.'}</span>
           ${PV.diffBadge(g)}
+          <a class="gamecard-cta" href="${ctaHref}"${ctaAttr}>${PV.icon(ctaIcon, 13)} ${ctaLabel}</a>
         </div>
       </div>
     </article>`;
@@ -384,8 +526,10 @@
 
   PV.themeSwatches = theme => {
     const map = {
-      neon: ['#22e6ff', '#ff2bd6', '#9dff3c'], synthwave: ['#ff7a2f', '#9d4dff', '#ffe93c'],
-      matrix: ['#9dff3c', '#22e6ff', '#ffe93c'], amber: ['#ffb020', '#ff4d2f', '#ffe93c']
+      neon: ['#2AD4E8', '#9E7BFF', '#FF6B5B'],
+      synthwave: ['#FF8C42', '#B07CFF', '#FFD166'],
+      matrix: ['#5CE6A0', '#2AD4E8', '#FFE066'],
+      amber: ['#FFB84D', '#FF6B5B', '#9FE084']
     };
     return (map[theme] || map.neon).map(c => `<i style="background:${c};color:${c}"></i>`).join('');
   };
@@ -394,43 +538,50 @@
   const NAV = [
     { key: 'home', label: 'Inicio', href: '#/home', icon: 'home' },
     { key: 'browse', label: 'Juegos', href: '#/browse', icon: 'grid' },
-    { key: 'ranking', label: 'Ranking', href: '#/ranking', icon: 'trophy' },
-    { key: 'achievements', label: 'Logros', href: '#/achievements', icon: 'medal' },
-    { key: 'favorites', label: 'Favoritos', href: '#/favorites', icon: 'heart' },
+    { key: 'rooms', label: 'Salas', href: '#/rooms', icon: 'users' },
+    { key: 'events', label: 'Eventos', href: '#/events', icon: 'calendar' },
     { key: 'profile', label: 'Perfil', href: '#/profile', icon: 'user' }
   ];
   PV.NAV = NAV;
 
   function buildNav() {
     const main = $('#mainnav'), bottom = $('#bottomnav');
-    if (main) main.innerHTML = NAV.map(n => `<a class="nav-link" data-nav="${n.key}" href="${n.href}">${PV.icon(n.icon, 15)}${n.label}</a>`).join('');
-    if (bottom) bottom.innerHTML = NAV.map(n => `<a class="bn-link" data-nav="${n.key}" href="${n.href}">${PV.icon(n.icon, 19)}<span>${n.label}</span></a>`).join('');
+    if (main) main.innerHTML = NAV.map(n => `<a class="nav-link" data-nav="${n.key}" href="${n.href}">${PV.icon(n.icon, 16)}${n.label}</a>`).join('');
+    if (bottom) bottom.innerHTML = NAV.map(n => `<a class="bn-link" data-nav="${n.key}" href="${n.href}">${PV.icon(n.icon, 20)}<span>${n.label}</span></a>`).join('');
   }
 
   PV.setActiveNav = function (route) {
-    const key = route === 'game' || route === 'play' ? 'browse' : route;
+    let key = route;
+    if (route === 'game' || route === 'play' || route === 'categories') key = 'browse';
+    else if (route === 'room') key = 'rooms';
+    else if (route === 'customize' || route === 'inventory' || route === 'achievements' || route === 'favorites' || route === 'ranking') key = 'profile';
     $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === key));
   };
 
   PV.refreshChrome = function () {
     const av = $('#avatar-btn');
-    if (av) av.innerHTML = PV.sprite(state.avatar);
+    if (av) av.innerHTML = PV.avatar();
     const brand = $('#brand-mark');
-    if (brand) brand.innerHTML = PV.sprite('alienArt');
+    if (brand) brand.innerHTML = ART.brandMarkSVG();
     const bootMark = $('#boot-mark');
-    if (bootMark) bootMark.innerHTML = PV.sprite('alienArt');
+    if (bootMark) bootMark.innerHTML = ART.brandMarkSVG();
     const bs = $('#btn-search'); if (bs) bs.innerHTML = PV.icon('search', 18);
+    const br = $('#btn-ranking'); if (br) br.innerHTML = PV.icon('trophy', 18);
     const bg = $('#btn-settings'); if (bg) bg.innerHTML = PV.icon('gear', 18);
-    $$('.theme-card').forEach(c => c.classList.toggle('active', c.dataset.theme === state.settings.theme));
+    $$('.theme-card').forEach(c => c.classList.toggle('active', c.dataset.themeChoice === state.settings.theme));
     $$('.avatar-opt').forEach(c => c.classList.toggle('active', c.dataset.avatar === state.avatar));
   };
 
   PV.applySettings = function () {
-    document.documentElement.dataset.theme = state.settings.theme || 'neon';
-    document.body.classList.toggle('no-scanlines', !state.settings.scanlines);
-    document.body.classList.toggle('no-particles', !state.settings.particles);
-    document.body.classList.toggle('no-anim', !state.settings.animations);
-    if (state.settings.music && state.settings.sfx) Audio.startMusic(); else Audio.stopMusic();
+    const s = state.settings;
+    document.documentElement.dataset.theme = s.theme || 'neon';
+    document.body.classList.toggle('no-scanlines', !s.scanlines);
+    document.body.classList.toggle('no-particles', !s.particles);
+    document.body.classList.toggle('no-anim', !s.animations);
+    document.body.classList.toggle('perf-mode', !!s.performance);
+    refreshParticlePalette();
+    syncParticles();
+    if (s.music && s.sfx) Audio.startMusic(); else Audio.stopMusic();
     PV.refreshChrome();
   };
 
@@ -445,12 +596,13 @@
       actions: [{ label: 'CERRAR', cls: 'btn-ghost' }]
     });
     const input = $('#pv-search', m.el), res = $('#pv-search-results', m.el);
+    const catName = id => ((PV.catById(id) || {}).name || '');
     const render = q => {
       q = (q || '').toLowerCase().trim();
-      const list = games.filter(g => !q || g.title.toLowerCase().includes(q) || g.tagline.toLowerCase().includes(q) || g.categories.some(c => (PV.catById(c) || {}).name.toLowerCase().includes(q)));
+      const list = games.filter(g => !q || g.title.toLowerCase().includes(q) || g.tagline.toLowerCase().includes(q) || g.categories.some(c => catName(c).toLowerCase().includes(q)));
       res.innerHTML = list.length ? list.map(g => `<a class="search-item" href="#/game/${g.id}" data-search-link>
         <span class="search-thumb" style="--g1:${g.color};--g2:${g.color2}">${PV.cover(g)}</span>
-        <span><b>${g.title}</b><span>${g.categories.map(c => (PV.catById(c) || {}).name).join(' · ')}</span></span>
+        <span><b>${g.title}</b><span>${g.categories.map(catName).join(' · ')}</span></span>
         ${PV.icon('right', 14)}</a>`).join('')
         : `<div class="no-results">Sin resultados para “${PV.esc(q)}”.</div>`;
     };
@@ -460,18 +612,22 @@
     input.addEventListener('keydown', e => {
       if (e.key === 'Enter') { const first = $('[data-search-link]', res); if (first) { m.close(); location.hash = first.getAttribute('href'); } }
     });
-    setTimeout(() => input.focus(), 80);
   };
 
   /* ---------------- boot / init ---------------- */
   PV.initChrome = function () {
     buildNav();
     PV.applySettings();
-    PV.refreshChrome();
     initParticles();
     const boot = $('#boot');
-    const hide = () => { if (boot) boot.classList.add('hidden'); };
-    setTimeout(hide, 1050);
+    let bootTimer = 0;
+    const hide = () => {
+      if (!boot || boot.classList.contains('hidden')) return;
+      clearTimeout(bootTimer);
+      boot.classList.add('hidden');
+      setTimeout(() => { if (boot.isConnected) boot.remove(); }, 650);
+    };
+    bootTimer = setTimeout(hide, 1050);
     const skip = $('#boot-skip'); if (skip) skip.addEventListener('click', hide);
     const search = $('#btn-search'); if (search) search.addEventListener('click', () => { PV.sfx('click'); PV.openSearch(); });
     $('#topbar').addEventListener('click', e => {
@@ -484,9 +640,14 @@
       if (state.settings.music && state.settings.sfx) Audio.startMusic();
     }, { once: true });
     document.addEventListener('keydown', e => {
-      if ((e.key === '/' || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) && !e.target.matches('input,textarea')) {
+      const t = e.target;
+      if ((e.key === '/' || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) && !(t && t.matches && t.matches('input,textarea,select'))) {
         e.preventDefault(); PV.openSearch();
       }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) Audio.stopMusic();
+      else if (state.settings.music && state.settings.sfx) Audio.startMusic();
     });
   };
 })();

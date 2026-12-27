@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="76%">
+      <stop offset="0%" stop-color="#2E1D59"/>
+      <stop offset="56%" stop-color="#14132C"/>
+      <stop offset="100%" stop-color="#080A16"/>
+    </radialGradient>
+    <linearGradient id="beamV" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9E7BFF" stop-opacity="0.46"/>
+      <stop offset="100%" stop-color="#9E7BFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beamC" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2AD4E8" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#2AD4E8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gem" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E7DCFF"/>
+      <stop offset="45%" stop-color="#9E7BFF"/>
+      <stop offset="100%" stop-color="#2AD4E8"/>
+    </linearGradient>
+    <linearGradient id="stageTop" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#232B52"/>
+      <stop offset="50%" stop-color="#3B2E6E"/>
+      <stop offset="100%" stop-color="#1C344D"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#bg)"/>
+
+  <!-- Sweeping studio spotlights -->
+  <polygon points="150,0 240,0 450,420 260,420" fill="url(#beamV)"/>
+  <polygon points="560,0 650,0 560,420 360,420" fill="url(#beamC)"/>
+
+  <!-- Stage rings -->
+  <ellipse cx="400" cy="368" rx="285" ry="62" fill="#0B0E1E" stroke="rgba(158,123,255,0.34)" stroke-width="3"/>
+  <ellipse cx="400" cy="356" rx="235" ry="48" fill="url(#stageTop)" stroke="rgba(42,212,232,0.45)" stroke-width="2.5"/>
+  <ellipse cx="400" cy="352" rx="140" ry="28" fill="rgba(158,123,255,0.22)" stroke="rgba(255,255,255,0.25)" stroke-width="2"/>
+
+  <!-- Sleek glowing central podium -->
+  <g transform="translate(400 326)">
+    <path d="M-54 -40 L54 -40 L72 28 L-72 28 Z" fill="#1C2346" stroke="#8597E8" stroke-width="2.5"/>
+    <ellipse cx="0" cy="-40" rx="54" ry="13" fill="#35407A" stroke="#2AD4E8" stroke-width="2.5"/>
+    <rect x="-26" y="-22" width="52" height="10" rx="5" fill="#2AD4E8" filter="url(#glow)"/>
+  </g>
+
+  <!-- Floating luminous crystal beacon -->
+  <g transform="translate(400 186)" filter="url(#glow)">
+    <polygon points="0,-78 52,-12 0,68 -52,-12" fill="url(#gem)" stroke="#FFFFFF" stroke-width="3"/>
+    <polygon points="0,-78 52,-12 0,-2" fill="rgba(255,255,255,0.36)"/>
+    <polygon points="0,-2 52,-12 0,68" fill="rgba(42,212,232,0.24)"/>
+    <!-- Orbiting thin ring -->
+    <ellipse cx="0" cy="6" rx="118" ry="30" transform="rotate(-14)" stroke="#2AD4E8" stroke-width="3" stroke-opacity="0.72"/>
+  </g>
+
+  <!-- Orbiting mini 3D trivia icons: Saturn, Bulb, Palette/Note -->
+  <!-- Saturn planet left -->
+  <g transform="translate(195 190) rotate(-18)">
+    <ellipse cx="0" cy="0" rx="48" ry="13" stroke="#FFC857" stroke-width="6" opacity="0.88"/>
+    <circle r="28" fill="#FF6B9D" stroke="#FFD6E6" stroke-width="2"/>
+    <ellipse cx="-8" cy="-10" rx="8" ry="4.5" fill="rgba(255,255,255,0.45)"/>
+    <path d="M-48 0 A48 13 0 0 0 48 0" stroke="#FFE08A" stroke-width="6" fill="none"/>
+  </g>
+
+  <!-- Lightbulb / Idea right -->
+  <g transform="translate(612 178) rotate(12)">
+    <circle cy="-8" r="28" fill="#FFC857" filter="url(#glow)"/>
+    <ellipse cx="-8" cy="-18" rx="9" ry="5" fill="rgba(255,255,255,0.65)"/>
+    <rect x="-12" y="16" width="24" height="16" rx="5" fill="#B2BBE0"/>
+    <line x1="-10" y1="24" x2="10" y2="24" stroke="#1A1E2E" stroke-width="2.5"/>
+  </g>
+
+  <!-- Music note top-left -->
+  <g transform="translate(262 104) rotate(-12)" fill="#7EE081">
+    <rect x="0" y="0" width="9" height="44" rx="4"/>
+    <rect x="28" y="-8" width="9" height="44" rx="4"/>
+    <polygon points="0,0 37,-8 37,5 0,13"/>
+    <circle cx="-4" cy="44" r="11"/>
+    <circle cx="24" cy="36" r="11"/>
+  </g>
+
+  <!-- Golden star badge bottom-right -->
+  <g transform="translate(576 286) rotate(15)" filter="url(#glow)">
+    <path d="M0 -24 L7 -7 L25 -7 L11 4 L16 22 L0 11 L-16 22 L-11 4 L-25 -7 L-7 -7 Z" fill="#2AD4E8"/>
+  </g>
+
+  <!-- Sparkles -->
+  <g fill="#FFFFFF" opacity="0.8">
+    <circle cx="150" cy="290" r="3.5"/>
+    <circle cx="670" cy="110" r="3"/>
+    <circle cx="515" cy="95" r="4" fill="#FFC857"/>
+    <circle cx="315" cy="260" r="3" fill="#2AD4E8"/>
+  </g>
+</svg>

@@ -1,0 +1,485 @@
+/* PIXELVERSE — Meta Views: Character Studio (#/customize),
+   Inventory Vault (#/inventory) & Events Board (#/events) */
+(function () {
+  'use strict';
+  const PV = window.PV, D = PV.D, V = PV.views, ART = PV.ART, state = PV.state;
+  const icon = PV.icon, esc = PV.esc;
+
+  let cosmeticsCache = null;
+  let eventsCache = null;
+
+  async function loadCosmetics() {
+    if (cosmeticsCache) return cosmeticsCache;
+    try {
+      const r = await fetch('assets/data/cosmetics.json');
+      if (r.ok) cosmeticsCache = Object.assign(await r.json(), globalThis.PV_WARDROBE || {});
+    } catch (e) {}
+    return cosmeticsCache;
+  }
+
+  async function loadEvents() {
+    eventsCache = null;
+    try {
+      const board = await PV.progression.board();
+      const events = (board.events || []).map(e => ({
+        kind: e.kind, title: e.title, desc: e.subtitle, gameId: e.game_id,
+        id: e.id, status: e.status || 'active', reward: e.reward_json || {},
+        mode: e.status && e.status !== 'active' ? '' : 'online',
+        schedule: PV.fmtDate(e.starts_at) + (e.ends_at ? ' – ' + PV.fmtDate(e.ends_at) : '')
+      }));
+      const featured = events.find(e => e.status === 'active');
+      eventsCache = { events, missions: board.missions || [], season: {
+        tag: 'EVENTO ACTIVO', title: featured?.title || 'Salón Astral',
+        subtitle: featured?.desc || 'Consulta la agenda del salón.', gameId: featured?.gameId
+      } };
+    } catch (e) {}
+    return eventsCache;
+  }
+
+  function isUnlocked(item, kind = item.kind) {
+    const owned = PV.progression.inventory.some(i => i.item_id === item.id && (!kind || i.kind === kind));
+    if (owned) return true;
+    const sale = PV.progression.catalogItems?.find(i => i.id === item.id && i.kind === kind && Number(i.price_coins) > 0);
+    if (sale) return false;
+    const u = item && item.unlock;
+    if (!u || u.type === 'default') return true;
+    if (u.type === 'purchase') return PV.progression.inventory.some(i => i.item_id === item.id);
+    const lvl = PV.levelInfo().level;
+    const achCount = Object.keys(state.achievements || {}).length;
+    if (u.type === 'level') return lvl >= (u.level || 1);
+    if (u.type === 'games') return (state.gamesPlayed || 0) >= (u.count || 1);
+    if (u.type === 'achievements') return achCount >= (u.count || 1);
+    return true;
+  }
+
+  function unlockText(item) {
+    const u = item && item.unlock;
+    if (!u || u.type === 'default') return 'Disponible';
+    if (u.type === 'purchase') return item.price + ' monedas';
+    if (u.type === 'level') return `Nivel ${u.level}`;
+    if (u.type === 'games') return `${u.count} partida${u.count > 1 ? 's' : ''}`;
+    if (u.type === 'achievements') return `${u.count} logro${u.count > 1 ? 's' : ''}`;
+    return 'Bloqueado';
+  }
+
+  function ensureCosmeticsState() {
+    state.cosmetics = state.cosmetics || {
+      palette: 'astral', expression: 'happy', accessory: 'none',
+      frame: 'default', banner: 'obsidian', title: 'viajero'
+    };
+    return state.cosmetics;
+  }
+
+  /* ---------------- Character Customizer (#/customize) ---------------- */
+  V.customize = function () {
+    const html = `
+      <div class="page-head">
+        <div>
+          <div class="eyebrow"><span class="dot"></span> Taller creativo</div>
+          <h1 class="page-title">Personaliza tu <em>personaje</em></h1>
+          <p class="page-sub">Combina arquetipos, paletas, expresiones, accesorios y marcos. Se refleja en tu perfil, salas y ranking.</p>
+        </div>
+        <a class="btn btn-ghost btn-sm" href="#/inventory">${icon('bag', 14)} Ver inventario</a>
+      </div>
+      ${PV.profileTabs('customize')}
+      <div id="studio-root"><div class="panel muted">Cargando taller de avatar…</div></div>`;
+
+    return {
+      html,
+      init() {
+        const root = document.getElementById('studio-root');
+        let alive = true;
+        PV.onCleanup(() => { alive = false; });
+
+        loadCosmetics().then(data => {
+          if (!alive || !root || !data) {
+            if (root) root.innerHTML = PV.emptyState('palette', 'No se pudo cargar el taller', 'Intenta recargar la página.', '');
+            return;
+          }
+          let draft = { ...ensureCosmeticsState() };
+          let draftAvatar = state.avatar;
+          const slots = { outfit: ['outfits', 'Ropa y conjuntos'], hat: ['hats', 'Sombreros'],
+            hair: ['hair', 'Peinados'], style: ['styles', 'Colores y estilos'],
+            face: ['faces', 'Caras y expresiones'], extra: ['extras', 'Accesorios adicionales'] };
+          const owned = id => !id || id === 'none' || PV.progression.inventory.some(i => i.item_id === id);
+          const render = () => {
+            const c = draft;
+            const canSave = Object.keys(slots).every(k => owned(c[k]));
+            const titleObj = (data.titles || []).find(t => t.id === c.title) || { name: 'Viajero Astral' };
+            const banner = PV.bannerCSS(c.banner);
+
+            root.innerHTML = `<div class="studio-grid">
+              <aside class="studio-stage" style="background:${banner}">
+                <div class="studio-avatar-pedestal">${PV.avatar({ avatar: draftAvatar, ...c })}</div>
+                <div class="studio-identity">
+                  <h2>${esc(state.name)}</h2>
+                  <span>${esc(titleObj.name)} · Nivel ${PV.levelInfo().level}</span>
+                </div>
+                <div class="studio-previews">
+                  <div class="studio-mini-card">
+                    <span class="studio-mini-ava">${PV.avatar({ avatar: draftAvatar, ...c })}</span>
+                    <div style="min-width:0"><b>${esc(state.name)}</b><small>En sala</small></div>
+                  </div>
+                  <div class="studio-mini-card">
+                    <span class="studio-mini-ava" style="border-radius:999px">${PV.avatar({ avatar: draftAvatar, ...c })}</span>
+                    <div style="min-width:0"><b>${esc(state.name)}</b><small>En ranking</small></div>
+                  </div>
+                </div>
+                <div class="ward-actions">
+                  <button class="btn btn-primary" data-studio-save ${canSave ? '' : 'disabled'}>Guardar apariencia</button>
+                  <button class="btn btn-ghost" data-studio-reset>Restablecer</button>
+                  ${canSave ? '' : '<small>Compra los artículos seleccionados para equiparlos.</small>'}
+                </div>
+              </aside>
+
+              <div class="studio-controls">
+                <section class="panel">
+                  <div class="panel-title">${icon('user', 17)} Personaje base</div>
+                  <div class="opt-grid">
+                    ${data.avatars.map(a => {
+                      const ok = isUnlocked(a, 'avatar');
+                      const on = draftAvatar === a.id;
+                      return `<button class="opt-card ${on ? 'active' : ''} ${ok ? '' : 'locked'}" data-set-kind="avatar" data-val="${a.id}" ${ok ? '' : 'disabled'}>
+                        <span class="opt-card-thumb">${PV.avatar({ avatar: a.id, ...c })}</span>
+                        <b>${esc(a.name)}</b>
+                        <small>${ok ? (a.rarity || 'comun').toUpperCase() : unlockText(a)}</small>
+                      </button>`;
+                    }).join('')}
+                  </div>
+                </section>
+                ${Object.entries(slots).map(([slot, [category, label]]) => `<section class="panel">
+                  <div class="panel-title">${icon('palette', 17)} ${label}</div>
+                  <div class="ward-grid">
+                    <button class="opt-card ${!c[slot] || c[slot] === 'none' ? 'active' : ''}" data-set-kind="${slot}" data-val="none">Sin selección</button>
+                    ${(data[category] || []).map(item => `<button class="opt-card ward-card rarity-${item.rarity} ${c[slot] === item.id ? 'active' : ''}" data-set-kind="${slot}" data-val="${item.id}">
+                      <span class="opt-card-thumb">${PV.avatar({ avatar: draftAvatar, ...c, [slot]: item.id })}</span>
+                      <b>${esc(item.name)}</b><small>${esc(({comun:'Común', poco_comun:'Poco común', raro:'Raro', epico:'Épico', legendario:'Legendario'})[item.rarity])} · ${c[slot] === item.id ? 'Seleccionado' : owned(item.id) ? 'Adquirido' : item.price + ' monedas'}</small>
+                    </button>`).join('')}
+                  </div></section>`).join('')}
+
+                <section class="panel">
+                  <div class="panel-title">${icon('palette', 17)} Paleta de color</div>
+                  <div class="swatch-row">
+                    ${data.palettes.map(p => `<button class="pal-btn ${c.palette === p.id ? 'active' : ''}" data-set-kind="palette" data-val="${p.id}">
+                      <i style="background:linear-gradient(135deg,${p.primary},${p.secondary})"></i>${esc(p.name)}
+                    </button>`).join('')}
+                  </div>
+                </section>
+
+                <section class="panel">
+                  <div class="panel-title">${icon('spark', 17)} Expresión facial</div>
+                  <div class="swatch-row">
+                    ${data.expressions.map(e => `<button class="chip ${c.expression === e.id ? 'active' : ''}" data-set-kind="expression" data-val="${e.id}">${esc(e.name)}</button>`).join('')}
+                  </div>
+                </section>
+
+                <section class="panel">
+                  <div class="panel-title">${icon('crown', 17)} Accesorio superior</div>
+                  <div class="opt-grid">
+                    ${data.accessories.map(acc => {
+                      const ok = isUnlocked(acc, 'accessory');
+                      const on = c.accessory === acc.id;
+                      return `<button class="opt-card ${on ? 'active' : ''} ${ok ? '' : 'locked'} ${ok && acc.rarity === 'holo' ? 'holo-border' : ''}" data-set-kind="accessory" data-val="${acc.id}" ${ok ? '' : 'disabled'}>
+                        <span class="opt-card-thumb">${PV.avatar({ avatar: state.avatar, palette: c.palette, expression: c.expression, accessory: acc.id, frame: 'default' })}</span>
+                        <b>${esc(acc.name)}</b>
+                        <small>${ok ? (acc.rarity || 'comun').toUpperCase() : unlockText(acc)}</small>
+                      </button>`;
+                    }).join('')}
+                  </div>
+                </section>
+
+                <section class="panel">
+                  <div class="panel-title">${icon('shield', 17)} Marco y fondo</div>
+                  <div class="swatch-row" style="margin-bottom:14px">
+                    ${data.frames.map(f => {
+                      const ok = isUnlocked(f, 'frame');
+                      return `<button class="chip ${c.frame === f.id ? 'active' : ''}" data-set-kind="frame" data-val="${f.id}" ${ok ? '' : 'disabled style="opacity:.48"'}>${esc(f.name)}${ok ? '' : ' · ' + unlockText(f)}</button>`;
+                    }).join('')}
+                  </div>
+                  <div class="swatch-row">
+                    ${data.banners.map(b => {
+                      const ok = isUnlocked(b, 'banner');
+                      return `<button class="pal-btn ${c.banner === b.id ? 'active' : ''}" data-set-kind="banner" data-val="${b.id}" ${ok ? '' : 'disabled style="opacity:.48"'}>
+                        <i style="background:${b.css}"></i>${esc(b.name)}
+                      </button>`;
+                    }).join('')}
+                  </div>
+                </section>
+              </div>
+            </div>`;
+          };
+
+          root.addEventListener('click', async e => {
+            if (e.target.closest('[data-studio-reset]')) {
+              draftAvatar = 'astro';
+              draft = { palette: 'astral', expression: 'happy', accessory: 'none', frame: 'default', banner: 'obsidian', title: 'viajero',
+                outfit: 'none', hat: 'none', hair: 'none', style: 'none', face: 'none', extra: 'none' };
+              render(); return;
+            }
+            const save = e.target.closest('[data-studio-save]');
+            if (save && !save.disabled) {
+              save.disabled = true;
+              try {
+                await PV.progression.update({ avatar: draftAvatar, equipped: draft });
+                PV.save(); PV.refreshChrome(); PV.sfx('coin');
+                PV.toast({ title: 'Apariencia guardada', msg: 'Tu personaje se ha actualizado.', icon: 'palette' });
+              } catch (err) { PV.progression.report(err); }
+              render(); return;
+            }
+            const btn = e.target.closest('[data-set-kind]');
+            if (!btn || btn.disabled) return;
+            const kind = btn.dataset.setKind;
+            const val = btn.dataset.val;
+            if (kind === 'avatar') draftAvatar = val;
+            else { draft[kind] = val; if (kind === 'palette') draft.style = 'none'; }
+            PV.sfx('click');
+            render();
+          });
+
+          render();
+        });
+      }
+    };
+  };
+
+  /* ---------------- Inventory Vault (#/inventory) ---------------- */
+  const invFilter = { kind: 'all' };
+  V.inventory = function () {
+    const html = `
+      <div class="page-head">
+        <div>
+          <div class="eyebrow"><span class="dot"></span> Vitrina de colección</div>
+          <h1 class="page-title">Tu <em>inventario</em></h1>
+          <p class="page-sub">Marcos, fondos, accesorios y títulos que desbloqueas jugando, subiendo nivel o consiguiendo logros.</p>
+        </div>
+        <a class="btn btn-primary btn-sm" href="#/customize">${icon('palette', 14)} Abrir Taller</a>
+      </div>
+      ${PV.profileTabs('inventory')}
+      <section class="panel" style="margin-bottom:18px"><div class="panel-title">${icon('bag', 17)} Tienda</div><div id="shop-preview"></div><div id="shop-root">Cargando catálogo…</div></section>
+      <div id="inv-root"><div class="panel muted">Cargando colección…</div></div>`;
+
+    return {
+      html,
+      init() {
+        const root = document.getElementById('inv-root');
+        const shop = document.getElementById('shop-root');
+        let alive = true;
+        PV.onCleanup(() => { alive = false; });
+
+        PV.progression.catalog().then(out => {
+          if (!alive) return;
+          const owned = new Set(PV.progression.inventory.map(i => i.item_id));
+          const slots = { outfits: 'outfit', hats: 'hat', hair: 'hair', styles: 'style', faces: 'face', extras: 'extra' };
+          const labels = { outfit: 'Ropa', hat: 'Sombreros', hair: 'Cabello', style: 'Estilos', face: 'Caras', extra: 'Accesorios adicionales' };
+          const wardrobe = new Map(Object.entries(slots).flatMap(([category, slot]) =>
+            (globalThis.PV_WARDROBE?.[category] || []).map(item => [item.id, { slot, item }])));
+          const groups = new Map();
+          (out.items || []).forEach(i => {
+            const w = wardrobe.get(i.id);
+            const group = w ? labels[w.slot] : ({ accessory: 'Accesorios', frame: 'Marcos', banner: 'Fondos', title: 'Títulos', avatar: 'Personajes' }[i.kind] || i.kind);
+            if (!groups.has(group)) groups.set(group, []);
+            groups.get(group).push(i);
+          });
+          shop.innerHTML = [...groups].map(([group, items]) => `<details class="ward-shop-group"><summary>${esc(group)} · ${items.length}</summary>
+            ${items.map(i => `<div class="record-row"><span>${esc(i.name)} · ${esc(wardrobe.get(i.id)?.item.rarity || i.rarity)}</span><b>${Number(i.price_coins)} monedas</b>
+            <button class="btn btn-ghost btn-sm" data-preview="${esc(i.id)}">Vista previa</button>
+            <button class="btn btn-primary btn-sm" data-buy="${esc(i.id)}" ${owned.has(i.id) || !i.price_coins ? 'disabled' : ''}>${owned.has(i.id) ? 'En inventario' : 'Comprar'}</button></div>`).join('')}</details>`).join('') || '<p class="muted">No hay artículos disponibles.</p>';
+          shop.querySelectorAll('[data-preview]').forEach(b => b.addEventListener('click', () => {
+            const id = b.dataset.preview, item = out.items.find(i => i.id === id);
+            const slot = wardrobe.get(id)?.slot || item.kind;
+            const preview = document.getElementById('shop-preview');
+            preview.innerHTML = `<div class="ward-preview">${PV.avatar({ avatar: state.avatar, ...state.cosmetics, [slot]: id })}<b>${esc(item.name)}</b></div>`;
+          }));
+        }).catch(() => { if (alive) shop.textContent = 'No se pudo cargar la tienda.'; });
+        shop.addEventListener('click', async e => {
+          const button = e.target.closest('[data-buy]');
+          if (!button || button.disabled) return;
+          button.disabled = true;
+          try {
+            await PV.progression.purchase(button.dataset.buy);
+            PV.toast({ title: 'Compra completada', msg: 'Artículo añadido al inventario.', icon: 'bag' });
+            window.dispatchEvent(new CustomEvent('pv:progression-ready'));
+          } catch (err) { PV.progression.report(err); button.disabled = false; }
+        });
+
+        loadCosmetics().then(data => {
+          if (!alive || !root) return;
+          if (!data) {
+            root.innerHTML = PV.emptyState('bag', 'No se pudo cargar el inventario', 'Intenta recargar la página.', '');
+            return;
+          }
+          const allItems = [
+            ...data.accessories.filter(x => x.id !== 'none').map(x => ({ ...x, kind: 'accessory', kindLabel: 'Accesorio' })),
+            ...data.frames.map(x => ({ ...x, kind: 'frame', kindLabel: 'Marco' })),
+            ...data.banners.map(x => ({ ...x, kind: 'banner', kindLabel: 'Fondo' })),
+            ...data.titles.map(x => ({ ...x, kind: 'title', kindLabel: 'Título', desc: 'Etiqueta visible en tu pasaporte de jugador.' }))
+          ];
+          for (const [category, slot, label] of [['outfits','outfit','Ropa'],['hats','hat','Sombrero'],['hair','hair','Cabello'],['styles','style','Estilo'],['faces','face','Cara'],['extras','extra','Accesorio']]) {
+            allItems.push(...(data[category] || []).filter(x => PV.progression.inventory.some(i => i.item_id === x.id))
+              .map(x => ({ ...x, kind: slot, kindLabel: label, wardrobe: true })));
+          }
+
+          const render = () => {
+            const c = ensureCosmeticsState();
+            const list = allItems.filter(it => invFilter.kind === 'all' || it.kind === invFilter.kind);
+            const unlockedCount = allItems.filter(it => isUnlocked(it)).length;
+
+            root.innerHTML = `
+              <div class="ach-progress" style="margin-bottom:20px">
+                <div class="ach-progress-text">
+                  <b>${unlockedCount} de ${allItems.length} coleccionables desbloqueados</b>
+                  <p>Equipa tus favoritos en tu perfil de jugador.</p>
+                </div>
+                <div class="row">
+                  ${[['all', 'Todos'], ['accessory', 'Accesorios'], ['frame', 'Marcos'], ['banner', 'Fondos'], ['title', 'Títulos'],
+                    ['outfit','Ropa'], ['hat','Sombreros'], ['hair','Cabello'], ['style','Estilos'], ['face','Caras'], ['extra','Extras']].map(([k, l]) =>
+                    `<button class="chip ${invFilter.kind === k ? 'active' : ''}" data-inv-kind="${k}">${l}</button>`).join('')}
+                </div>
+              </div>
+              <div class="inv-grid">
+                ${list.map(it => {
+                  const ok = isUnlocked(it);
+                  const eq = c[it.kind] === it.id;
+                  const holo = ok && it.rarity === 'holo' ? 'holo-border holo-sheen' : '';
+                  let preview = '';
+                  if (it.wardrobe) preview = PV.avatar({ avatar: state.avatar, ...c, [it.kind]: it.id });
+                  else if (it.kind === 'accessory') preview = PV.avatar({ avatar: state.avatar, palette: c.palette, expression: c.expression, accessory: it.id, frame: 'default' });
+                  else if (it.kind === 'frame') preview = PV.avatar({ avatar: state.avatar, palette: c.palette, expression: c.expression, accessory: c.accessory, frame: it.id });
+                  else if (it.kind === 'banner') preview = `<div style="width:100%;height:100%;background:${it.css}"></div>`;
+                  else preview = `<span class="rarity-chip rarity-${it.rarity || 'comun'}">${esc(it.name)}</span>`;
+
+                  return `<article class="inv-card ${eq ? 'is-equipped' : ''} ${ok ? '' : 'is-locked'} ${holo}">
+                    <div class="inv-preview">${preview}</div>
+                    <div class="inv-head">
+                      <span class="rarity-chip rarity-${it.rarity || 'comun'}">${(it.rarity || 'comun').toUpperCase()}</span>
+                      <span class="muted" style="font-size:11px">${it.kindLabel}</span>
+                    </div>
+                    <b>${esc(it.name)}</b>
+                    <p>${esc(it.desc || '')}</p>
+                    <div class="inv-foot">
+                      <span class="muted" style="font-size:11.5px">${ok ? (eq ? 'Equipado' : 'Disponible') : 'Requiere ' + unlockText(it)}</span>
+                      ${ok
+                        ? `<button class="btn ${eq ? 'btn-ghost' : 'btn-primary'} btn-sm" data-equip-kind="${it.kind}" data-equip-id="${eq ? ({ accessory: 'none', frame: 'default', banner: 'obsidian', title: 'viajero' }[it.kind] || 'none') : it.id}">${eq ? 'Desequipar' : 'Equipar'}</button>`
+                        : `<span class="muted">${icon('lock', 15)}</span>`}
+                    </div>
+                  </article>`;
+                }).join('')}
+              </div>`;
+          };
+
+          root.addEventListener('click', async e => {
+            const fk = e.target.closest('[data-inv-kind]');
+            if (fk) { invFilter.kind = fk.dataset.invKind; PV.sfx('click'); render(); return; }
+            const eq = e.target.closest('[data-equip-kind]');
+            if (eq) {
+              const c = ensureCosmeticsState();
+              try {
+                await PV.progression.update({ equipped: { ...c, [eq.dataset.equipKind]: eq.dataset.equipId } });
+              } catch (err) { PV.progression.report(err); return; }
+              PV.save(); PV.refreshChrome(); PV.sfx('coin');
+              PV.toast({ title: 'Coleccionable equipado', msg: 'Ya se ve en tu perfil y salas.', icon: 'bag', color: 'var(--a1)', duration: 1800 });
+              render();
+            }
+          });
+
+          render();
+        });
+      }
+    };
+  };
+
+  /* ---------------- Events Board (#/events) ---------------- */
+  V.events = function () {
+    const day = Math.floor(Date.now() / 86400000);
+    const daily = D.GAMES[day % D.GAMES.length];
+    const dailySolo = daily.solo !== false;
+
+    const html = `
+      <div class="page-head">
+        <div>
+          <div class="eyebrow"><span class="dot"></span> Agenda del salón</div>
+          <h1 class="page-title">Eventos y <em>retos</em></h1>
+          <p class="page-sub">Desafíos diarios, noches temáticas en salas online y retos de puntuación.</p>
+        </div>
+        <a class="btn btn-primary btn-sm" href="#/rooms">${icon('users', 14)} Abrir sala</a>
+      </div>
+      <div id="events-root"><div class="panel muted">Cargando eventos…</div></div>`;
+
+    return {
+      html,
+      init() {
+        const root = document.getElementById('events-root');
+        let alive = true;
+        PV.onCleanup(() => { alive = false; });
+
+        loadEvents().then(data => {
+          if (!alive || !root) return;
+          if (!data) {
+            root.innerHTML = PV.emptyState('calendar', 'No se pudieron cargar los eventos', 'Intenta recargar la página.', '');
+            return;
+          }
+          const s = data.season || {};
+          const sg = PV.gameById(s.gameId) || D.GAMES[0];
+          root.innerHTML = `
+            <section class="event-hero holo-sheen" style="--ev1:${s.accent || '#FF6B5B'}">
+              ${PV.cover(sg, 'cover-hero', { hero: true, eager: true })}
+              <div class="event-hero-fade"></div>
+              <div class="event-hero-copy">
+                <span class="pixel-pill">${esc(s.tag || 'TEMPORADA')}</span>
+                <h2>${esc(s.title || 'Noches de Salón Astral')}</h2>
+                <p>${esc(s.subtitle || '')}</p>
+                <div class="row" style="margin-top:4px">
+                  <a class="btn btn-coral" href="#/rooms" data-online-game="${sg.id}">${icon('users', 15)} Unirse a sala destacada</a>
+                  <a class="btn btn-ghost" href="#/game/${sg.id}">Ver juego</a>
+                </div>
+              </div>
+            </section>
+
+            <section class="section" style="margin-top:26px">
+              <div class="spotlight-tile" style="--q:${daily.color}">
+                <span class="spotlight-thumb">${PV.cover(daily)}</span>
+                <span class="spotlight-copy">
+                  <small>Juego destacado</small>
+                  <b>${esc(daily.title)}</b>
+                  <span>${esc(daily.tagline)}</span>
+                </span>
+                <a class="btn btn-primary btn-sm" href="${dailySolo ? '#/play/' + daily.id : '#/rooms'}" ${dailySolo ? '' : `data-online-game="${daily.id}"`}>${icon(dailySolo ? 'play' : 'users', 14)} ${dailySolo ? 'Jugar reto' : 'Crear sala'}</a>
+              </div>
+            </section>
+
+            <section class="section" style="margin-top:26px">
+              ${PV.sectionHead('Eventos activos', 'Rotación destacada de la temporada')}
+              <div class="events-grid">
+                ${(data.events || []).map(ev => {
+                  const g = PV.gameById(ev.gameId) || D.GAMES[0];
+                  const online = ev.mode === 'online' || ev.mode === 'both';
+                  const solo = ev.mode === 'solo' || ev.mode === 'both';
+                  return `<article class="event-card" style="--ev1:${ev.accent || g.color};--g1:${g.color};--g2:${g.color2}">
+                    <div class="event-card-art">${PV.cover(g)}</div>
+                    <div class="event-card-body">
+                      <small>${esc(ev.kind)} · ${({ upcoming: 'Próximo', active: 'Activo', finished: 'Finalizado' })[ev.status] || ''}</small>
+                      <h3>${esc(ev.title)}</h3>
+                      <p>${esc(ev.desc)}</p>
+                      ${ev.reward.coins || ev.reward.xp ? `<p>Recompensa prevista · ${Number(ev.reward.coins) || 0} monedas · ${Number(ev.reward.xp) || 0} XP</p>` : ''}
+                      ${(data.missions || []).filter(m => m.rule_json?.event_id === ev.id).map(m =>
+                        `<p>${esc(m.title)} · ${Number(m.progress) || 0}/${Number(m.target) || 1}</p>`).join('')}
+                      <div class="event-card-foot">
+                        <span class="event-reward">${icon('clock', 13)} ${esc(ev.schedule || '')}</span>
+                        <span class="row">
+                          ${solo ? `<a class="btn btn-ghost btn-sm" href="#/play/${g.id}">Jugar solo →</a>` : ''}
+                          ${online ? `<a class="btn btn-ghost btn-sm" href="#/rooms" data-online-game="${g.id}">Crear sala →</a>` : ''}
+                        </span>
+                      </div>
+                    </div>
+                  </article>`;
+                }).join('')}
+              </div>
+            </section>
+            <section class="panel" style="margin-top:18px"><div class="panel-title">${icon('calendar', 17)} Misiones</div>
+              ${(data.missions || []).filter(m => m.cadence !== 'event').map(m => `<div class="record-row"><span>${esc(m.title)} · ${esc(m.cadence)}</span><b>${Number(m.progress) || 0}/${Number(m.target) || 1}</b></div>`).join('') || '<p class="muted">No hay misiones disponibles.</p>'}
+            </section>`;
+        });
+      }
+    };
+  };
+})();

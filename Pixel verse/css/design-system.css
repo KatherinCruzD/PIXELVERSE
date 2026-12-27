@@ -1,0 +1,309 @@
+/* =========================================================
+   PIXELVERSE — Design System ("Arcade Astral")
+   Tokens, environmental themes, typography & shared surfaces
+   ========================================================= */
+
+:root {
+  /* Core backgrounds & surfaces (Astral default) */
+  --bg: #0B0E1A;
+  --bg2: #070913;
+  --bg-canvas: #0B0E1A;
+  --bg-deep: #070913;
+  --panel: #13182B;
+  --panel2: #1B223B;
+  --panel3: #232B49;
+  --surface-1: #13182B;
+  --surface-2: #1B223B;
+  --surface-3: #232B49;
+  --surface-glass: rgba(19, 24, 43, 0.78);
+  --surface-glass-strong: rgba(11, 14, 26, 0.88);
+  --surface-paper: #F6F2EA;
+  --surface-paper-edge: #E5DDD0;
+
+  /* Borders */
+  --line: rgba(210, 220, 255, 0.10);
+  --line2: rgba(210, 220, 255, 0.20);
+  --line-strong: rgba(210, 220, 255, 0.30);
+
+  /* Ink / Text hierarchy */
+  --text: #F4F6FF;
+  --ink-primary: #F4F6FF;
+  --muted: #B2BBE0;
+  --ink-secondary: #B2BBE0;
+  --dim: #7D88B3;
+  --ink-muted: #7D88B3;
+  --ink-on-paper: #1A1E2E;
+
+  /* Brand accents (harmonized, high contrast) */
+  --a1: #2AD4E8;           /* Astral cyan */
+  --a2: #FF6B5B;           /* Warm coral */
+  --a3: #7EE081;           /* Mint lime */
+  --a4: #FFC857;           /* Sunlit amber (fixes undefined var(--a4) in rooms.js) */
+  --brand-cyan: #2AD4E8;
+  --brand-coral: #FF6B5B;
+  --brand-amber: #FFC857;
+  --brand-lime: #7EE081;
+  --brand-violet: #9E7BFF;
+  --brand-pink: #FF6B9D;
+  --danger: #FF5C72;
+
+  /* Rare holographic foil (strictly punctual use) */
+  --holo-foil: linear-gradient(125deg, #2AD4E8 0%, #9E7BFF 34%, #FF6B9D 68%, #FFC857 100%);
+  --holo-sheen: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.26) 45%, rgba(42, 212, 232, 0.22) 55%, rgba(255, 200, 87, 0.22) 65%, transparent 82%);
+
+  /* Typography */
+  --font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-pixel: 'Press Start 2P', monospace; /* Micro-accents only (≤5% UI) */
+
+  /* Radii & elevation */
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 6px 18px rgba(4, 6, 14, 0.28);
+  --shadow: 0 18px 46px rgba(4, 6, 14, 0.44);
+  --shadow-lg: 0 28px 70px rgba(4, 6, 14, 0.56);
+
+  /* Shell dimensions */
+  --topbar-h: 72px;
+  --container-max: 1320px;
+}
+
+/* ---------- Full Environmental Themes (data-theme) ---------- */
+[data-theme="synthwave"] {
+  /* Sunset Club */
+  --bg: #120B1E;
+  --bg2: #090612;
+  --bg-canvas: #120B1E;
+  --bg-deep: #090612;
+  --panel: #1C132C;
+  --panel2: #271B3D;
+  --panel3: #33234E;
+  --surface-1: #1C132C;
+  --surface-2: #271B3D;
+  --surface-3: #33234E;
+  --surface-glass: rgba(28, 19, 44, 0.80);
+  --line: rgba(255, 200, 190, 0.11);
+  --line2: rgba(255, 200, 190, 0.22);
+  --a1: #FF8C42;
+  --a2: #B07CFF;
+  --a3: #FFD166;
+  --a4: #FF6B9D;
+  --muted: #C7B9DE;
+  --dim: #8D7DAD;
+}
+
+[data-theme="matrix"] {
+  /* Bio Lab */
+  --bg: #081312;
+  --bg2: #050C0B;
+  --bg-canvas: #081312;
+  --bg-deep: #050C0B;
+  --panel: #10211F;
+  --panel2: #172E2B;
+  --panel3: #1F3B37;
+  --surface-1: #10211F;
+  --surface-2: #172E2B;
+  --surface-3: #1F3B37;
+  --surface-glass: rgba(16, 33, 31, 0.80);
+  --line: rgba(170, 245, 225, 0.10);
+  --line2: rgba(170, 245, 225, 0.21);
+  --a1: #5CE6A0;
+  --a2: #2AD4E8;
+  --a3: #FFE066;
+  --a4: #9DE67E;
+  --muted: #A6C8C1;
+  --dim: #6E918A;
+}
+
+[data-theme="amber"] {
+  /* Arcade Lounge */
+  --bg: #15100D;
+  --bg2: #0C0907;
+  --bg-canvas: #15100D;
+  --bg-deep: #0C0907;
+  --panel: #211915;
+  --panel2: #2D221D;
+  --panel3: #3A2C25;
+  --surface-1: #211915;
+  --surface-2: #2D221D;
+  --surface-3: #3A2C25;
+  --surface-glass: rgba(33, 25, 21, 0.82);
+  --line: rgba(255, 220, 180, 0.10);
+  --line2: rgba(255, 220, 180, 0.21);
+  --a1: #FFB84D;
+  --a2: #FF6B5B;
+  --a3: #9FE084;
+  --a4: #FFD97D;
+  --muted: #CBB9AA;
+  --dim: #927E6F;
+}
+
+/* ---------- Numeric discipline ---------- */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Editorial Eyebrow / Micro pixel pill ---------- */
+.pixel-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--a1);
+  background: color-mix(in srgb, var(--a1) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--a1) 30%, transparent);
+}
+
+/* ---------- Punctual holographic surface ---------- */
+.holo-border {
+  position: relative;
+}
+.holo-border::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: var(--holo-foil);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.72;
+  transition: opacity 0.25s ease;
+}
+.holo-border:hover::before {
+  opacity: 1;
+}
+
+.holo-sheen {
+  position: relative;
+  overflow: hidden;
+}
+.holo-sheen::after {
+  content: '';
+  position: absolute;
+  inset: -40% -100%;
+  background: var(--holo-sheen);
+  transform: translateX(-65%) rotate(8deg);
+  transition: transform 0.75s cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+  z-index: 3;
+}
+.holo-sheen:hover::after,
+.holo-sheen:focus-visible::after {
+  transform: translateX(65%) rotate(8deg);
+}
+
+/* ---------- Rarity chips ---------- */
+.rarity-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid var(--line2);
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.04);
+}
+.rarity-comun { color: #B2BBE0; border-color: rgba(178, 187, 224, 0.28); }
+.rarity-raro { color: #2AD4E8; border-color: rgba(42, 212, 232, 0.42); background: rgba(42, 212, 232, 0.09); }
+.rarity-epico { color: #C0A6FF; border-color: rgba(158, 123, 255, 0.45); background: rgba(158, 123, 255, 0.12); }
+.rarity-holo {
+  color: #0B0E1A;
+  border-color: transparent;
+  background: var(--holo-foil);
+  font-weight: 800;
+}
+
+/* ---------- Tactile paper surface (draw pads & editorial cards) ---------- */
+.surface-paper {
+  background: var(--surface-paper);
+  color: var(--ink-on-paper);
+  border: 1px solid var(--surface-paper-edge);
+  box-shadow: 0 12px 32px rgba(4, 6, 14, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+/* ---------- Avatar layered display ---------- */
+.pv-avatar {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+  isolation: isolate;
+}
+.pv-avatar-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.pv-avatar-art {
+  position: relative;
+  z-index: 1;
+  width: 92%;
+  height: 92%;
+  display: block;
+}
+.pv-avatar-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.pv-avatar.frame-default .pv-avatar-frame {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--a1) 45%, transparent);
+}
+.pv-avatar.frame-cyan .pv-avatar-frame {
+  box-shadow: inset 0 0 0 2.5px #2AD4E8, inset 0 0 18px rgba(42, 212, 232, 0.25);
+}
+.pv-avatar.frame-gold .pv-avatar-frame {
+  box-shadow: inset 0 0 0 2.5px #FFC857, inset 0 0 18px rgba(255, 200, 87, 0.28);
+}
+.pv-avatar.frame-violet .pv-avatar-frame {
+  box-shadow: inset 0 0 0 2.5px #9E7BFF, inset 0 0 20px rgba(158, 123, 255, 0.3);
+}
+.pv-avatar.frame-coral .pv-avatar-frame {
+  box-shadow: inset 0 0 0 2.5px #FF6B5B, inset 0 0 18px rgba(255, 107, 91, 0.28);
+}
+.pv-avatar.frame-holo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 3px;
+  background: var(--holo-foil);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* ---------- Performance mode overrides ---------- */
+body.perf-mode .holo-border::before,
+body.perf-mode .holo-sheen::after,
+body.perf-mode .pv-avatar.frame-holo::after {
+  display: none;
+}
+body.perf-mode .surface-paper {
+  box-shadow: 0 4px 12px rgba(4, 6, 14, 0.25);
+}

@@ -3,15 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#05060e">
+<meta name="theme-color" content="#0B0E1A">
 <title>PIXELVERSE — Tu universo de minijuegos</title>
-<meta name="description" content="PIXELVERSE: plataforma de minijuegos pixel art retro-futurista. Explora, juega, supera récords y desbloquea logros.">
+<meta name="description" content="PIXELVERSE: salón recreativo moderno y multijugador en tiempo real. Explora 14 juegos con identidad propia, salas con amigos, avatares y retos.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/design-system.css">
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/views.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' fill='%2305060e'/%3E%3Crect x='1' y='1' width='2' height='2' fill='%2322e6ff'/%3E%3Crect x='5' y='1' width='2' height='2' fill='%23ff2bd6'/%3E%3Crect x='3' y='3' width='2' height='2' fill='%239dff3c'/%3E%3Crect x='1' y='5' width='2' height='2' fill='%23ffe93c'/%3E%3Crect x='5' y='5' width='2' height='2' fill='%23ff7a2f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/meta-views.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%232AD4E8'/%3E%3Cstop offset='0.55' stop-color='%239E7BFF'/%3E%3Cstop offset='1' stop-color='%23FF6B5B'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='%230B0E1A'/%3E%3Cpath d='M16 5l9.5 6.8-3.6 11.2H10.1L6.5 11.8z' fill='url(%23g)'/%3E%3Ccircle cx='13' cy='15' r='1.7' fill='%230B0E1A'/%3E%3Ccircle cx='19' cy='15' r='1.7' fill='%230B0E1A'/%3E%3Cpath d='M13.5 19.2c1.4 1.3 3.6 1.3 5 0' stroke='%230B0E1A' stroke-width='1.8' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
 </head>
 <body>
 
@@ -19,15 +21,13 @@
     <div class="boot-mark" id="boot-mark"></div>
     <div class="boot-logo">PIXEL<span>VERSE</span></div>
     <div class="boot-bar"><i></i></div>
-    <div class="boot-text">CARGANDO UNIVERSO...</div>
-    <button class="boot-skip" id="boot-skip">ENTRAR ▸</button>
+    <div class="boot-text">PREPARANDO EL SALÓN</div>
+    <button class="boot-skip" id="boot-skip">ENTRAR →</button>
   </div>
 
   <canvas id="bg-particles" aria-hidden="true"></canvas>
   <div class="bg-aura" aria-hidden="true"></div>
-  <div class="bg-grid" aria-hidden="true"></div>
   <div class="scanlines" id="scanlines" aria-hidden="true"></div>
-  <div class="vignette" aria-hidden="true"></div>
 
   <header class="topbar" id="topbar">
     <a href="#/home" class="brand" aria-label="PIXELVERSE inicio">
@@ -37,12 +37,14 @@
     <nav class="mainnav" id="mainnav" aria-label="Navegación principal"></nav>
     <div class="topbar-actions">
       <button class="icon-btn" id="btn-search" aria-label="Buscar juegos" title="Buscar ( / )"></button>
+      <a class="icon-btn" href="#/ranking" id="btn-ranking" aria-label="Ranking" title="Ranking"></a>
       <a class="icon-btn" href="#/settings" id="btn-settings" aria-label="Configuración" title="Configuración"></a>
       <a class="avatar-btn" href="#/profile" id="avatar-btn" aria-label="Perfil"></a>
     </div>
   </header>
 
   <main id="app" class="app" role="main"></main>
+  <noscript><div style="padding:120px 24px;text-align:center;font-family:sans-serif;color:#F4F6FF">PIXELVERSE necesita JavaScript para funcionar. Actívalo en tu navegador.</div></noscript>
 
   <nav class="bottomnav" id="bottomnav" aria-label="Navegación móvil"></nav>
 
@@ -50,12 +52,25 @@
   <div id="modal-root"></div>
 
   <script src="js/data.js"></script>
+  <script src="js/expansion-catalog.js"></script>
+  <script src="js/sound-bank.js"></script>
+  <script src="js/sound-player.js"></script>
+  <script src="js/wardrobe-catalog.js"></script>
   <script src="js/art.js"></script>
-  <script src="js/games.js"></script>
-  <script src="js/games2.js"></script>
+  <script src="js/gamekit.js"></script>
   <script src="js/core.js"></script>
   <script src="js/views.js"></script>
+  <script src="js/meta.js"></script>
   <script src="js/play.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/services/supabaseAuth.js"></script>
+  <script src="js/services/net.js"></script>
+  <script src="js/progression.js"></script>
+  <script src="js/online.js"></script>
+  <script src="js/expansion-register.js"></script>
+  <script src="js/rooms.js"></script>
+  <script src="js/astral-effects.js"></script>
   <script src="js/app.js"></script>
+  <!-- Minigames are NOT loaded here: js/play.js loads js/games/<id>.js on demand via PV.loadGame(id). -->
 </body>
 </html>

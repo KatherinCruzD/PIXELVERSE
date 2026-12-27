@@ -1,0 +1,36 @@
+# Render Free Blueprint — PIXELVERSE Backend (Node.js + Express + Socket.IO)
+# Does NOT provision Render PostgreSQL (expires after 30 days).
+# Use Supabase PostgreSQL Free (IPv4 Supavisor Pooler) via DATABASE_URL.
+services:
+  - type: web
+    name: pixelverse-backend
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ALLOW_LEGACY_COOKIE_AUTH
+        value: "0"
+      - key: SUPABASE_JWT_AUD
+        value: authenticated
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL_CA
+        sync: false
+      - key: DATABASE_SSL_REJECT_UNAUTHORIZED
+        value: "1"
+      - key: SUPABASE_URL
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
