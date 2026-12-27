@@ -34,3 +34,15 @@ services:
         sync: false
       - key: FRONTEND_URL
         sync: false
+
+  - type: web
+    name: pixelverse-frontend
+    runtime: static
+    buildCommand: node scripts/build-static.cjs
+    staticPublishPath: ./pixelverse-static
+    envVars:
+      - key: PUBLIC_API_URL
+        fromService:
+          name: pixelverse-backend
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
