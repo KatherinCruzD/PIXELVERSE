@@ -1040,6 +1040,9 @@ test('Impostor: no-vote timeout, crew leaving (continues at 3, ends below 3) and
 
 test('Socket integration: DrawGuess roles, private word, drawing/guess to reveal and host cancel', async () => {
   const server = await createPixelverseServer({
+    databaseUrl: '',
+    supabaseUrl: '',
+    allowLegacyCookieAuth: true,
     pgliteDir: 'memory://',
     port: 0,
     host: '127.0.0.1',

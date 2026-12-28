@@ -389,6 +389,7 @@ test('legacy auth routes disabled (410) when ALLOW_LEGACY_COOKIE_AUTH=0 and Sock
   await assert.rejects(() => jwtVerifier.verify(hsTok));
 
   const server = await createPixelverseServer({
+    databaseUrl: '',
     pgliteDir: 'memory://',
     supabaseUrl: 'https://proj.supabase.co',
     allowLegacyCookieAuth: false,

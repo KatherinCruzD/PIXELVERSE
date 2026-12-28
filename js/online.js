@@ -186,7 +186,7 @@
         const disc = p.disc === 1 ? '<span class="onl-disc d1" title="Ficha 1"></span>' : p.disc === 2 ? '<span class="onl-disc d2" title="Ficha 2"></span>' : '';
         const gain = (p.lastGain || 0) > 0 ? `<span class="onl-gain">+${PV.fmt(p.lastGain)}</span>` : '';
         return `<div class="onl-player ${isMe ? 'is-me' : ''} ${off ? 'is-off' : ''} ${(p.isTurn && !endedInfo) ? 'is-turn' : ''}">
-          <span class="onl-pava">${PV.avatar(isMe ? null : { avatar: p.avatar || 'astro' })}</span>
+          <span class="onl-pava">${PV.avatar(isMe ? null : { ...(p.equipped || {}), avatar: p.avatar || 'astro' })}</span>
           <span class="onl-pinfo"><b>${disc}${PV.esc(p.name || 'JUGADOR')}</b><span class="onl-ptags">${tags.join('')}</span></span>
           <span class="onl-pscore">${gain}<b>${PV.fmt(p.score || 0)}</b><em>${PV.esc(p.scoreLabel || 'pts')}</em></span>
         </div>`;
@@ -218,6 +218,7 @@
       endedInfo = payload;
       if (payload.state) ingestState(payload.state, null);
       renderEnded(payload);
+      if (!payload.aborted && PV.progression) PV.progression.refresh().catch(() => {});
     }
 
     /* ---------------- end overlay ---------------- */
@@ -351,7 +352,7 @@
     const maxLines = Math.min(Number(opts.maxLines) || DPAD_LIMIT, DPAD_LIMIT);
     const batchSize = Math.max(1, Math.min(Number(opts.batchSize) || DPAD_BATCH, DPAD_BATCH));
     const showToolbar = opts.toolbar !== false;
-    let color = 0;
+    let color = Math.min(1, palette.length - 1);
     let width = widths[Math.min(1, widths.length - 1)];
     let strokes = [];
     let lineCount = 0;
@@ -644,7 +645,7 @@
     const palette = Array.isArray(opts.colors) && opts.colors.length ? opts.colors.slice() : DPAD_PALETTE.slice();
     const maxLines = Math.min(Number(opts.maxLines) || DPAD_LIMIT, DPAD_LIMIT);
     let destroyed = false, enabled = opts.disabled !== true, activePointer = null;
-    let tool = 'pencil', colorIndex = 0, width = 5, start = null, last = null;
+    let tool = 'pencil', colorIndex = Math.min(1, palette.length - 1), width = 5, start = null, last = null;
     let strokes = [], redo = [], customHex = null;
     let recent = [], favorites = [];
     try { recent = JSON.parse(localStorage.getItem('pv-draw-recent') || '[]').slice(0, 6); favorites = JSON.parse(localStorage.getItem('pv-draw-favorites') || '[]').slice(0, 8); } catch (e) {}
@@ -696,12 +697,22 @@
     function redraw(preview) {
       if(destroyed) return;
       const s=size(); if(!s) return;
-      ctx.clearRect(0,0,s.w,s.h); ctx.fillStyle='#f8f8f2'; ctx.fillRect(0,0,s.w,s.h);
+      ctx.clearRect(0,0,s.w,s.h); ctx.fillStyle='#f6f2ea'; ctx.fillRect(0,0,s.w,s.h);
       for(const stroke of strokes) for(const seg of stroke) drawSeg(seg);
       if(preview) drawSeg(preview);
     }
     function flatCount(){ return strokes.reduce((n,s)=>n+s.length,0); }
-    function emitBatch(batch) { if(opts.onBatch) opts.onBatch(batch,{append:false}); }
+    let pendingSegments = [], flushTimer = 0, sentStroke = false;
+    function emitBatch(batch, append = false) {
+      if (!opts.onBatch) return;
+      for (let i = 0; i < batch.length; i += 40) opts.onBatch(batch.slice(i, i + 40), { append: append || i > 0 });
+    }
+    function flushSegments() {
+      if (flushTimer) { clearTimeout(flushTimer); flushTimer = 0; }
+      if (!pendingSegments.length) return;
+      const batch = pendingSegments; pendingSegments = [];
+      emitBatch(batch, sentStroke); sentStroke = true;
+    }
     function addStroke(batch) {
       if(!batch.length) return;
       if(flatCount()+batch.length>maxLines){ if(opts.onLimit) opts.onLimit(maxLines); return; }
@@ -741,13 +752,14 @@
       const a=rgb(hex);
       palette.forEach((p,i)=>{const b=rgb(p),d=a.reduce((n,v,k)=>n+(v-b[k])**2,n=0);if(d<bv){bv=d;best=i;}});
       colorIndex=best;
+      customHex=palette[best];
       root.querySelectorAll('[data-ad-color]').forEach(b=>b.classList.toggle('on',Number(b.dataset.adColor)==best));
-      recent=[hex,...recent.filter(c=>c!==hex)].slice(0,6); storeList('pv-draw-recent',recent); renderLists(); updateStatus();
+      recent=[customHex,...recent.filter(c=>c!==customHex)].slice(0,6); storeList('pv-draw-recent',recent); renderLists(); updateStatus();
     }
     function nearestPick(hex){customHex=hex; setCustom(hex);}
     function floodFill(pt){
       const W=160,H=120,off=document.createElement('canvas'); off.width=W;off.height=H; const o=off.getContext('2d');
-      o.fillStyle='#f8f8f2';o.fillRect(0,0,W,H);
+      o.fillStyle='#f6f2ea';o.fillRect(0,0,W,H);
       for(const stroke of strokes) for(const segm of stroke){o.strokeStyle=colorOf(segm);o.lineWidth=Math.max(.5,segm[5]*.18);o.beginPath();o.moveTo(segm[0]/1000*W,segm[1]/1000*H);o.lineTo(segm[2]/1000*W,segm[3]/1000*H);o.stroke();}
       const img=o.getImageData(0,0,W,H),d=img.data,sx=Math.max(0,Math.min(W-1,Math.round(pt.x/1000*W))),sy=Math.max(0,Math.min(H-1,Math.round(pt.y/1000*H)));
       const idx=(sy*W+sx)*4,target=[d[idx],d[idx+1],d[idx+2],d[idx+3]], fill=[...palette[colorIndex].match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i)?.slice(1).map(v=>parseInt(v,16))||[248,248,242],255];
@@ -777,16 +789,34 @@
     canvas.addEventListener('pointerdown',e=>{if(!enabled||activePointer!=null)return;if(e.pointerType==='mouse'&&e.button!==0)return;e.preventPreventDefault?.();e.preventDefault();activePointer=e.pointerId;try{canvas.setPointerCapture(e.pointerId);}catch(x){}
       const p=norm(e);start=p;last=p;
       if(tool==='fill'){floodFill(p);activePointer=null;return;}
-      if(tool==='eraser'||tool==='pencil') strokes.push([]); 
+      if(tool==='eraser'||tool==='pencil') { strokes.push([]); sentStroke = false; }
     });
     function move(e){if(activePointer!==e.pointerId||!start)return;e.preventDefault();const p=norm(e);
-      if(tool==='eraser'||tool==='pencil'){const cur=strokes[strokes.length-1]; if(!cur)return;const s=[last.x,last.y,p.x,p.y,tool==='eraser'?0:colorIndex,width];cur.push(s);last=p;drawSeg(s);return;}
+      if(tool==='eraser'||tool==='pencil'){
+        const cur=strokes[strokes.length-1]; if(!cur)return;
+        if(flatCount() >= maxLines) { flushSegments(); if(opts.onLimit) opts.onLimit(maxLines); return; }
+        const s=[last.x,last.y,p.x,p.y,tool==='eraser'?0:colorIndex,width];
+        cur.push(s); pendingSegments.push(s); last=p; drawSeg(s);
+        if(pendingSegments.length>=40) flushSegments();
+        else if(!flushTimer) flushTimer=setTimeout(flushSegments,140);
+        return;
+      }
       const preview = tool==='line' ? seg(start,p) : (shapeSegments(start,p)[0] || null);
       redraw(preview);
     }
     canvas.addEventListener('pointermove',move);
     function up(e){if(activePointer!==e.pointerId)return;activePointer=null;const p=norm(e);
-      if(tool==='pencil'||tool==='eraser'){const cur=strokes.pop();if(!cur||!cur.length){} else {redo=[];emitBatch(cur);}}
+      if(tool==='pencil'||tool==='eraser'){
+        const cur=strokes[strokes.length-1];
+        if(!cur || !cur.length) {
+          if(cur) strokes.pop();
+          if(flatCount()<maxLines) {
+            const dot=[p.x,p.y,Math.min(1000,p.x+3),p.y,tool==='eraser'?0:colorIndex,width];
+            strokes.push([dot]); pendingSegments.push(dot);
+          }
+        }
+        redo=[]; flushSegments();
+      }
       else if(tool==='line'||tool==='rect'||tool==='square'||tool==='circle'||tool==='oval'){const batch=shapeSegments(start,p);addStroke(batch);}
       start=null;last=null;redraw();
       try{canvas.releasePointerCapture(e.pointerId);}catch(x){}
@@ -815,9 +845,12 @@
     root.querySelector('[data-ad-custom]').addEventListener('change',e=>{const c=e.target.value;if(!favorites.includes(c)){favorites=[c,...favorites].slice(0,8);storeList('pv-draw-favorites',favorites);}renderLists();});
     function onKey(e){if(!enabled||e.target.matches('input'))return;const k=e.key.toLowerCase();const map={p:'pencil',l:'line',r:'rect',s:'square',c:'circle',o:'oval',e:'eraser',f:'fill'};if(map[k]){tool=map[k];root.querySelectorAll('[data-ad-tool]').forEach(b=>b.classList.toggle('on',b.dataset.adTool===tool));updateStatus();}if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();root.querySelector('[data-ad-undo]').click();}if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();root.querySelector('[data-ad-redo]').click();}}
     document.addEventListener('keydown',onKey);
-    let ro=typeof ResizeObserver==='function'?new ResizeObserver(()=>redraw()):null;if(ro)ro.observe(canvas);else window.addEventListener('resize',()=>redraw());
+    const onResize=()=>redraw();
+    let ro=typeof ResizeObserver==='function'?new ResizeObserver(onResize):null;if(ro)ro.observe(canvas);else window.addEventListener('resize',onResize);
 
     const api={flat(){return strokes.flat().map(s=>s.slice());},reload(lines){strokes=[];(lines||[]).forEach(s=>Array.isArray(s)&&s.length===6&&strokes.push([s.slice()]));redraw();},matches(lines){return JSON.stringify(api.flat())===JSON.stringify(lines||[]);},popStroke(){if(!strokes.length)return false;strokes.pop();redraw();return true;},clearLocal(){strokes=[];redraw();},setEnabled(on){enabled=!!on;wrap.classList.toggle('is-disabled',!enabled);root.querySelectorAll('button,input').forEach(b=>b.disabled=!enabled);},isAdvanced(){return true;},isDrawing(){return activePointer!=null;},hasPending(){return activePointer!=null;},destroy(){if(destroyed)return;destroyed=true;document.removeEventListener('keydown',onKey);if(ro)ro.disconnect();},count(){return flatCount();}};
+    const destroyPad=api.destroy;
+    api.destroy=()=>{if(flushTimer)clearTimeout(flushTimer);pendingSegments=[];window.removeEventListener('resize',onResize);destroyPad();};
     renderLists();updateStatus();setTimeout(redraw,0);return api;
   };
 })();

@@ -113,13 +113,22 @@ async function createPixelverseServer(overrides = {}) {
   const httpServer = http.createServer(app);
   const realtime = attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVerifier, economy, logger });
 
+  const connectSrc = ["'self'", 'ws:', 'wss:'];
+  const imgSrc = ["'self'", 'data:', 'blob:'];
+  if (config.supabaseUrl) {
+    connectSrc.push(config.supabaseUrl);
+    imgSrc.push(config.supabaseUrl);
+    if (config.supabaseUrl.startsWith('https://')) {
+      connectSrc.push('wss://' + config.supabaseUrl.slice('https://'.length));
+    }
+  }
   const cspDirectives = {
     defaultSrc: ["'self'"],
     scriptSrc: ["'self'"],
     styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
     fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
-    imgSrc: ["'self'", 'data:', 'blob:'],
-    connectSrc: ["'self'", 'ws:', 'wss:'],
+    imgSrc,
+    connectSrc,
     mediaSrc: ["'self'", 'data:', 'blob:'],
     objectSrc: ["'none'"],
     baseUri: ["'self'"],

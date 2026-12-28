@@ -104,6 +104,9 @@ function waitFor(predicate, timeout = 2500, label = 'condition') {
 
 before(async () => {
   const server = await createPixelverseServer({
+    databaseUrl: '',
+    supabaseUrl: '',
+    allowLegacyCookieAuth: true,
     pgliteDir: 'memory://',
     port: 0,
     host: '127.0.0.1',
@@ -447,6 +450,7 @@ test('realtime: disconnect grace, rejoin with token, grace expiry, and match abo
 
 test('realtime: room TTL sweep closes idle rooms', async () => {
   const quick = await createPixelverseServer({
+    databaseUrl: '', supabaseUrl: '', allowLegacyCookieAuth: true,
     pgliteDir: 'memory://', port: 0, host: '127.0.0.1', cookieSecure: false,
     roomGraceMs: 2000, roomTtlMs: 120, cleanupIntervalMs: 30,
     logger: { log() {}, warn() {}, error() {} }

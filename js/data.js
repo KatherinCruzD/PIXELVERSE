@@ -208,7 +208,7 @@
       categories: ['puzzle', 'logica'], color: '#FF7F3E', color2: '#FFC857', sprite: 'blocksArt',
       coverThumb: 'assets/covers/blocks-thumb.jpg', coverHero: 'assets/covers/blocks-hero.jpg',
       difficulty: 'Difícil', diff: 3, rating: 4.9, plays: 156200, released: '2026-06-11',
-      featured: true, badge: 'TOP RATED', controls: ['← → — mover', '↑ — rotar', '↓ — bajar', 'ESPACIO — caída instantánea'],
+      featured: true, badge: 'TOP RATED', controls: ['← → — mover', '↑ — rotar', '↓ — bajar', 'ESPACIO — caída instantánea', 'C / SHIFT — reservar pieza'],
       tip: 'Deja siempre una columna libre para las piezas largas.'
     },
     {

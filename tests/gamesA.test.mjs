@@ -671,6 +671,9 @@ test('RoomManager: per-game min/max metadata, too_many_players and unsupported h
 
 test('Socket integration: full Connect4 match to game:ended, rematch, action errors and host cancel', async () => {
   const server = await createPixelverseServer({
+    databaseUrl: '',
+    supabaseUrl: '',
+    allowLegacyCookieAuth: true,
     pgliteDir: 'memory://',
     port: 0,
     host: '127.0.0.1',

@@ -4,7 +4,7 @@
   const PV = window.PV;
   const esc = PV.esc, icon = PV.icon;
   const PHASE_LABEL = {
-    writing: 'ESCRIBIENDO · completa las 5 categorías',
+    writing: 'ESCRIBIENDO · completa las categorías',
     closing: 'CIERRE · quedan unos segundos tras el ¡BASTA!',
     validation: 'VALIDACIÓN · impugna las respuestas dudosas',
     round_result: 'RESULTADOS DE LA RONDA'
@@ -33,6 +33,7 @@
         <div class="onl-timer" data-timer-wrap><span>TIEMPO</span><b data-timer>—</b></div>
       </div>
       <div class="onl-stop-phase" data-phase></div>
+      <div class="stop-wheel" data-wheel hidden></div>
       <div data-body><div class="onl-loading">${icon('clock', 16)} ESPERANDO LA RONDA…</div></div>
     </div>`;
     const q = sel => el.querySelector(sel);
@@ -93,8 +94,8 @@
     /* ---------------- writing / closing ---------------- */
     function buildWriting(s) {
       const src = s.you && Array.isArray(s.you.answers) ? s.you.answers : [];
-      localAnswers = [0, 1, 2, 3, 4].map(i => String(src[i] == null ? '' : src[i]));
       const cats = s.categories || [];
+      localAnswers = cats.map((_, i) => String(src[i] == null ? '' : src[i]));
       body.innerHTML = `<div class="onl-stop-form">
         ${cats.map((c, i) => `<div class="onl-stop-row">
           <label for="stop-ans-${i}"><i>${i + 1}</i><span>${esc(c)}</span></label>
@@ -121,8 +122,8 @@
       const cnt = localAnswers.filter(a => validAnswer(a, s.letter)).length;
       const badge = body.querySelector('[data-valid-count]');
       if (badge) {
-        badge.textContent = cnt + '/5 válidas' + (cnt === 5 ? ' · ¡+20 pts de bonus!' : '');
-        badge.classList.toggle('on', cnt === 5);
+        badge.textContent = cnt + '/' + localAnswers.length + ' válidas' + (cnt === localAnswers.length ? ' · ¡+20 pts de bonus!' : '');
+        badge.classList.toggle('on', cnt === localAnswers.length);
       }
       const btn = body.querySelector('[data-basta]');
       const note = body.querySelector('[data-basta-note]');
@@ -250,8 +251,21 @@
       totalEl.textContent = s.totalRounds != null ? String(s.totalRounds) : '5';
       letterEl.textContent = s.letter || '?';
       phaseEl.textContent = PHASE_LABEL[s.phase] || '';
+      const wheel = q('[data-wheel]');
+      const wheelKey = s.wheel ? s.round + ':' + s.wheel.options.join('|') : '';
+      if (wheel.dataset.key !== wheelKey) {
+        wheel.dataset.key = wheelKey;
+        wheel.hidden = !s.wheel;
+        if (s.wheel) {
+          const n = s.wheel.options.length, angle = 360 - (s.wheel.selected + .5) * 360 / n;
+          const colors = ['#22d9e8','#9e7bff','#ff6b9d','#ffc857','#5ce6a0','#ff7f50'];
+          const slices = s.wheel.options.map((_, i) => colors[i % colors.length] + ' ' + i * 360/n + 'deg ' + (i+1) * 360/n + 'deg');
+          wheel.innerHTML = '<span class="stop-wheel-disc" aria-hidden="true" style="--slices:conic-gradient(' + slices.join(',') +
+            ');--angle:' + (1080 + angle) + 'deg"></span><span>Ruleta · <b>' + esc(s.wheel.options[s.wheel.selected]) + '</b></span>';
+        }
+      }
       const live = s.phase === 'writing' || s.phase === 'closing';
-      const key = live ? ('live:' + s.round) : (s.phase + ':' + s.round);
+      const key = live ? ('live:' + s.round + ':' + s.letter + ':' + (s.categories || []).join('|')) : (s.phase + ':' + s.round);
       if (key !== bodyKey) {
         bodyKey = key;
         saveDirty = false; stopTimer();
@@ -281,8 +295,8 @@
       const cnt = localAnswers.filter(a => validAnswer(a, state.letter)).length;
       const badge = body.querySelector('[data-valid-count]');
       if (badge) {
-        badge.textContent = cnt + '/5 válidas' + (cnt === 5 ? ' · ¡+20 pts de bonus!' : '');
-        badge.classList.toggle('on', cnt === 5);
+        badge.textContent = cnt + '/' + localAnswers.length + ' válidas' + (cnt === localAnswers.length ? ' · ¡+20 pts de bonus!' : '');
+        badge.classList.toggle('on', cnt === localAnswers.length);
       }
       saveDirty = true;
       stopTimer();
@@ -295,7 +309,7 @@
       const inp = e.target.closest('[data-answer-cat]');
       if (!inp || e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
-      if (inp.dataset.answerCat === '4') {
+      if (Number(inp.dataset.answerCat) === localAnswers.length - 1) {
         flushAnswers(true);
         const b = body.querySelector('[data-basta]');
         if (b && !b.disabled) b.focus();

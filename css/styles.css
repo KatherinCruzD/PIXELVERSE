@@ -327,6 +327,35 @@ body.no-particles #bg-particles { display: none; }
   transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.25s;
   box-shadow: var(--shadow-sm);
 }
+.gamecard.holo-card,
+.poster-card.holo-card {
+  --tilt-rx: 0deg; --tilt-ry: 0deg; --glare-x: 50%; --glare-y: 50%;
+  transform: perspective(900px) rotateX(var(--tilt-rx)) rotateY(var(--tilt-ry)) translateY(0);
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.gamecard.holo-card:hover,
+.poster-card.holo-card:hover {
+  transform: perspective(900px) rotateX(var(--tilt-rx)) rotateY(var(--tilt-ry)) translateY(-5px);
+  border-color: color-mix(in srgb, var(--g1, var(--a1)) 52%, transparent);
+}
+.holo-glare {
+  position: absolute; inset: 0; z-index: 7; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle 180px at var(--glare-x) var(--glare-y),
+    rgba(255,255,255,.24), rgba(255,255,255,.07) 24%, transparent 58%);
+  mix-blend-mode: screen;
+  transition: opacity .18s;
+}
+.holo-card:hover .holo-glare { opacity: 1; }
+.gamecard.holo-card .cover-img,
+.poster-card.holo-card .cover-img {
+  transform: translate(var(--px, 0), var(--py, 0)) scale(1.06);
+}
+.gamecard.holo-card .cover-sprite,
+.poster-card.holo-card .cover-sprite {
+  transform: translate(var(--px, 0), var(--py, 0));
+  transition: transform .12s linear;
+}
 .gamecard:hover {
   transform: translateY(-5px);
   border-color: color-mix(in srgb, var(--g1) 52%, transparent);
@@ -632,6 +661,8 @@ body.no-particles #bg-particles { display: none; }
   background: var(--t, var(--a1));
 }
 .toast.out { animation: toastOut 0.24s ease forwards; }
+.toast { transition: transform .18s, border-color .18s; }
+.toast:hover { transform: translateX(-3px); border-color: color-mix(in srgb, var(--t, var(--a1)) 55%, var(--line2)); }
 .toast-ico {
   width: 34px; height: 34px; flex-shrink: 0; display: grid; place-items: center;
   border-radius: 10px; color: var(--t, var(--a1));
@@ -656,6 +687,8 @@ body.no-particles #bg-particles { display: none; }
   background: var(--surface-2); border: 1px solid var(--line2);
   box-shadow: var(--shadow-lg); animation: modalIn 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+.modal-back.closing { animation: fadeOut .16s ease forwards; }
+.modal-back.closing .modal { animation: modalOut .16s cubic-bezier(.4,0,1,1) forwards; }
 .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
 .modal-title { font-family: var(--font-display); font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
 .modal-x {
@@ -667,6 +700,21 @@ body.no-particles #bg-particles { display: none; }
 .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 22px; flex-wrap: wrap; }
 @keyframes fadeIn { from { opacity: 0; } }
 @keyframes modalIn { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
+@keyframes fadeOut { to { opacity: 0; } }
+@keyframes modalOut { to { opacity: 0; transform: translateY(8px) scale(.98); } }
+
+/* Lightweight ripple effects (WebGL or DOM fallback) */
+.astral-ripple { position: relative; overflow: hidden; isolation: isolate; }
+.astral-ripple-webgl,
+.astral-ripple-fallback { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+.astral-ripple-fallback {
+  inset: auto; width: 18px; height: 18px; border-radius: 50%;
+  background: rgba(255,255,255,.34); transform: translate(-50%, -50%) scale(0);
+  animation: astralRipple .55s ease-out forwards;
+}
+@keyframes astralRipple {
+  to { opacity: 0; transform: translate(-50%, -50%) scale(12); }
+}
 
 /* ---------- Search Palette ---------- */
 .search-box { position: relative; margin-bottom: 8px; }
@@ -731,6 +779,9 @@ body.no-anim *, body.no-anim *::before, body.no-anim *::after {
     animation-duration: 0.001ms !important; animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important; scroll-behavior: auto !important;
   }
+  .holo-card,
+  .holo-card:hover { transform: none !important; will-change: auto; }
+  .holo-glare { display: none; }
 }
 
 /* ---------- Responsive Base ---------- */

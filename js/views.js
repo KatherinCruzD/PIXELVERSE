@@ -468,6 +468,15 @@
         ${PV.statCard('star', fmt(PV.totalScore()), 'Puntos totales', '#FFC857')}
         ${PV.statCard('medal', unlocked.length + '/' + D.ACHIEVEMENTS.length, 'Medallas', '#7EE081')}
         ${PV.statCard('heart', state.favorites.length, 'Favoritos', '#FF6B9D')}
+        ${PV.statCard('coin', PV.progression.ready ? fmt(state.coins || 0) : '—', 'Monedas', '#FFC857')}
+      </div>
+      <div class="panel" style="margin-top:18px">
+        <div class="panel-title">${icon('clock', 17)} Partidas recientes</div>
+        <div id="match-history">Cargando historial…</div>
+      </div>
+      <div class="panel" style="margin-top:18px">
+        <div class="panel-title">${icon('clock', 17)} Historial de movimientos</div>
+        ${(PV.progression.wallet.transactions || []).map(t => `<div class="record-row"><span>${esc(t.reason || 'Movimiento')}</span><b>${Number(t.delta) > 0 ? '+' : ''}${Number(t.delta) || 0}</b><span>${PV.fmtDate(t.created_at)}</span></div>`).join('') || '<p class="muted">Sin movimientos disponibles.</p>'}
       </div>
       <div class="profile-cols">
         <div class="panel">
@@ -497,7 +506,13 @@
           </div>
         </div>
       </div>`;
-    return { html };
+    return { html, init() {
+      const root = document.getElementById('match-history');
+      PV.net.api('GET', '/api/economy/history').then(out => {
+        if (!root || !root.isConnected) return;
+        root.innerHTML = (out.matches || []).map(m => `<div class="record-row"><span>${esc(PV.gameById(m.game_id)?.title || m.game_id)}</span><b>${fmt(m.score)}</b><span>${PV.fmtDate(m.ended_at)}</span></div>`).join('') || '<p class="muted">Sin partidas registradas.</p>';
+      }).catch(() => { if (root) root.textContent = 'No se pudo cargar el historial.'; });
+    } };
   };
 
   /* ---------------- achievements (Vector Medals) ---------------- */
@@ -520,7 +535,7 @@
   }
   V.achievements = function () {
     const unlocked = Object.keys(state.achievements).length;
-    const pct = Math.round(unlocked / D.ACHIEVEMENTS.length * 100);
+    const pct = D.ACHIEVEMENTS.length ? Math.round(unlocked / D.ACHIEVEMENTS.length * 100) : 0;
     const circ = 2 * Math.PI * 30;
     const html = `
       <div class="page-head">
@@ -624,13 +639,13 @@
       </div>`;
   }
   V.ranking = function () {
-    let list = buildLeaderboard(rankMode.mode);
+    let list = [];
     let youRank = list.findIndex(e => e.you) + 1;
     const html = `
       <div class="page-head">
         <div><div class="eyebrow"><span class="dot"></span> Arena de clasificación</div>
-          <h1 class="page-title">Ranking <em>local</em></h1>
-          <p class="page-sub">Tabla de práctica con bots locales. Los resultados oficiales de partidas online se muestran dentro de cada sala. Tu posición actual: <b class="mono" style="color:var(--a1)" id="rank-pos">#${youRank}</b>.</p></div>
+          <h1 class="page-title">Ranking <em>global</em></h1>
+          <p class="page-sub">Clasificación del servidor. Tu posición: <b class="mono" style="color:var(--a1)" id="rank-pos">—</b>.</p></div>
         <a class="btn btn-primary btn-sm" href="#/rooms">${icon('users', 14)} Jugar online</a>
       </div>
       ${PV.profileTabs('ranking')}
@@ -644,15 +659,28 @@
       init() {
         const root = document.getElementById('rank-results');
         const pos = document.getElementById('rank-pos');
+        let request = 0;
+        async function refresh() {
+          const current = ++request;
+          root.textContent = 'Cargando clasificación…';
+          try {
+            const out = await PV.progression.ranking(rankMode.mode);
+            if (current !== request || !root.isConnected) return;
+            list = (out.entries || []).map(e => ({ name: e.username, avatar: e.avatar, level: e.level, score: Number(e.score) || 0, you: e.id === PV.net.user?.id }));
+            const index = list.findIndex(e => e.you);
+            pos.textContent = index < 0 ? '—' : '#' + (index + 1);
+            root.innerHTML = list.length ? rankHTML(list) : PV.emptyState('trophy', 'Sin resultados', 'Juega una partida para aparecer en la clasificación.', '');
+          } catch (err) {
+            if (current === request && root.isConnected) root.textContent = 'No se pudo cargar la clasificación.';
+          }
+        }
+        refresh();
         document.querySelector('.rank-tabs').addEventListener('click', e => {
           const b = e.target.closest('[data-rank-mode]');
           if (!b) return;
           rankMode.mode = b.dataset.rankMode;
           PV.$$('[data-rank-mode]').forEach(x => x.classList.toggle('active', x === b));
-          list = buildLeaderboard(rankMode.mode);
-          youRank = list.findIndex(entry => entry.you) + 1;
-          root.innerHTML = rankHTML(list);
-          if (pos) pos.textContent = '#' + youRank;
+          refresh();
           PV.sfx('click');
         });
       }
@@ -765,13 +793,14 @@
           });
         });
         document.querySelectorAll('[data-avatar]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            state.avatar = btn.dataset.avatar;
+          btn.addEventListener('click', async () => {
+            try { await PV.progression.update({ avatar: btn.dataset.avatar }); }
+            catch (err) { PV.progression.report(err); return; }
             PV.save(); PV.refreshChrome(); PV.sfx('coin');
             PV.$$('[data-avatar]').forEach(x => x.classList.toggle('active', x === btn));
           });
         });
-        document.getElementById('save-name').addEventListener('click', () => {
+        document.getElementById('save-name').addEventListener('click', async () => {
           const input = document.getElementById('set-name');
           const v = input.value.trim().toUpperCase();
           if (!PV.validName(v)) {
@@ -779,7 +808,9 @@
             PV.toast({ title: 'Nombre no válido', msg: 'Usa de 3 a 16 caracteres: letras, números, _ o -', icon: 'shield', color: '#FF5C72', duration: 2400 });
             return;
           }
-          state.name = v; input.value = v;
+          try { await PV.progression.update({ name: v }); }
+          catch (err) { PV.progression.report(err); return; }
+          input.value = state.name;
           PV.save(); PV.sfx('coin');
           PV.toast({ title: 'Nombre actualizado', msg: v, icon: 'user', color: 'var(--a1)', duration: 1800 });
         });

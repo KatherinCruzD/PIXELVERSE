@@ -14,6 +14,26 @@ function handleErr(res, err, next) {
 function economyRoutes(economy) {
   const r = express.Router();
 
+  r.get('/catalog', requireUser, async (req, res, next) => {
+    try { res.json(await economy.getCatalog()); }
+    catch (err) { handleErr(res, err, next); }
+  });
+
+  r.get('/progress', requireUser, async (req, res, next) => {
+    try { res.json(await economy.getProgressBoard(req.user.id)); }
+    catch (err) { handleErr(res, err, next); }
+  });
+
+  r.get('/history', requireUser, async (req, res, next) => {
+    try { res.json(await economy.getMatchHistory(req.user.id)); }
+    catch (err) { handleErr(res, err, next); }
+  });
+
+  r.get('/stats', requireUser, async (req, res, next) => {
+    try { res.json(await economy.getPlayerStats(req.user.id)); }
+    catch (err) { handleErr(res, err, next); }
+  });
+
   r.get('/wallet', requireUser, async (req, res, next) => {
     try { res.json(await economy.getWallet(req.user.id)); }
     catch (err) { handleErr(res, err, next); }

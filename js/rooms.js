@@ -491,7 +491,7 @@
     } else tags.push(`<span class="rm-tag ingame">${icon('play', 10)} EN PARTIDA</span>`);
     const canKick = isHost && !isMe && r.state === 'lobby';
     return `<div class="rm-player ${p.connected ? '' : 'is-off'} ${isMe ? 'is-me' : ''}">
-      <span class="rm-ava" style="padding:0">${PV.avatar(isMe ? null : { avatar: p.avatar || 'astro', frame: p.isHost ? 'gold' : 'default' })}</span>
+      <span class="rm-ava" style="padding:0">${PV.avatar(isMe ? null : { ...(p.equipped || {}), avatar: p.avatar || 'astro', frame: p.equipped?.frame || 'default' })}</span>
       <div class="rm-pinfo"><b>${esc(p.name)}</b><div class="rm-tags">${tags.join('')}</div></div>
       ${canKick ? `<button class="icon-btn rm-kick" type="button" data-rm="kick" data-user="${esc(p.userId)}" title="Expulsar jugador" aria-label="Expulsar a ${esc(p.name)}">${icon('close', 14)}</button>` : ''}
     </div>`;

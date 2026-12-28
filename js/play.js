@@ -68,7 +68,7 @@
     const map = {
       nova: [['←', 'ArrowLeft', true], ['→', 'ArrowRight', true], ['DISPARAR', 'Space', true]],
       runner: [['SALTAR', 'Space', false]],
-      blocks: [['←', 'ArrowLeft', true], ['→', 'ArrowRight', true], ['↓', 'ArrowDown', true], ['ROTAR', 'ArrowUp', false], ['DROP', 'Space', false]],
+      blocks: [['←', 'ArrowLeft', true], ['→', 'ArrowRight', true], ['↓', 'ArrowDown', true], ['ROTAR', 'ArrowUp', false], ['DROP', 'Space', false], ['RESERVA', 'KeyC', false]],
       survivor: [['↑', 'ArrowUp', true], ['←', 'ArrowLeft', true], ['↓', 'ArrowDown', true], ['→', 'ArrowRight', true]]
     };
     const btns = map[id];
@@ -140,7 +140,7 @@
     const soundBtn = document.querySelector('.play-head-actions [data-action="sound"]');
     const uiAC = new AbortController();
     let game = null, ended = false, paused = false, loading = false, countdownTimer = null;
-    let score = 0, roundToken = 0;
+    let score = 0, roundToken = 0, serverMatch = null;
     const confettiTimers = new Set();
 
     document.body.classList.add('is-playing');
@@ -270,6 +270,7 @@
 
     function startRound() {
       roundToken++;
+      serverMatch = PV.progression.startMatch(g.id).catch(() => null);
       ended = false; paused = false; loading = false; score = 0;
       clearConfetti();
       destroyGame();
@@ -342,6 +343,17 @@
       destroyGame();
       controlsEl.innerHTML = '';
       const res = PV.recordPlay(g.id, finalScore, opts);
+      const match = serverMatch;
+      if (match) match.then(m => m && PV.progression.finishMatch(m, finalScore, opts.win))
+        .then(out => {
+          const label = overlay.querySelector('[data-result-xp]');
+          if (label && out) label.textContent = '+' + (out.xpAwarded || 0);
+          else if (label) label.textContent = 'Sin sincronizar';
+        }).catch(err => {
+          const label = overlay.querySelector('[data-result-xp]');
+          if (label) label.textContent = 'Sin sincronizar';
+          PV.progression.report(err);
+        });
       const unlocked = res.unlocked.map(id => D.ACHIEVEMENTS.find(a => a.id === id)).filter(Boolean);
       const outcome = opts.outcome || (opts.win ? 'win' : 'loss');
       const win = outcome === 'win', draw = outcome === 'draw';
@@ -354,7 +366,7 @@
         ${res.isRecord && finalScore > 0 ? `<div class="record-badge">${PV.icon('star', 12)} NUEVO RÉCORD PERSONAL</div>` : ''}
         <div class="result-stats">
           <div><span>RÉCORD</span><b>${PV.fmt(res.best)}</b></div>
-          <div><span>XP GANADA</span><b>+${res.xpGain}</b></div>
+            <div><span>XP DEL SERVIDOR</span><b data-result-xp>…</b></div>
           <div><span>PARTIDAS</span><b>${res.plays}</b></div>
         </div>
         ${unlocked.length ? `<div class="result-unlocks">${unlocked.map(a => `<div class="unlock" style="--c:${a.color}">${PV.icon(a.icon, 18)}<b>${PV.esc(a.title)}</b><span>+${a.xp} XP</span></div>`).join('')}</div>` : ''}

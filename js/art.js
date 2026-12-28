@@ -187,12 +187,21 @@
     const palId = o.palette || 'astral';
     const expr = o.expression || 'happy';
     const acc = o.accessory || 'none';
-    const key = `${type}|${palId}|${expr}|${acc}`;
+    const wardrobe = globalThis.PV_WARDROBE || {};
+    const find = (category, id) => (wardrobe[category] || []).find(item => item.id === id);
+    const style = find('styles', o.style);
+    const key = [type, palId, expr, acc, o.outfit, o.hat, o.hair, o.style, o.face, o.extra].join('|');
     const cached = avatarCache.get(key);
     if (cached) return cached;
 
-    const [c1, c2] = AVATAR_PALETTES[palId] || AVATAR_PALETTES.astral;
-    const gid = 'avG' + palId + type;
+    const [c1, c2] = style ? [style.primary, style.secondary] : (AVATAR_PALETTES[palId] || AVATAR_PALETTES.astral);
+    const layer = (category, id) => (find(category, id)?.svg || '').replaceAll('{{p}}', c1).replaceAll('{{s}}', c2);
+    const pattern = !style ? '' : style.pattern === 1
+      ? `<path d="M34 78 L44 91 M43 76 L53 91 M52 76 L62 91 M61 76 L71 90" fill="none" stroke="${c2}" stroke-width="2.5" opacity=".8"/>`
+      : style.pattern === 2
+        ? `<path d="M36 82 L40 78 L44 82 L40 86 Z M46 86 L50 82 L54 86 L50 90 Z M56 82 L60 78 L64 82 L60 86 Z" fill="${c2}"/>`
+        : `<path d="M35 82 Q50 90 65 82" fill="none" stroke="${c2}" stroke-width="2.5"/>`;
+    const gid = 'avG' + palId + type + (style ? style.id : '');
     let body = '';
     let eyes = avatarEyes(expr, '#F4F6FF');
 
@@ -248,10 +257,16 @@
         </linearGradient>
       </defs>
       ${body}
-      ${eyes}
+      ${layer('outfits', o.outfit)}
+      ${pattern}
+      ${layer('hair', o.hair)}
+      ${find('faces', o.face) ? layer('faces', o.face) : eyes}
+      ${layer('hats', o.hat)}
       ${avatarAccessory(acc)}
+      ${layer('extras', o.extra)}
     </svg>`;
     avatarCache.set(key, svg);
+    if (avatarCache.size > 1200) avatarCache.delete(avatarCache.keys().next().value);
     return svg;
   }
 

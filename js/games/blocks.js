@@ -36,6 +36,7 @@
 
     const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
     let piece = null, nextType = nextFromBag();
+    let heldType = null, holdUsed = false;
     let score = 0, lines = 0, level = 1, dropAcc = 0, elapsed = 0, ended = false, raf = 0, last = performance.now();
     let clearing = [], clearTimer = 0, dirty = true;
 
@@ -56,6 +57,7 @@
     }
     function rotate(m) { return m[0].map((_, i) => m.map(r => r[i]).reverse()); }
     function spawn() {
+      holdUsed = false;
       piece = newPiece(nextType);
       nextType = nextFromBag();
       dropAcc = 0; dirty = true;
@@ -110,8 +112,23 @@
       }
     }
 
+    function holdPiece() {
+      if (!piece || holdUsed || ended || api.paused || clearing.length) return;
+      const currentType = piece.type, previous = heldType;
+      heldType = currentType;
+      if (previous === null) spawn();
+      else {
+        piece = newPiece(previous);
+        dropAcc = 0;
+        if (collides(piece, 0, 0)) {
+          ended = true; piece = null; cancelAnimationFrame(raf); api.end(score, { win: false });
+        }
+      }
+      holdUsed = true; dirty = true; api.beep('click');
+    }
+
     window.addEventListener('keydown', e => {
-      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyC', 'ShiftLeft'].includes(e.code)) {
         const t = e.target;
         if (t && t.matches && t.matches('input,textarea,select')) return;
         e.preventDefault();
@@ -121,6 +138,7 @@
       else if (e.code === 'ArrowDown') move(0, 1);
       else if (e.code === 'ArrowUp') { if (!e.repeat) doRotate(); }
       else if (e.code === 'Space') { if (!e.repeat) hardDrop(); }
+      else if (e.code === 'KeyC' || e.code === 'ShiftLeft') { if (!e.repeat) holdPiece(); }
     }, { signal: ac.signal });
 
     function cellDraw(x, y, color, alpha) {
@@ -178,6 +196,16 @@
         if (v) cellDraw(piece.x + x, piece.y + y, piece.color);
       }));
 
+      ctx.font = '10px ' + FONT; ctx.fillStyle = '#8b93c8';
+      ctx.fillText('RESERVA', 40, OY + 30);
+      if (heldType) {
+        const held = SHAPES[heldType];
+        held.m.forEach((row, y) => row.forEach((v, x) => {
+          if (v) { ctx.fillStyle = held.c; ctx.fillRect(40 + x * 22, OY + 50 + y * 22, 20, 20); }
+        }));
+      }
+      ctx.fillStyle = '#8b93c8'; ctx.font = '8px ' + FONT;
+      ctx.fillText(holdUsed ? 'EN USO' : 'C  RESERVAR', 40, OY + 170);
       // side panel
       const SX = OX + COLS * CELL + 34;
       ctx.fillStyle = 'rgba(120,140,255,.2)'; ctx.fillRect(SX - 18, OY, 1, ROWS * CELL);

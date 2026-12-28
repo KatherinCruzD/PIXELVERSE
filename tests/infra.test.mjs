@@ -109,6 +109,7 @@ test('Express + Socket.IO accept Supabase Bearer JWT and redirect /r/:code to FR
   );
 
   const server = await createPixelverseServer({
+    databaseUrl: '',
     pgliteDir: 'memory://',
     supabaseUrl: 'https://proj.supabase.co',
     allowLegacyCookieAuth: false,

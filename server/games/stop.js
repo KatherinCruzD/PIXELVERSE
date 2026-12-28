@@ -6,6 +6,7 @@
    +20 bonus for the ¡BASTA! caller if all five answers are valid. */
 const { BaseGame } = require('./base');
 const { GameError, makeRng, shuffle, normalizeWord, rankResults } = require('./util');
+const { TRADITIONAL, CHAOS } = require('./stop-categories');
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'L', 'M', 'N', 'O', 'P', 'R', 'S', 'T', 'V'];
 const CATEGORIES = ['NOMBRE', 'ANIMAL', 'CIUDAD O PAÍS', 'COMIDA', 'OBJETO'];
@@ -25,9 +26,9 @@ function cleanAnswer(raw) {
     .slice(0, MAX_ANSWER_LEN);
 }
 
-function answersArray(input) {
+function answersArray(input, categories) {
   const arr = Array.isArray(input) ? input : [];
-  return CATEGORIES.map((_, i) => cleanAnswer(arr[i]));
+  return categories.map((_, i) => cleanAnswer(arr[i]));
 }
 
 class StopGame extends BaseGame {
@@ -35,6 +36,10 @@ class StopGame extends BaseGame {
     super(ctx, opts);
     this.rng = makeRng((ctx.seed ^ 0x51ed270b) >>> 0);
     this.categories = CATEGORIES.slice();
+    this.stopConfig = null;
+    this.usedCategories = new Set();
+    this.combinations = new Set();
+    this.wheel = null;
     this.totalRounds = ROUNDS;
     this.letters = shuffle(this.rng, LETTERS).slice(0, ROUNDS);
     this.scores = {};
@@ -46,6 +51,7 @@ class StopGame extends BaseGame {
   /* ---------------- round setup / transitions ---------------- */
 
   _startRound(index, now) {
+    if (this.stopConfig?.mode === 'chaos') this._selectCategories();
     this.round = index + 1;
     this.letter = this.letters[index];
     this.phase = 'writing';
@@ -59,8 +65,51 @@ class StopGame extends BaseGame {
     this._baseReason = new Map();
     this.lastRound = null;
     this.answers = new Map();
-    for (const id of this.playerIds) this.answers.set(id, CATEGORIES.map(() => ''));
+    for (const id of this.playerIds) this.answers.set(id, this.categories.map(() => ''));
     this.touch();
+  }
+
+  configureStop(mode, options = {}, now) {
+    const count = Math.max(3, Math.min(10, Math.floor(Number(options.count) || 5)));
+    const traditional = Array.isArray(options.traditional)
+      ? TRADITIONAL.filter(c => options.traditional.includes(c)).slice(0, 10) : TRADITIONAL.slice(0, count);
+    if (mode === 'classic' && traditional.length < 3) throw new GameError('categories', 'Elige al menos tres categorías');
+    this.stopConfig = { mode, count, traditional, mix: !!options.mix, rotate: options.rotate !== false,
+      difficulty: Object.hasOwn(CHAOS, options.difficulty) ? options.difficulty : 'mixto' };
+    this.usedCategories.clear();
+    this.combinations.clear();
+    this.categories = mode === 'classic' ? traditional : [];
+    this.wheel = null;
+    this._startRound(0, now);
+  }
+
+  _selectCategories() {
+    const cfg = this.stopConfig;
+    if (!cfg.rotate && this.categories.length) return;
+    const pool = cfg.difficulty === 'mixto' ? Object.values(CHAOS).flat() : CHAOS[cfg.difficulty];
+    const candidates = cfg.mix ? pool.concat(TRADITIONAL) : pool;
+    let fresh = shuffle(this.rng, candidates.filter(c => !this.usedCategories.has(c)));
+    if (fresh.length < cfg.count) {
+      this.usedCategories.clear();
+      fresh = shuffle(this.rng, candidates.filter(c => !this.categories.includes(c)));
+    }
+    let selected = fresh.slice(0, cfg.count);
+    if (cfg.mix && !selected.some(c => TRADITIONAL.includes(c))) {
+      const traditional = fresh.find(c => TRADITIONAL.includes(c)) || TRADITIONAL[0];
+      selected[selected.length - 1] = traditional;
+    }
+    let signature = selected.slice().sort().join('|');
+    if (this.combinations.has(signature) && fresh.length > cfg.count) {
+      selected[selected.length - 1] = fresh[cfg.count];
+      signature = selected.slice().sort().join('|');
+    }
+    this.categories = selected;
+    selected.forEach(c => this.usedCategories.add(c));
+    this.combinations.add(signature);
+    const winner = selected[0];
+    const wheel = shuffle(this.rng, [winner, ...candidates.filter(c => c !== winner)]).slice(0, 6);
+    if (!wheel.includes(winner)) wheel[0] = winner;
+    this.wheel = { options: wheel, selected: wheel.indexOf(winner) };
   }
 
   _enterValidation(now) {
@@ -71,7 +120,7 @@ class StopGame extends BaseGame {
     this.submissions = new Map();
     this._baseReason = new Map();
     for (const id of this.playerIds) {
-      const subs = (this.answers.get(id) || CATEGORIES.map(() => '')).map(cleanAnswer);
+      const subs = (this.answers.get(id) || this.categories.map(() => '')).map(cleanAnswer);
       this.submissions.set(id, subs);
       this._baseReason.set(id, subs.map(a => this._baseCheck(a)));
     }
@@ -105,7 +154,7 @@ class StopGame extends BaseGame {
     const roundPoints = {};
     const validCells = []; // per active player: [{answer, word, valid, reason, count}]
     for (const id of active) {
-      const subs = this.submissions.get(id) || CATEGORIES.map(() => '');
+      const subs = this.submissions.get(id) || this.categories.map(() => '');
       const reasons = this._baseReason.get(id) || [];
       validCells.push(subs.map((answer, cat) => {
         const base = reasons[cat] || 'empty';
@@ -119,7 +168,7 @@ class StopGame extends BaseGame {
       }));
     }
     // Uniqueness per category among valid answers of active players.
-    for (let cat = 0; cat < CATEGORIES.length; cat++) {
+    for (let cat = 0; cat < this.categories.length; cat++) {
       const counts = new Map();
       for (const cells of validCells) {
         const c = cells[cat];
@@ -181,7 +230,7 @@ class StopGame extends BaseGame {
       if (this.phase !== 'writing' && this.phase !== 'closing') {
         throw new GameError('wrong_phase', 'Las respuestas ya están bloqueadas');
       }
-      this.answers.set(userId, answersArray(p.answers));
+      this.answers.set(userId, answersArray(p.answers, this.categories));
       this.touch();
       return;
     }
@@ -200,7 +249,7 @@ class StopGame extends BaseGame {
       const targetId = String(p.targetId == null ? '' : p.targetId);
       const cat = Number(p.cat);
       if (!this.player(targetId) || targetId === userId) throw new GameError('invalid_flag', 'Jugador no válido para impugnar');
-      if (!Number.isInteger(cat) || cat < 0 || cat >= CATEGORIES.length) throw new GameError('invalid_flag', 'Categoría no válida');
+      if (!Number.isInteger(cat) || cat < 0 || cat >= this.categories.length) throw new GameError('invalid_flag', 'Categoría no válida');
       const subs = this.submissions.get(targetId) || [];
       const reason = (this._baseReason.get(targetId) || [])[cat];
       if (!subs[cat]) throw new GameError('empty_answer', 'Esa respuesta está vacía');
@@ -282,6 +331,7 @@ class StopGame extends BaseGame {
       totalRounds: this.totalRounds,
       letter: this.letter,
       categories: this.categories.slice(),
+      wheel: this.wheel,
       endsAt: this.phaseEndsAt,
       bastaBy: this.bastaBy,
       bastaName: nameOf(this.bastaBy),

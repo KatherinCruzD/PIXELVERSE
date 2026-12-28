@@ -29,6 +29,7 @@ function normalizeUser(user) {
     id: String(user.id),
     name: USERNAME_RE.test(name) ? name : 'JUGADOR',
     avatar: validAvatar(user.avatar) ? user.avatar : 'robot',
+    equipped: Object.fromEntries(['palette', 'expression', 'accessory', 'frame', 'outfit', 'hat', 'hair', 'style', 'face', 'extra'].filter(k => typeof user.equipped?.[k] === 'string').map(k => [k, user.equipped[k]])),
     isGuest: !!user.isGuest
   };
 }
@@ -130,6 +131,7 @@ class RoomManager extends EventEmitter {
       userId: user.id,
       name: user.name,
       avatar: user.avatar,
+      equipped: user.equipped,
       isGuest: user.isGuest,
       ready: false,
       connected: true,
@@ -357,6 +359,7 @@ class RoomManager extends EventEmitter {
       existing.disconnectedAt = null;
       existing.name = u.name;
       existing.avatar = u.avatar;
+      existing.equipped = u.equipped;
       existing.isGuest = u.isGuest;
       const token = this._issueToken(room, existing);
       this._bump(room);
@@ -534,6 +537,7 @@ class RoomManager extends EventEmitter {
         userId: p.userId,
         name: p.name,
         avatar: p.avatar,
+        equipped: p.equipped,
         isGuest: p.isGuest,
         ready: p.ready,
         connected: p.connected,

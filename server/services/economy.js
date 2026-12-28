@@ -23,13 +23,17 @@ const EQUIPPED_MAP = Object.freeze({
   accessory: 'accessories',
   frame: 'frames',
   banner: 'banners',
-  title: 'titles'
+  title: 'titles',
+  outfit: 'outfits', hat: 'hats', hair: 'hair', style: 'styles', face: 'faces', extra: 'extras'
 });
 
 let cachedCosmetics = null;
 function getCosmetics() {
   if (cachedCosmetics) return cachedCosmetics;
   const raw = JSON.parse(fs.readFileSync(path.join(__dirname, '../../assets/data/cosmetics.json'), 'utf8'));
+  for (const [category, items] of Object.entries(require('../../js/wardrobe-catalog'))) {
+    raw[category] = [{ id: 'none', name: 'Sin selección', unlock: { type: 'default' } }, ...items];
+  }
   const byCategory = {};
   for (const [key, list] of Object.entries(raw)) {
     byCategory[key] = new Map((Array.isArray(list) ? list : []).map(item => [item.id, item]));
@@ -529,12 +533,79 @@ function createEconomyService(db, config, logger = console) {
     return { mode: 'online', gameId, entries: res.rows };
   }
 
+  async function getCatalog() {
+    if (!isSupabasePg) return { items: [] };
+    const result = await db.query('SELECT id, kind, name, rarity, price_coins, unlock_rule FROM public.catalog_items WHERE active = TRUE ORDER BY kind, price_coins, name');
+    return { items: result.rows };
+  }
+
+  async function getMatchHistory(userId) {
+    if (!isSupabasePg) return { matches: [] };
+    const result = await db.query(`SELECT m.id, m.game_id, m.mode, m.ended_at, p.score, p.outcome, p.xp_awarded, p.coins_awarded
+      FROM public.match_players p JOIN public.matches m ON m.id = p.match_id
+      WHERE p.user_id = $1 AND m.status = 'finished' ORDER BY m.ended_at DESC LIMIT 30`, [userId]);
+    return { matches: result.rows };
+  }
+
+  async function getPlayerStats(userId) {
+    if (!isSupabasePg) return { records: [] };
+    const result = await db.query('SELECT game_id, best_score, plays_count, wins_count FROM public.personal_bests WHERE user_id = $1', [userId]);
+    return { records: result.rows };
+  }
+
+  async function getProgressBoard(userId) {
+    if (!isSupabasePg) return { missions: [], achievements: [], events: [] };
+    const day = new Date();
+    day.setUTCHours(0, 0, 0, 0);
+    const week = new Date(day);
+    week.setUTCDate(week.getUTCDate() - (week.getUTCDay() + 6) % 7);
+    const [missions, achievements, events, activity, eventActivity] = await Promise.all([
+      db.query(`SELECT m.*, um.period_key, um.progress, um.completed_at, um.claimed_at
+        FROM public.missions m LEFT JOIN LATERAL (SELECT * FROM public.user_missions u
+          WHERE u.mission_id = m.id AND u.user_id = $1 ORDER BY u.period_key DESC LIMIT 1) um ON TRUE
+        WHERE m.active = TRUE ORDER BY m.cadence, m.title`, [userId]),
+      db.query(`SELECT a.*, ua.unlocked_at FROM public.achievements a
+        LEFT JOIN public.user_achievements ua ON ua.achievement_id = a.id AND ua.user_id = $1 ORDER BY a.title`, [userId]),
+      db.query(`SELECT id, kind, title, subtitle, game_id, starts_at, ends_at, reward_json,
+        CASE WHEN starts_at > now() THEN 'upcoming' WHEN ends_at IS NOT NULL AND ends_at <= now() THEN 'finished' ELSE 'active' END AS status
+        FROM public.events WHERE active = TRUE ORDER BY starts_at DESC`),
+      db.query(`SELECT COUNT(*) FILTER (WHERE m.ended_at >= $2) AS daily,
+        COUNT(*) FILTER (WHERE m.ended_at >= $2 AND m.mode = 'online') AS daily_online,
+        COUNT(*) AS weekly FROM public.matches m JOIN public.match_players p ON p.match_id = m.id
+        WHERE p.user_id = $1 AND p.validated = TRUE AND p.flagged = FALSE
+          AND m.status = 'finished' AND m.ended_at >= $3 AND m.ended_at <= now()`, [userId, day.toISOString(), week.toISOString()]),
+      db.query(`SELECT mi.id, (SELECT COUNT(*) FROM public.matches m
+        JOIN public.match_players p ON p.match_id = m.id
+        WHERE p.user_id = $1 AND p.validated = TRUE AND p.flagged = FALSE AND m.status = 'finished'
+          AND (e.game_id IS NULL OR m.game_id = e.game_id)
+          AND m.ended_at >= e.starts_at AND (e.ends_at IS NULL OR m.ended_at < e.ends_at)
+          AND m.ended_at <= now()) AS progress
+        FROM public.missions mi JOIN public.events e ON e.id = mi.rule_json->>'event_id'
+        WHERE mi.cadence = 'event' AND mi.active = TRUE`, [userId])
+    ]);
+    const counts = activity.rows[0] || {};
+    const eventCounts = new Map(eventActivity.rows.map(r => [r.id, Number(r.progress) || 0]));
+    const known = { daily_play_1: ['daily', day], daily_online_1: ['daily_online', day], weekly_games_5: ['weekly', week] };
+    const projected = missions.rows.map(m => {
+      if (eventCounts.has(m.id)) return { ...m, progress: Math.min(Number(m.target) || 1, eventCounts.get(m.id)) };
+      const rule = known[m.id];
+      if (!rule) return m;
+      const period = rule[1].toISOString().slice(0, 10);
+      return { ...m, period_key: period, progress: Math.min(Number(m.target) || 1, Number(counts[rule[0]]) || 0) };
+    });
+    return { missions: projected, achievements: achievements.rows, events: events.rows };
+  }
+
   return {
     isSupabasePg,
     ensureProfileFromClaims,
     updateEquippedProfile,
     getWallet,
     getInventory,
+    getCatalog,
+    getMatchHistory,
+    getPlayerStats,
+    getProgressBoard,
     purchaseItem,
     grantReward,
     startSoloMatch,

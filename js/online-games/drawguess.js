@@ -3,7 +3,7 @@
   'use strict';
   const PV = window.PV;
   const esc = PV.esc, icon = PV.icon, fmt = PV.fmt;
-  const PALETTE = ['#f4f7ff', '#0a0c1c', '#ff5c7a', '#ffb347', '#ffe93c', '#9dff3c', '#22e6ff', '#9d4dff'];
+  const PALETTE = ['#f6f2ea', '#0a0c1c', '#ff5c7a', '#ffb347', '#ffe93c', '#9dff3c', '#22e6ff', '#9d4dff'];
   const SCORE_BASE = 300;
 
   function clock(ms) {

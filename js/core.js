@@ -203,13 +203,18 @@
     </div>`;
     root.appendChild(back);
     let focusTimer = 0;
+    let closing = false;
     const onKey = e => { if (e.key === 'Escape') close(); };
     const close = () => {
-      if (!back.isConnected) return;
+      if (!back.isConnected || closing) return;
+      closing = true;
       if (focusTimer) { clearTimeout(focusTimer); focusTimer = 0; }
-      back.remove();
       document.removeEventListener('keydown', onKey);
       if (activeModal && activeModal.el === back) activeModal = null;
+      const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.body.classList.contains('no-anim') ? 0 : 170;
+      back.classList.add('closing');
+      setTimeout(() => { if (back.isConnected) back.remove(); }, duration);
     };
     document.addEventListener('keydown', onKey);
     back.addEventListener('click', e => { if (e.target === back) close(); });
@@ -237,21 +242,15 @@
 
   /* ---------------- achievements ---------------- */
   PV.unlock = function (id, silent) {
+    if (PV.progression) return false;
     if (state.achievements[id]) return false;
     const a = D.ACHIEVEMENTS.find(x => x.id === id);
     if (!a) return false;
     state.achievements[id] = Date.now();
-    state.xp += a.xp;
-    const before = PV.levelInfo(state.xp - a.xp).level;
-    const after = PV.levelInfo(state.xp).level;
     PV.save();
     if (!silent) {
       PV.sfx('win');
-      PV.toast({ title: 'LOGRO DESBLOQUEADO', msg: `${a.title} · +${a.xp} XP`, icon: a.icon, color: a.color, duration: 4800 });
-    }
-    if (after > before && !silent) {
-      PV.toast({ title: 'SUBISTE DE NIVEL', msg: `Nivel ${after} · ${PV.levelInfo().title}`, icon: 'shield', color: 'var(--a3)', duration: 4200 });
-      PV.sfx('win');
+      PV.toast({ title: 'LOGRO LOCAL', msg: a.title, icon: a.icon, color: a.color, duration: 4800 });
     }
     return true;
   };
@@ -295,8 +294,7 @@
     state.playCounts[gameId] = (state.playCounts[gameId] || 0) + 1;
     state.lastPlayed = gameId;
     state.visits[gameId] = true;
-    const xpGain = 25 + Math.floor(score / 12) + (opts.win ? 60 : 0);
-    PV.grantXP(xpGain);
+    const xpGain = 0;
     const before = new Set(Object.keys(state.achievements));
     PV.checkAchievements({ gameId, score, win: opts.win });
     const unlocked = Object.keys(state.achievements).filter(k => !before.has(k));
@@ -403,6 +401,7 @@
     let cfg = opts;
     if (!cfg) {
       cfg = {
+        ...(state.cosmetics || {}),
         avatar: state.avatar || 'astro',
         palette: (state.cosmetics && state.cosmetics.palette) || 'astral',
         expression: (state.cosmetics && state.cosmetics.expression) || 'happy',

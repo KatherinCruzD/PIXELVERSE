@@ -9,7 +9,7 @@
     classic: 'Clásico', blind: 'Dibujo a ciegas', limited: 'Dos colores y trazo fino',
     lightning: 'Rondas relámpago', infiltrator: 'Infiltrado con dos rondas de pistas',
     duel: 'Duelo de conocimientos', category: 'Por categoría', quick: 'Preguntas rápidas',
-    story: 'Historia desastrosa', monster: 'Monstruo colectivo', chain: 'Aventura encadenada'
+    story: 'Historia desastrosa', monster: 'Monstruo colectivo', chain: 'Aventura encadenada', chaos: 'Caos'
   };
   const register = PV.registerOnlineGame;
   PV.registerOnlineGame = function (id, factory) {
@@ -24,7 +24,10 @@
         e.preventDefault();
         const form = e.target;
         if (!form.matches('[data-variant]')) return;
-        await ctx.action('select_mode', { mode: form.elements.mode.value, category: form.elements.category?.value });
+        await ctx.action('select_mode', { mode: form.elements.mode.value, category: form.elements.category?.value,
+          traditional: Array.from(form.querySelectorAll('[name=traditional]:checked'), x => x.value),
+          count: form.elements.count?.value, difficulty: form.elements.difficulty?.value,
+          mix: !!form.elements.mix?.checked, rotate: !!form.elements.rotate?.checked });
       };
       bar.addEventListener('submit', submit);
       return {
@@ -38,9 +41,15 @@
             signature = next;
             if (v.canSelect) {
               bar.innerHTML = '<form class="row" data-variant><label>Modo <select name="mode">' +
-                v.modes.map(m => '<option value="' + m + '">' + labels[m] + '</option>').join('') + '</select></label>' +
+                v.modes.map(m => '<option value="' + m + '">' + (id === 'stop' && m === 'classic' ? 'Normal' : labels[m]) + '</option>').join('') + '</select></label>' +
                 (v.categories ? '<label>Categoría <select name="category">' + v.categories.map(c =>
                   '<option>' + PV.esc(c) + '</option>').join('') + '</select></label>' : '') +
+                (id === 'stop' ? '<details><summary>Configurar categorías</summary><div class="row">' +
+                  v.traditional.map(c => '<label><input type="checkbox" name="traditional" value="' + PV.esc(c) + '"' +
+                    (['NOMBRE','ANIMAL','CIUDAD','COMIDA','OBJETO'].includes(c) ? ' checked' : '') + '> ' + PV.esc(c) + '</label>').join('') +
+                  '</div><label>Cantidad caos <input name="count" type="number" min="3" max="10" value="5"></label>' +
+                  '<label>Dificultad <select name="difficulty"><option value="mixto">Mixta</option><option value="facil">Fácil</option><option value="dificil">Difícil</option><option value="absurdo">Absurda</option><option value="creativo">Creativa</option></select></label>' +
+                  '<label><input name="mix" type="checkbox"> Mezclar tradicionales</label><label><input name="rotate" type="checkbox" checked> Rotar por ronda</label></details>' : '') +
                 '<button class="btn btn-primary btn-sm">Elegir modo</button></form>';
             } else bar.textContent = 'Modo · ' + (labels[v.mode] || v.mode);
           }

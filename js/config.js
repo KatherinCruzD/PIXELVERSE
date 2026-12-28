@@ -7,8 +7,8 @@
   const existing = window.PV_CONFIG || {};
   window.PV_CONFIG = Object.assign({
     API_URL: '',
-    SUPABASE_URL: '',
-    SUPABASE_ANON_KEY: '',
+    SUPABASE_URL: 'https://eknigrbapanogftmhvhp.supabase.co',
+    SUPABASE_ANON_KEY: 'sb_publishable_wu5zCJ8ubea8EeYewflfHA__86Jwym0',
     INVITE_MODE: 'frontend' // 'frontend' (#/room/CODE instant) or 'backend' (/r/CODE Open Graph)
   }, existing);
 })();

@@ -194,3 +194,42 @@
   .opt-grid { grid-template-columns: repeat(2, 1fr); }
   .inv-grid { grid-template-columns: 1fr; }
 }
+
+.ward-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+  gap: 9px;
+  max-height: 420px;
+  overflow: auto;
+  padding: 4px;
+}
+.ward-card { min-width: 0; transition: transform .18s ease, border-color .18s ease; }
+.ward-card:hover, .ward-card:focus-visible { transform: translateY(-2px); }
+.ward-card.active { border-color: var(--a1, #2ad4e8); box-shadow: 0 0 15px #2ad4e844; }
+.ward-card.rarity-poco_comun { border-bottom: 2px solid #65d995; }
+.ward-card.rarity-raro { border-bottom: 2px solid #55aaff; }
+.ward-card.rarity-epico { border-bottom: 2px solid #b48aff; }
+.ward-card.rarity-legendario { border-bottom: 2px solid #ffc857; background-image: linear-gradient(135deg, #ffc85712, transparent); }
+.ward-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ward-actions small { width: 100%; text-align: center; color: var(--muted); }
+.ward-preview { display: flex; align-items: center; gap: 14px; padding: 12px; }
+.ward-preview .pv-avatar { width: 90px; height: 90px; }
+.ward-shop-group { border-bottom: 1px solid var(--line); padding: 10px 0; }
+.ward-shop-group summary { cursor: pointer; font-weight: 700; }
+.ward-shop-group .record-row { flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .ward-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 350px; }
+}
+
+.stop-wheel { align-items: center; gap: 14px; padding: 8px 0; }
+.stop-wheel:not([hidden]) { display: flex; }
+.stop-wheel-disc {
+  position: relative; width: 48px; height: 48px; flex: 0 0 48px; border-radius: 50%;
+  background: var(--slices); border: 2px solid #fff8;
+  animation: stop-spin 1.6s cubic-bezier(.12,.65,.16,1) both;
+}
+.stop-wheel-disc::after { content: '▼'; position: absolute; top: -9px; left: 17px; color: white; }
+@keyframes stop-spin { from { transform: rotate(0); } to { transform: rotate(var(--angle)); } }
+@media (prefers-reduced-motion: reduce) {
+  .stop-wheel-disc { animation: none; transform: rotate(var(--angle)); }
+}

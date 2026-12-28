@@ -141,6 +141,10 @@
       try { history.replaceState(null, '', '#/home'); } catch (err) { location.hash = '#/home'; }
     }
     window.addEventListener('hashchange', route);
+    window.addEventListener('pv:progression-ready', () => {
+      const name = parseHash().name;
+      if (['home', 'profile', 'customize', 'inventory', 'ranking', 'achievements'].includes(name)) route();
+    });
     route();
   }
 

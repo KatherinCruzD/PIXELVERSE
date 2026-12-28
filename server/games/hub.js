@@ -85,7 +85,8 @@ class GameHub extends EventEmitter {
     }
     const session = {
       code: snap.code, matchId: match.id, gameId: match.gameId, engine,
-      playerIds, seed, createdAt: snap.match.startedAt
+      playerIds, seed, createdAt: snap.match.startedAt,
+      equipped: Object.fromEntries(snap.players.map(p => [p.userId, p.equipped || {}]))
     };
     this.sessions.set(snap.code, session);
     this.emit('match:started', { code: snap.code, matchId: match.id, gameId: match.gameId });
@@ -223,8 +224,14 @@ class GameHub extends EventEmitter {
       version: session.engine.version,
       serverNow: this.now(),
       you: uid,
-      state: session.engine.getState(uid)
+      state: this._viewState(session, uid)
     };
+  }
+
+  _viewState(session, uid) {
+    const state = session.engine.getState(uid);
+    if (!Array.isArray(state.players)) return state;
+    return { ...state, players: state.players.map(p => ({ ...p, equipped: session.equipped[p.userId] || {} })) };
   }
 
   _broadcast(session) {
@@ -244,7 +251,7 @@ class GameHub extends EventEmitter {
     const payloadFor = uid => ({
       roomCode: session.code, matchId: session.matchId, gameId: session.gameId,
       aborted: false, reason: session.engine.endReason || null, results,
-      state: session.engine.getState(uid)
+      state: this._viewState(session, uid)
     });
     for (const uid of session.playerIds) {
       this.transport.sendToUser(session.code, uid, 'game:ended', payloadFor(uid));

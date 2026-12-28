@@ -5,6 +5,7 @@ const { createPixelverseServer } = require('../../server/app');
 
 async function openRoom(gameId, count) {
   const server = await createPixelverseServer({
+    databaseUrl: '', supabaseUrl: '', allowLegacyCookieAuth: true,
     pgliteDir: 'memory://', port: 0, host: '127.0.0.1', cookieSecure: false,
     cleanupIntervalMs: 0, logger: { log() {}, warn() {}, error() {} }
   });

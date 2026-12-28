@@ -213,19 +213,19 @@ ALTER TABLE public.room_invites ENABLE ROW LEVEL SECURITY;
 
 -- Catálogos públicos solo lectura
 DROP POLICY IF EXISTS games_read_public ON public.games;
-CREATE POLICY games_read_public ON public.games FOR SELECT USING (active = true);
+CREATE POLICY games_read_public ON public.games FOR SELECT TO anon, authenticated USING (active = true);
 
 DROP POLICY IF EXISTS catalog_read_public ON public.catalog_items;
-CREATE POLICY catalog_read_public ON public.catalog_items FOR SELECT USING (active = true);
+CREATE POLICY catalog_read_public ON public.catalog_items FOR SELECT TO anon, authenticated USING (active = true);
 
 DROP POLICY IF EXISTS achievements_read_public ON public.achievements;
-CREATE POLICY achievements_read_public ON public.achievements FOR SELECT USING (true);
+CREATE POLICY achievements_read_public ON public.achievements FOR SELECT TO anon, authenticated USING (true);
 
 DROP POLICY IF EXISTS missions_read_public ON public.missions;
-CREATE POLICY missions_read_public ON public.missions FOR SELECT USING (active = true);
+CREATE POLICY missions_read_public ON public.missions FOR SELECT TO anon, authenticated USING (active = true);
 
 DROP POLICY IF EXISTS events_read_public ON public.events;
-CREATE POLICY events_read_public ON public.events FOR SELECT USING (active = true);
+CREATE POLICY events_read_public ON public.events FOR SELECT TO anon, authenticated USING (active = true);
 
 -- Privilegios explícitos: ningún rol cliente puede escribir directo en perfiles, saldos, inventario o ledger
 REVOKE ALL ON public.public_profiles FROM PUBLIC, anon, authenticated;
@@ -247,35 +247,37 @@ REVOKE ALL ON public.room_invites FROM PUBLIC, anon, authenticated;
 
 -- Perfil: solo lectura propia; toda edición (username, avatar, equipped_json) pasa por el backend validado
 DROP POLICY IF EXISTS profiles_select_own ON public.profiles;
-CREATE POLICY profiles_select_own ON public.profiles FOR SELECT USING (auth.uid() = id);
+CREATE POLICY profiles_select_own ON public.profiles FOR SELECT TO authenticated USING ((select auth.uid()) = id);
 
 DROP POLICY IF EXISTS profiles_update_own ON public.profiles;
 
 -- Tablas privadas: solo SELECT propio (escritura únicamente desde el backend)
 DROP POLICY IF EXISTS inv_select_own ON public.user_inventory;
-CREATE POLICY inv_select_own ON public.user_inventory FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY inv_select_own ON public.user_inventory FOR SELECT TO authenticated USING ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS wallet_select_own ON public.wallet_transactions;
-CREATE POLICY wallet_select_own ON public.wallet_transactions FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY wallet_select_own ON public.wallet_transactions FOR SELECT TO authenticated USING ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS xp_select_own ON public.xp_events;
-CREATE POLICY xp_select_own ON public.xp_events FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY xp_select_own ON public.xp_events FOR SELECT TO authenticated USING ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS mp_select_own ON public.match_players;
-CREATE POLICY mp_select_own ON public.match_players FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY mp_select_own ON public.match_players FOR SELECT TO authenticated USING ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS pb_select_public ON public.personal_bests;
-CREATE POLICY pb_select_public ON public.personal_bests FOR SELECT USING (true);
+CREATE POLICY pb_select_public ON public.personal_bests FOR SELECT TO anon, authenticated USING (true);
 
 DROP POLICY IF EXISTS ua_select_own ON public.user_achievements;
-CREATE POLICY ua_select_own ON public.user_achievements FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY ua_select_own ON public.user_achievements FOR SELECT TO authenticated USING ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS um_select_own ON public.user_missions;
-CREATE POLICY um_select_own ON public.user_missions FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY um_select_own ON public.user_missions FOR SELECT TO authenticated USING ((select auth.uid()) = user_id);
 
 DROP POLICY IF EXISTS fav_all_own ON public.user_favorites;
 CREATE POLICY fav_all_own ON public.user_favorites
-  FOR ALL USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+  FOR ALL TO authenticated
+  USING ((select auth.uid()) = user_id)
+  WITH CHECK ((select auth.uid()) = user_id);
 
 -- =========================================================
 -- TRIGGERS: auto-crear perfil y sincronizar conversión anónimo -> permanente

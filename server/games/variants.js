@@ -2,6 +2,7 @@
 const { GameError, makeRng, shuffle, LineCanvas, MAX_LINE_BATCH } = require('./util');
 const bank = require('../../assets/data/trivia.json').questions;
 const MODES = {
+  stop: ['classic', 'chaos'],
   drawguess: ['classic', 'blind', 'limited', 'lightning'],
   impostor: ['classic', 'infiltrator'],
   trivia: ['classic', 'duel', 'category', 'quick'],
@@ -64,6 +65,7 @@ function withVariants(def) {
     }
     function select(p, now) {
       mode = p.mode;
+      if (def.id === 'stop') e.configureStop(mode, p, now);
       if (def.id === 'trivia') {
         if (mode === 'category') {
           selectedCategory = categories.includes(p.category) ? p.category : categories[0];
@@ -115,6 +117,7 @@ function withVariants(def) {
       const s = originalState(id);
       s.variant = { mode, modes: MODES[def.id], canSelect: !locked && stamp(e) === initial && id === opts.hostId,
         categories: def.id === 'trivia' ? categories : undefined, category: selectedCategory };
+      if (def.id === 'stop') s.variant.traditional = require('./stop-categories').TRADITIONAL;
       if (def.id === 'drawguess' && mode === 'blind' && s.you.isDrawer && s.phase === 'drawing') s.lines = [];
       if (def.id === 'impostor' && mode === 'infiltrator') s.previousClues = e.previousClues || [];
       if (def.id === 'telephone' && mode === 'monster' && s.phase === 'drawing') {
