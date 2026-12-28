@@ -102,6 +102,25 @@
             hair: ['hair', 'Peinados'], style: ['styles', 'Colores y estilos'],
             face: ['faces', 'Caras y expresiones'], extra: ['extras', 'Accesorios adicionales'] };
           const owned = id => !id || id === 'none' || PV.progression.inventory.some(i => i.item_id === id);
+          /* ---- presentation helpers (no data/logic changes) ---- */
+          let tab = 'avatar';
+          const TABS = [['avatar', 'Personaje'], ['outfit', 'Ropa'], ['hat', 'Sombreros'], ['hair', 'Peinados'], ['style', 'Estilos'],
+            ['face', 'Caras'], ['extra', 'Extras'], ['look', 'Color y gesto'], ['acc', 'Accesorio y marco']];
+          const RAR = { comun: ['Común', '#9FB0D0'], poco_comun: ['Poco común', '#22C55E'], raro: ['Raro', '#00E5FF'],
+            epico: ['Épico', '#8B5CF6'], legendario: ['Legendario', '#FFC857'] };
+          const SLOT_VIEW = { outfit: ['14 56 72 45', 'Torso'], hat: ['16 2 68 42.5', 'Cabeza'], hair: ['16 6 68 42.5', 'Pelo'],
+            style: ['8 8 84 52.5', 'Color'], face: ['22 30 56 35', 'Cara'], extra: ['12 54 76 47.5', 'Espalda'] };
+          const pane = id => 'studio-pane' + (tab === id ? ' is-active' : '');
+          const thumb = (slot, cfg) => '<span class="ward-thumb">' + ART.avatarCharacterSVG(cfg)
+            .replace('viewBox="0 0 100 100"', 'viewBox="' + SLOT_VIEW[slot][0] + '"')
+            .replace('class="pv-avatar-art"', 'class="ward-thumb-art"') + '</span>';
+          const cabinChar = cfg => { const s = PV.avatar(cfg);
+            return '<span class="cabin-layer cl-3">' + s + '</span><span class="cabin-layer cl-2">' + s + '</span><span class="cabin-layer cl-1">' + s + '</span><span class="cabin-layer cl-0">' + s + '</span>'; };
+          const wardState = (slot, item) => {
+            if (state.cosmetics && state.cosmetics[slot] === item.id) return ['Equipado', 'eq'];
+            if (owned(item.id)) return ['Desbloqueado', 'ok'];
+            return ['Bloqueado · ' + item.price + ' monedas', 'lock'];
+          };
           const render = () => {
             const c = draft;
             const canSave = Object.keys(slots).every(k => owned(c[k]));
@@ -110,7 +129,14 @@
 
             root.innerHTML = `<div class="studio-grid">
               <aside class="studio-stage" style="background:${banner}">
-                <div class="studio-avatar-pedestal">${PV.avatar({ avatar: draftAvatar, ...c })}</div>
+                <div class="studio-avatar-pedestal holo-cabin" data-cabin>
+                  <span class="cabin-beam"></span><span class="cabin-ring"></span>
+                  <div class="cabin-tilt"><div class="cabin-char">${cabinChar({ avatar: draftAvatar, ...c })}</div></div>
+                  <span class="cabin-shadow"></span>
+                  <span class="cabin-base"><i></i><i></i></span>
+                  <span class="cabin-tag" hidden></span>
+                </div>
+                <button class="btn btn-ghost btn-sm" type="button" data-studio-pose>Animar / Pose</button>
                 <div class="studio-identity">
                   <h2>${esc(state.name)}</h2>
                   <span>${esc(titleObj.name)} · Nivel ${PV.levelInfo().level}</span>
@@ -133,7 +159,10 @@
               </aside>
 
               <div class="studio-controls">
-                <section class="panel">
+                <div class="studio-tabs" role="tablist" aria-label="Categorías">
+                  ${TABS.map(([id, label]) => `<button type="button" role="tab" aria-selected="${tab === id}" class="studio-tab ${tab === id ? 'active' : ''}" data-studio-tab="${id}">${label}</button>`).join('')}
+                </div>
+                <section class="panel ${pane('avatar')}" data-pane="avatar">
                   <div class="panel-title">${icon('user', 17)} Personaje base</div>
                   <div class="opt-grid">
                     ${data.avatars.map(a => {
@@ -147,17 +176,20 @@
                     }).join('')}
                   </div>
                 </section>
-                ${Object.entries(slots).map(([slot, [category, label]]) => `<section class="panel">
+                ${Object.entries(slots).map(([slot, [category, label]]) => `<section class="panel ${pane(slot)}" data-pane="${slot}">
                   <div class="panel-title">${icon('palette', 17)} ${label}</div>
                   <div class="ward-grid">
                     <button class="opt-card ${!c[slot] || c[slot] === 'none' ? 'active' : ''}" data-set-kind="${slot}" data-val="none">Sin selección</button>
-                    ${(data[category] || []).map(item => `<button class="opt-card ward-card rarity-${item.rarity} ${c[slot] === item.id ? 'active' : ''}" data-set-kind="${slot}" data-val="${item.id}">
-                      <span class="opt-card-thumb">${PV.avatar({ avatar: draftAvatar, ...c, [slot]: item.id })}</span>
-                      <b>${esc(item.name)}</b><small>${esc(({comun:'Común', poco_comun:'Poco común', raro:'Raro', epico:'Épico', legendario:'Legendario'})[item.rarity])} · ${c[slot] === item.id ? 'Seleccionado' : owned(item.id) ? 'Adquirido' : item.price + ' monedas'}</small>
-                    </button>`).join('')}
+                    ${(data[category] || []).map(item => { const [rl, rc] = RAR[item.rarity] || RAR.comun; const [st, sk] = wardState(slot, item);
+                      return `<button type="button" class="opt-card ward-card rarity-${item.rarity} ${c[slot] === item.id ? 'active' : ''}" style="--rar:${rc}" data-set-kind="${slot}" data-val="${item.id}" data-name="${esc(item.name)}">
+                      <span class="ward-badge">${rl}</span>
+                      ${thumb(slot, { avatar: draftAvatar, ...c, [slot]: item.id })}
+                      <em class="ward-slot">${SLOT_VIEW[slot][1]}</em>
+                      <b>${esc(item.name)}</b><small class="ward-state ws-${sk}">${st}</small>
+                    </button>`; }).join('')}
                   </div></section>`).join('')}
 
-                <section class="panel">
+                <section class="panel ${pane('look')}" data-pane="look">
                   <div class="panel-title">${icon('palette', 17)} Paleta de color</div>
                   <div class="swatch-row">
                     ${data.palettes.map(p => `<button class="pal-btn ${c.palette === p.id ? 'active' : ''}" data-set-kind="palette" data-val="${p.id}">
@@ -166,14 +198,14 @@
                   </div>
                 </section>
 
-                <section class="panel">
+                <section class="panel ${pane('look')}" data-pane="look">
                   <div class="panel-title">${icon('spark', 17)} Expresión facial</div>
                   <div class="swatch-row">
                     ${data.expressions.map(e => `<button class="chip ${c.expression === e.id ? 'active' : ''}" data-set-kind="expression" data-val="${e.id}">${esc(e.name)}</button>`).join('')}
                   </div>
                 </section>
 
-                <section class="panel">
+                <section class="panel ${pane('acc')}" data-pane="acc">
                   <div class="panel-title">${icon('crown', 17)} Accesorio superior</div>
                   <div class="opt-grid">
                     ${data.accessories.map(acc => {
@@ -188,7 +220,7 @@
                   </div>
                 </section>
 
-                <section class="panel">
+                <section class="panel ${pane('acc')}" data-pane="acc">
                   <div class="panel-title">${icon('shield', 17)} Marco y fondo</div>
                   <div class="swatch-row" style="margin-bottom:14px">
                     ${data.frames.map(f => {
@@ -226,6 +258,13 @@
               } catch (err) { PV.progression.report(err); }
               render(); return;
             }
+            const tb = e.target.closest('[data-studio-tab]');
+            if (tb) { tab = tb.dataset.studioTab; PV.sfx('click'); render(); return; }
+            if (e.target.closest('[data-studio-pose]')) {
+              const cab = root.querySelector('[data-cabin]');
+              if (cab) { cab.classList.remove('posing'); void cab.offsetWidth; cab.classList.add('posing'); }
+              PV.sfx('click'); return;
+            }
             const btn = e.target.closest('[data-set-kind]');
             if (!btn || btn.disabled) return;
             const kind = btn.dataset.setKind;
@@ -234,6 +273,41 @@
             else { draft[kind] = val; if (kind === 'palette') draft.style = 'none'; }
             PV.sfx('click');
             render();
+          });
+
+          /* ---- instant preview on hover/focus + 3D tilt (display only; nothing is saved) ---- */
+          const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          const setStage = (cfg, label) => {
+            const ch = root.querySelector('.cabin-char'); if (!ch) return;
+            ch.innerHTML = cabinChar(cfg);
+            const tag = root.querySelector('.cabin-tag');
+            if (tag) { tag.hidden = !label; tag.textContent = label ? 'VISTA PREVIA · ' + label : ''; }
+          };
+          const showPreview = btn => {
+            const k = btn.dataset.setKind, v = btn.dataset.val;
+            const cfg = { avatar: draftAvatar, ...draft };
+            if (k === 'avatar') cfg.avatar = v; else { cfg[k] = v; if (k === 'palette') cfg.style = 'none'; }
+            setStage(cfg, btn.dataset.name || (btn.textContent || '').trim().slice(0, 24));
+          };
+          const endPreview = () => setStage({ avatar: draftAvatar, ...draft }, '');
+          root.addEventListener('pointerover', e => {
+            const b = e.target.closest('[data-set-kind]');
+            if (b && !b.disabled && !b.contains(e.relatedTarget)) showPreview(b);
+          });
+          root.addEventListener('pointerout', e => {
+            const b = e.target.closest('[data-set-kind]');
+            if (b && !b.contains(e.relatedTarget)) endPreview();
+            const cab = e.target.closest('[data-cabin]');
+            if (cab && !cab.contains(e.relatedTarget)) { cab.style.setProperty('--rx', '0deg'); cab.style.setProperty('--ry', '0deg'); }
+          });
+          root.addEventListener('focusin', e => { const b = e.target.closest && e.target.closest('[data-set-kind]'); if (b && !b.disabled) showPreview(b); });
+          root.addEventListener('focusout', e => { const b = e.target.closest && e.target.closest('[data-set-kind]'); if (b) endPreview(); });
+          root.addEventListener('pointermove', e => {
+            if (reduceMotion) return;
+            const cab = e.target.closest('[data-cabin]'); if (!cab) return;
+            const r = cab.getBoundingClientRect();
+            cab.style.setProperty('--ry', (((e.clientX - r.left) / r.width - 0.5) * 30).toFixed(1) + 'deg');
+            cab.style.setProperty('--rx', ((0.5 - (e.clientY - r.top) / r.height) * 22).toFixed(1) + 'deg');
           });
 
           render();

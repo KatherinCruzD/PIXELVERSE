@@ -61,8 +61,7 @@
 
     const html = `
       <section class="hero" style="--g1:${hero.color};--g2:${hero.color2}">
-        <div class="hero-backdrop">${PV.cover(hero, 'cover-hero', { hero: true, eager: true })}</div>
-        <div class="hero-fade"></div>
+        ${PV.ui.heroStage(hero, PV.cover(hero, 'cover-hero', { hero: true, eager: true }))}
         <div class="hero-copy">
           <div class="eyebrow"><span class="dot"></span> ${hero.online ? 'DESTACADO MULTIJUGADOR' : 'DESTACADO DE HOY'}</div>
           <h1 class="hero-title">${esc(hero.title)}</h1>
