@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   xp INTEGER NOT NULL DEFAULT 0 CHECK (xp >= 0),
   level INTEGER NOT NULL DEFAULT 1 CHECK (level >= 1),
   coins INTEGER NOT NULL DEFAULT 150 CHECK (coins >= 0),
-  equipped_json JSONB NOT NULL DEFAULT '{"palette":"astral","expression":"happy","accessory":"none","frame":"default","banner":"obsidian","title":"viajero"}'::jsonb,
+  equipped_json JSONB NOT NULL DEFAULT '{"palette":"astral","expression":"happy","accessory":"none","frame":"default","banner":"obsidian","title":"viajero","nameStyle":"default"}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -26,7 +26,7 @@ WITH (security_invoker = true) AS
   SELECT id, username, avatar, level, xp, equipped_json, created_at
   FROM public.profiles;
 
--- 2. Catálogo de juegos (19 títulos)
+-- 2. Catálogo de juegos (25 títulos)
 CREATE TABLE IF NOT EXISTS public.games (
   id TEXT PRIMARY KEY,
   title TEXT NOT NULL,
@@ -39,13 +39,15 @@ CREATE TABLE IF NOT EXISTS public.games (
 -- 3. Catálogo de cosméticos / tienda
 CREATE TABLE IF NOT EXISTS public.catalog_items (
   id TEXT PRIMARY KEY,
-  kind TEXT NOT NULL CHECK (kind IN ('avatar','accessory','frame','banner','title')),
+  kind TEXT NOT NULL CHECK (kind IN ('avatar','accessory','frame','banner','title','name_style')),
   name TEXT NOT NULL,
   rarity TEXT NOT NULL DEFAULT 'comun' CHECK (rarity IN ('comun','raro','epico','holo')),
   price_coins INTEGER NOT NULL DEFAULT 0 CHECK (price_coins >= 0),
   unlock_rule JSONB NOT NULL DEFAULT '{"type":"default"}'::jsonb,
   active BOOLEAN NOT NULL DEFAULT TRUE
 );
+ALTER TABLE public.catalog_items DROP CONSTRAINT IF EXISTS catalog_items_kind_check;
+ALTER TABLE public.catalog_items ADD CONSTRAINT catalog_items_kind_check CHECK (kind IN ('avatar','accessory','frame','banner','title','name_style'));
 
 -- 4. Inventario del usuario
 CREATE TABLE IF NOT EXISTS public.user_inventory (
@@ -289,25 +291,32 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
+  raw_name TEXT;
   base_name TEXT;
+  suffix4 TEXT;
   final_name TEXT;
   attempt INTEGER := 0;
 BEGIN
-  base_name := pg_catalog.upper(
+  raw_name := pg_catalog.upper(
     pg_catalog.regexp_replace(
-      COALESCE(NEW.raw_user_meta_data->>'username', 'JUGADOR'),
+      COALESCE(NEW.raw_user_meta_data->>'username', ''),
       '[^A-Za-z0-9_-]', '', 'g'
     )
   );
-  IF pg_catalog.length(base_name) < 3 THEN
+  suffix4 := pg_catalog.upper(pg_catalog.substring(pg_catalog.replace(NEW.id::text, '-', ''), 1, 4));
+
+  IF pg_catalog.length(raw_name) >= 3 THEN
+    base_name := pg_catalog.left(raw_name, 11);
+  ELSE
     base_name := 'JUGADOR';
   END IF;
-  base_name := pg_catalog.left(base_name, 11);
 
   LOOP
     attempt := attempt + 1;
-    IF attempt = 1 THEN
-      final_name := base_name || '_' || pg_catalog.upper(pg_catalog.substring(pg_catalog.replace(NEW.id::text, '-', ''), 1, 4));
+    IF attempt = 1 AND pg_catalog.length(raw_name) >= 3 THEN
+      final_name := pg_catalog.left(raw_name, 16);
+    ELSIF attempt = 1 OR (attempt = 2 AND pg_catalog.length(raw_name) >= 3) THEN
+      final_name := base_name || '_' || suffix4;
     ELSE
       final_name := 'JUG_' || pg_catalog.upper(pg_catalog.substring(pg_catalog.replace(pg_catalog.gen_random_uuid()::text, '-', ''), 1, 8));
     END IF;
@@ -318,7 +327,7 @@ BEGIN
       ON CONFLICT (id) DO NOTHING;
       EXIT;
     EXCEPTION WHEN unique_violation THEN
-      IF attempt >= 5 THEN
+      IF attempt >= 6 THEN
         RAISE;
       END IF;
     END;
@@ -557,7 +566,7 @@ REVOKE EXECUTE ON FUNCTION public.pv_grant_reward(UUID, INTEGER, INTEGER, TEXT, 
 REVOKE EXECUTE ON FUNCTION public.pv_purchase_item(UUID, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 
 -- =========================================================
--- SEEDS INICIALES: 19 juegos + logros base + misiones
+-- SEEDS INICIALES: 28 juegos + logros base + misiones
 -- =========================================================
 INSERT INTO public.games (id, title, is_multiplayer, score_cap, min_duration_sec) VALUES
   ('nova', 'NOVA STRIKE', false, 25000, 10),
@@ -578,8 +587,17 @@ INSERT INTO public.games (id, title, is_multiplayer, score_cap, min_duration_sec
   ('forbidden', 'PALABRA PROHIBIDA', true, 10000, 15),
   ('creative', 'RESPUESTA MÁS INGENIOSA', true, 10000, 15),
   ('escape', 'ESCAPE ROOM', true, 15000, 20),
-  ('obstacles', 'CARRERA DE OBSTÁCULOS', true, 15000, 15)
-ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, is_multiplayer = EXCLUDED.is_multiplayer;
+  ('obstacles', 'CARRERA DE OBSTÁCULOS', true, 15000, 15),
+  ('pacman', 'PAC-MAN NEON', false, 100000, 10),
+  ('superpixel', 'LUMINA QUEST', true, 150000, 10),
+  ('obby', 'OBBY: TORRE DEL CAOS', false, 50000, 10),
+  ('hideseek', 'HIDE & SEEK 3D', true, 5000, 15),
+  ('snake', 'SNAKE NEON', false, 100000, 10),
+  ('mariobros', 'SUPER MARIO BROS', true, 150000, 10),
+  ('puzzles', 'PIXEL PUZZLES', true, 100000, 10),
+  ('pixelkart', 'PIXEL KART', true, 150000, 15),
+  ('pixelsoccer', 'PIXEL SOCCER 3D', true, 150000, 15)
+ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, is_multiplayer = EXCLUDED.is_multiplayer, score_cap = EXCLUDED.score_cap, min_duration_sec = EXCLUDED.min_duration_sec;
 
 INSERT INTO public.catalog_items (id, kind, name, rarity, price_coins, unlock_rule) VALUES
   ('headphones', 'accessory', 'Auriculares Pulse', 'comun', 100, '{"type":"default"}'),
@@ -591,7 +609,22 @@ INSERT INTO public.catalog_items (id, kind, name, rarity, price_coins, unlock_ru
   ('coral', 'frame', 'Brisa Coral', 'raro', 200, '{"type":"default"}'),
   ('violet', 'frame', 'Nebulosa', 'epico', 400, '{"type":"level","level":2}'),
   ('gold', 'frame', 'Trofeo Oro', 'epico', 500, '{"type":"achievements","count":2}'),
-  ('holo', 'frame', 'Lámina Holo', 'holo', 1000, '{"type":"achievements","count":4}')
+  ('holo', 'frame', 'Lámina Holo', 'holo', 1000, '{"type":"achievements","count":4}'),
+  ('frame_emerald', 'frame', 'Pulso Esmeralda', 'raro', 180, '{"type":"purchase"}'),
+  ('frame_plasma', 'frame', 'Arco Plasma', 'epico', 360, '{"type":"purchase"}'),
+  ('banner_cyber', 'banner', 'Red Cibernética', 'raro', 180, '{"type":"purchase"}'),
+  ('banner_aurora', 'banner', 'Aurora Boreal', 'epico', 320, '{"type":"purchase"}'),
+  ('banner_crimson', 'banner', 'Forja Carmesí', 'epico', 340, '{"type":"purchase"}'),
+  ('banner_galaxy', 'banner', 'Galaxia Prismática', 'holo', 600, '{"type":"purchase"}'),
+  ('name_cyan', 'name_style', 'Pulso Cian', 'comun', 120, '{"type":"purchase"}'),
+  ('name_coral', 'name_style', 'Llama Coral', 'raro', 160, '{"type":"purchase"}'),
+  ('name_emerald', 'name_style', 'Neón Esmeralda', 'raro', 160, '{"type":"purchase"}'),
+  ('name_gold', 'name_style', 'Oro Real', 'epico', 280, '{"type":"purchase"}'),
+  ('name_violet', 'name_style', 'Galaxia Violeta', 'epico', 320, '{"type":"purchase"}'),
+  ('name_holo', 'name_style', 'Prisma Holográfico', 'holo', 550, '{"type":"purchase"}'),
+  ('title_arcade', 'title', 'Maestro Arcade', 'raro', 150, '{"type":"purchase"}'),
+  ('title_viper', 'title', 'Rey de la Serpiente', 'epico', 260, '{"type":"purchase"}'),
+  ('title_champion', 'title', 'Campeón Online', 'holo', 480, '{"type":"purchase"}')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.missions (id, cadence, title, description, target, xp_reward, coin_reward) VALUES
@@ -599,3 +632,26 @@ INSERT INTO public.missions (id, cadence, title, description, target, xp_reward,
   ('daily_online_1', 'daily', 'Salón en vivo', 'Completa una partida en sala online.', 1, 100, 70),
   ('weekly_games_5', 'weekly', 'Maratón semanal', 'Completa 5 partidas esta semana.', 5, 250, 180)
 ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.achievements (id, title, xp_reward, coin_reward, rarity, rule_key) VALUES
+  ('first', 'PRIMER SALTO', 60, 0, 'comun', 'Juega tu primer minijuego.'),
+  ('explorer', 'EXPLORADOR', 90, 0, 'comun', 'Descubre 5 juegos distintos.'),
+  ('score1000', 'PUNTUACIÓN MAESTRA', 120, 0, 'raro', 'Consigue 1.000 puntos en un juego.'),
+  ('score5000', 'LEYENDA', 250, 0, 'holo', 'Consigue 5.000 puntos en un juego.'),
+  ('collector', 'COLECCIONISTA', 80, 0, 'comun', 'Guarda 3 juegos en favoritos.'),
+  ('survivor', 'SUPERVIVIENTE', 180, 0, 'epico', 'Completa una partida de Void Survivor.'),
+  ('circuit', 'INGENIERO', 180, 0, 'epico', 'Resuelve Circuit Logic.'),
+  ('memory', 'MEMORIA DE ACERO', 150, 0, 'raro', 'Completa Memory Grid.'),
+  ('combo10', 'COMBO x10', 140, 0, 'raro', 'Alcanza un combo x10 en Hyper Click.'),
+  ('level5', 'NIVEL 5', 200, 0, 'epico', 'Alcanza el nivel 5 de jugador.'),
+  ('marathon', 'MARATONISTA', 160, 0, 'raro', 'Juega 10 partidas en total.'),
+  ('perfectionist', 'PERFECCIONISTA', 300, 0, 'holo', 'Supera 3.000 puntos en 3 juegos.'),
+  ('stop_win', '¡BASTA! A TIEMPO', 160, 0, 'raro', 'Completa y gana una partida de Stop / Basta.'),
+  ('trivia_win', 'MENTE VELOZ', 160, 0, 'raro', 'Gana una partida de Trivia Arena.'),
+  ('connect4_win', 'CUATRO EN LÍNEA', 160, 0, 'raro', 'Consigue una victoria en Conecta 4.'),
+  ('stylist', 'ESTILO PROPIO', 90, 0, 'comun', 'Personaliza tu avatar en el Taller.')
+ON CONFLICT (id) DO UPDATE SET
+  title = EXCLUDED.title,
+  xp_reward = EXCLUDED.xp_reward,
+  rarity = EXCLUDED.rarity,
+  rule_key = EXCLUDED.rule_key;

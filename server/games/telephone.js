@@ -1,66 +1,122 @@
 'use strict';
-/* PIXELVERSE — TELÉFONO ILUSTRADO (online engine, 2–8 players).
-   Every player starts a private chain with a random prompt drawing (step 0).
-   Chains rotate every step: at step s the player at order position j works on
-   chain (j - s) mod N, so after N steps every chain passed through all players
-   and returns to its origin at reveal. Phases alternate drawing (60 s) and
-   guessing (40 s). Actions: draft_drawing, submit_drawing, draft_guess, guess,
-   ready_reveal. Scoring: +100 per non-empty drawing; guess +100 base, total 600
-   for an exact match with the chain's prompt, total 300 when close (Levenshtein).
-   Only the immediate previous item of the player's current chain is sent before
-   the reveal; the full chains are revealed for 10 s (or when everyone is ready). */
+/* PIXELVERSE — TELÉFONO ILUSTRADO (estilo Gartic Phone, autoritativo, 2–8 jugadores).
+   Every player owns an album (chain). Chains rotate every step:
+     at step s, player order[j] works on chain ((j - s) % N + N) % N.
+   Turn 1 is player-authored (no forced fixed words in Normal mode).
+   9 real modes:
+     normal, imitation, animation, icebreaker, exquisite,
+     complement, masterpiece, story, missing.
+   Reveal (album presentation) has NO forced timer: the host advances step by step
+   and album by album, then finishes to trigger match results & Supabase persistence. */
 const { BaseGame } = require('./base');
 const {
   GameError, makeRng, shuffle, cleanText, normalizeWord, levenshtein, rankResults, LineCanvas,
   MAX_LINES, MAX_LINE_BATCH
 } = require('./util');
 
-const DRAWING_MS = 60000;
-const GUESSING_MS = 40000;
-const REVEAL_MS = 10000;
 const DRAWING_POINTS = 100;
-const GUESS_BASE = 100;
+const TEXT_BASE = 100;
 const GUESS_EXACT = 600;
 const GUESS_CLOSE = 300;
-const MAX_GUESS_LEN = 60;
+const MAX_TEXT_LEN = 90;
+const MAX_IMAGE_CHARS = 180000;
+const IMAGE_DATA_URL_RE = /^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/;
 
-const PROMPTS = [
-  'UN GATO', 'UNA CASA', 'UN COHETE', 'UNA PIZZA', 'UN DRAGÓN', 'UN CASTILLO',
-  'UNA PLAYA', 'UN ROBOT', 'UN ÁRBOL', 'UNA ESTRELLA', 'UN BARCO', 'UNA BICICLETA',
-  'UN HELADO', 'UNA MONTAÑA', 'UN PUENTE', 'UNA CORONA', 'UN PARAGUAS', 'UN RELOJ',
-  'UNA LUNA', 'UN SOL', 'UNA FLOR', 'UN PEZ', 'UN PÁJARO', 'UNA MARIPOSA',
-  'UN CORAZÓN', 'UNA NUBE', 'UN RAYO', 'UN TESORO', 'UNA BRÚJULA', 'UN FARO',
-  'UNA TORRE', 'UN VOLCÁN', 'UNA SIRENA', 'UN FANTASMA', 'UN PASTEL', 'UNA MANZANA'
+const TELEPHONE_MODES = Object.freeze([
+  { id: 'normal', label: 'Normal', desc: 'Escribe una frase libre y alterna dibujar y adivinar.' },
+  { id: 'imitation', label: 'Imitación', desc: 'Dibuja algo libre y los demás intentan copiarlo cada vez más rápido.' },
+  { id: 'animation', label: 'Animación', desc: 'Dibuja fotogramas con capa fantasma (onion skin) para reproducir en bucle.' },
+  { id: 'icebreaker', label: 'Rompehielos', desc: 'Responde una pregunta divertida inicial y luego dibuja y adivina.' },
+  { id: 'exquisite', label: 'Cadáver Exquisito', desc: 'Dibuja por secciones (cabeza, torso, piernas) viendo solo la franja guía.' },
+  { id: 'complement', label: 'Complementar', desc: 'Empieza un dibujo incompleto y el siguiente lo continúa en el mismo lienzo.' },
+  { id: 'masterpiece', label: 'Obra Maestra', desc: 'Modo sin límite de tiempo para dibujar con calma.' },
+  { id: 'story', label: 'Historia', desc: 'Encadena una historia leyendo únicamente el paso anterior.' },
+  { id: 'missing', label: 'Falta una parte', desc: 'Dibuja una escena y el siguiente completa la zona borrada o la adivina.' }
+]);
+
+const VALID_MODE_IDS = new Set(TELEPHONE_MODES.map(m => m.id));
+
+const SPEED_CONFIG = Object.freeze({
+  fast: { writingMs: 30000, drawingMs: 45000 },
+  normal: { writingMs: 45000, drawingMs: 75000 },
+  slow: { writingMs: 75000, drawingMs: 120000 },
+  unlimited: { writingMs: null, drawingMs: null }
+});
+
+const IMITATION_DECAY = [1, 1, 0.75, 0.6, 0.45, 0.35];
+const MASK_ZONES = ['left', 'right', 'top', 'bottom', 'center'];
+const EXQUISITE_SECTIONS = ['Cabeza', 'Torso', 'Piernas', 'Zapatos y fondo', 'Detalles extra', 'Toque final'];
+
+const ICEBREAKER_QUESTIONS = [
+  '¿Qué animal serías si pudieras volar y nadar?',
+  '¿Cuál sería tu superpoder más inútil?',
+  '¿Qué objeto llevarías sí o sí a una isla desierta?',
+  '¿Cómo sería tu mascota inventada?',
+  '¿Qué harías si despiertas siendo gigante?',
+  '¿Qué comida absurda inventarías?',
+  '¿Cuál es la excusa más rara para llegar tarde?',
+  '¿Qué vehículo fantástico te gustaría conducir?',
+  '¿Qué encontrarías dentro de un cofre alienígena?',
+  '¿Cómo se vería tu casa ideal en otro planeta?',
+  '¿Qué traje usarías para una fiesta en la luna?',
+  '¿Qué invento haría tu mañana más fácil?',
+  '¿Qué monstruo viviría debajo de tu cama?',
+  '¿Cuál sería el nombre y logo de tu banda?',
+  '¿Qué deporte olímpico absurdo inventarías?',
+  '¿Qué le regalarías a un robot en su cumpleaños?',
+  '¿Cómo sería un parque de diversiones submarino?',
+  '¿Qué personaje histórico iría contigo de viaje?',
+  '¿Qué criatura cuidaría tu castillo secreto?',
+  '¿Cómo celebrarías el fin de un apocalipsis de caramelos?',
+  '¿Qué objeto cotidiano cobraría vida para ayudarte?',
+  '¿Cómo sería el villano de tus sueños?',
+  '¿Qué te gustaría encontrar al final de un arcoíris?',
+  '¿Qué profesión tendrías en el año 3000?'
 ];
 
-/* Pure guess scoring against the chain's original prompt. */
+/* Pure guess scoring against the chain's original prompt/first text. */
 function guessScore(rawGuess, prompt) {
-  const text = cleanText(rawGuess, MAX_GUESS_LEN);
+  const text = cleanText(rawGuess, MAX_TEXT_LEN);
   const guessNorm = normalizeWord(text);
   const answerNorm = normalizeWord(prompt);
   if (!guessNorm) return { points: 0, exact: false, close: false, blank: true };
-  if (guessNorm === answerNorm) return { points: GUESS_EXACT, exact: true, close: false, blank: false };
+  if (answerNorm && guessNorm === answerNorm) return { points: GUESS_EXACT, exact: true, close: false, blank: false };
   const dist = levenshtein(guessNorm, answerNorm);
   const limit = Math.max(1, Math.floor(answerNorm.length / 4));
   if (answerNorm.length >= 3 && dist <= limit) {
     return { points: GUESS_CLOSE, exact: false, close: true, blank: false };
   }
-  return { points: GUESS_BASE, exact: false, close: false, blank: false };
+  return { points: TEXT_BASE, exact: false, close: false, blank: false };
+}
+
+function normalizeMode(raw) {
+  return VALID_MODE_IDS.has(raw) ? raw : 'normal';
+}
+
+function normalizeSpeed(raw) {
+  return Object.hasOwn(SPEED_CONFIG, raw) ? raw : 'normal';
+}
+
+function validateImageDataUrl(raw) {
+  if (raw == null || raw === '') return null;
+  if (typeof raw !== 'string') throw new GameError('invalid_image', 'Imagen no válida');
+  if (raw.length > MAX_IMAGE_CHARS) throw new GameError('image_too_large', 'La imagen es demasiado pesada; intenta simplificar el dibujo');
+  if (!IMAGE_DATA_URL_RE.test(raw)) throw new GameError('invalid_image', 'Formato de imagen no permitido (usa WebP o PNG)');
+  return raw;
 }
 
 class TelephoneGame extends BaseGame {
-  constructor(ctx, opts) {
+  constructor(ctx, opts = {}) {
     super(ctx, opts);
     this.rng = makeRng((ctx.seed ^ 0x5a17e1c3) >>> 0);
+    this.hostId = opts.hostId || this.playerIds[0];
     this.order = shuffle(this.rng, this.playerIds);
-    this.totalSteps = this.order.length;
-    const deck = shuffle(this.rng, PROMPTS);
-    this.prompts = {};
-    this.chains = this.order.map((origin, c) => {
-      const text = deck[c % deck.length];
-      this.prompts[origin] = text;
-      return { origin, items: [{ type: 'prompt', text, points: 0 }] };
-    });
+    const gOpts = (opts && opts.gameOptions) || {};
+    this.mode = normalizeMode(gOpts.telephoneMode);
+    this.speed = normalizeSpeed(gOpts.telephoneSpeed);
+    const reqRounds = Math.floor(Number(gOpts.telephoneRounds));
+    this.requestedRounds = (Number.isFinite(reqRounds) && reqRounds >= 3 && reqRounds <= 6) ? reqRounds : 0;
+
     this.scores = {};
     this.exactCount = {};
     this.closeCount = {};
@@ -69,29 +125,137 @@ class TelephoneGame extends BaseGame {
       this.exactCount[id] = 0;
       this.closeCount[id] = 0;
     }
-    this.step = 0;
-    this.phase = 'drawing';
-    this.phaseEndsAt = this.startedAt;
-    this.readyReveal = new Set();
-    this._startStep(0, this.startedAt);
+
+    this.revealAlbum = 0;
+    this.revealStep = 0;
+    this._setupMatch(this.startedAt);
   }
 
-  /* ---------------- step setup / transitions ---------------- */
+  _computeTotalSteps() {
+    const n = this.order.length;
+    if (this.requestedRounds > 0) return this.requestedRounds;
+    if (this.mode === 'animation') return Math.max(n, 4);
+    if (this.mode === 'story') return Math.max(n, 4);
+    return Math.max(n, 3);
+  }
+
+  _stepSpec(step) {
+    switch (this.mode) {
+      case 'imitation':
+        return step === 0
+          ? { phase: 'drawing', kind: 'free_draw', meta: { copyRef: false } }
+          : { phase: 'drawing', kind: 'copy_draw', meta: { copyRef: true } };
+      case 'animation':
+        return step === 0
+          ? { phase: 'drawing', kind: 'anim_first', meta: { onionSkin: false } }
+          : { phase: 'drawing', kind: 'anim_frame', meta: { onionSkin: true } };
+      case 'icebreaker':
+        if (step === 0) return { phase: 'writing', kind: 'icebreaker_answer', meta: {} };
+        return step % 2 === 1
+          ? { phase: 'drawing', kind: 'draw_prompt', meta: {} }
+          : { phase: 'writing', kind: 'guess', meta: {} };
+      case 'exquisite':
+        return {
+          phase: 'drawing',
+          kind: 'exquisite_section',
+          meta: {
+            section: EXQUISITE_SECTIONS[step] || `Parte ${step + 1}`,
+            sectionIndex: step,
+            guideEdge: step > 0 ? 'bottom' : null
+          }
+        };
+      case 'complement':
+        return step === 0
+          ? { phase: 'drawing', kind: 'complement_start', meta: { preloadedCanvas: false } }
+          : { phase: 'drawing', kind: 'complement_continue', meta: { preloadedCanvas: true } };
+      case 'story':
+        if (step === 0) return { phase: 'writing', kind: 'story_start', meta: {} };
+        if (step === 1) return { phase: 'writing', kind: 'story_continue', meta: {} };
+        return step % 2 === 0
+          ? { phase: 'drawing', kind: 'story_illustrate', meta: {} }
+          : { phase: 'writing', kind: 'story_continue', meta: {} };
+      case 'missing': {
+        const mod = step % 3;
+        if (mod === 0) return { phase: 'drawing', kind: 'missing_draw', meta: {} };
+        if (mod === 1) return { phase: 'drawing', kind: 'missing_complete', meta: { needsMask: true } };
+        return { phase: 'writing', kind: 'guess', meta: {} };
+      }
+      case 'masterpiece':
+      case 'normal':
+      default:
+        if (step === 0) return { phase: 'writing', kind: 'write_prompt', meta: {} };
+        return step % 2 === 1
+          ? { phase: 'drawing', kind: 'draw_prompt', meta: {} }
+          : { phase: 'writing', kind: 'guess', meta: {} };
+    }
+  }
+
+  _durationFor(phase, step) {
+    if (this.mode === 'masterpiece' || this.speed === 'unlimited') return null;
+    const cfg = SPEED_CONFIG[this.speed] || SPEED_CONFIG.normal;
+    let base = phase === 'drawing' ? cfg.drawingMs : cfg.writingMs;
+    if (base == null) return null;
+    if (this.mode === 'imitation' && phase === 'drawing' && step > 0) {
+      const factor = IMITATION_DECAY[Math.min(step, IMITATION_DECAY.length - 1)];
+      base = Math.max(15000, Math.round(base * factor));
+    }
+    return base;
+  }
+
+  _setupMatch(now) {
+    this.totalSteps = this._computeTotalSteps();
+    const qs = shuffle(this.rng, ICEBREAKER_QUESTIONS);
+    this.chains = this.order.map((origin, idx) => {
+      const question = this.mode === 'icebreaker' ? qs[idx % qs.length] : null;
+      return {
+        origin,
+        question,
+        items: [],
+        lastMaskZone: null
+      };
+    });
+    this.revealAlbum = 0;
+    this.revealStep = 0;
+    this._startStep(0, now);
+  }
+
+  configureMode(mode, options = {}, now) {
+    this.mode = normalizeMode(mode);
+    if (options.speed) this.speed = normalizeSpeed(options.speed);
+    if (options.rounds !== undefined) {
+      const r = Math.floor(Number(options.rounds));
+      this.requestedRounds = (Number.isFinite(r) && r >= 3 && r <= 6) ? r : 0;
+    }
+    this._setupMatch(now);
+  }
 
   _startStep(step, now) {
+    const spec = this._stepSpec(step);
     this.step = step;
-    this.phase = step % 2 === 0 ? 'drawing' : 'guessing';
-    this.phaseEndsAt = now + (this.phase === 'drawing' ? DRAWING_MS : GUESSING_MS);
+    this.phase = spec.phase;
+    this.stepKind = spec.kind;
+    this.stepMeta = { ...(spec.meta || {}) };
+    const dur = this._durationFor(spec.phase, step);
+    this.phaseEndsAt = dur == null ? null : (now + dur);
+
     const n = this.order.length;
     this.assign = new Map();
     for (let j = 0; j < n; j++) {
       const uid = this.order[j];
       this.assign.set(uid, ((j - step) % n + n) % n);
     }
-    this.works = new Map();
-    this.draftsGuess = new Map();
+
+    // Assign deterministic mask zone per chain for "missing" mode completion steps
+    if (this.stepMeta.needsMask) {
+      for (const chain of this.chains) {
+        const pick = MASK_ZONES[Math.floor(this.rng() * MASK_ZONES.length)];
+        chain.lastMaskZone = pick;
+      }
+    }
+
+    this.works = new Map(); // userId -> { lines: LineCanvas, image: string|null }
+    this.draftsText = new Map();
     this.submissions = new Map();
-    this.readyReveal = new Set();
     this.touch();
   }
 
@@ -106,85 +270,116 @@ class TelephoneGame extends BaseGame {
     return connected.every(id => this.submissions.has(id));
   }
 
-  _allConnectedReady() {
-    const connected = this.connectedIds();
-    if (!connected.length) return false;
-    return connected.every(id => this.readyReveal.has(id));
-  }
-
-  _finishStep(now) {
-    if (this.phase !== 'drawing' && this.phase !== 'guessing') return;
-    const drawing = this.phase === 'drawing';
-    const step = this.step;
-    for (const uid of this.activeIds()) {
-      const chain = this._chainFor(uid);
-      const actor = this.player(uid);
-      if (drawing) {
-        const sub = this.submissions.get(uid);
-        let lines;
-        if (sub && sub.type === 'drawing') lines = sub.lines;
-        else {
-          const work = this.works.get(uid);
-          lines = work ? work.flat() : [];
-        }
-        const blank = lines.length === 0;
-        const points = blank ? 0 : DRAWING_POINTS;
-        if (points) this.scores[uid] = (this.scores[uid] || 0) + points;
-        chain.items.push({
-          type: 'drawing', step, userId: uid, name: actor.name, avatar: actor.avatar,
-          lines, blank, points
-        });
-      } else {
-        const sub = this.submissions.get(uid);
-        let text = '';
-        if (sub && sub.type === 'guess') text = sub.text;
-        else text = cleanText(this.draftsGuess.get(uid) || '', MAX_GUESS_LEN);
-        const scored = guessScore(text, chain.items[0].text);
-        if (scored.points) this.scores[uid] = (this.scores[uid] || 0) + scored.points;
-        if (scored.exact) this.exactCount[uid] = (this.exactCount[uid] || 0) + 1;
-        if (scored.close) this.closeCount[uid] = (this.closeCount[uid] || 0) + 1;
-        chain.items.push({
-          type: 'guess', step, userId: uid, name: actor.name, avatar: actor.avatar,
-          text: scored.blank ? '' : cleanText(text, MAX_GUESS_LEN), blank: scored.blank,
-          points: scored.points, exact: scored.exact, close: scored.close
-        });
-      }
-    }
-    if (step + 1 >= this.totalSteps) this._enterReveal(now);
-    else this._startStep(step + 1, now);
-  }
-
-  _enterReveal(now) {
-    this.phase = 'reveal';
-    this.phaseEndsAt = now + REVEAL_MS;
-    this.readyReveal = new Set();
-    this.touch();
-  }
-
-  /* ---------------- actions ---------------- */
-
   _workFor(userId) {
-    let work = this.works.get(userId);
-    if (!work) {
-      work = new LineCanvas();
-      this.works.set(userId, work);
+    let w = this.works.get(userId);
+    if (!w) {
+      w = { canvas: new LineCanvas(), image: null };
+      this.works.set(userId, w);
     }
-    return work;
+    return w;
   }
 
-  /* Client draft sync: replaces the player's draft canvas with a validated snapshot
-     (flat segment list, split into <=40-segment batches). Atomic: on any error the
-     previous draft stays untouched. Used by the online canvas so undo/clear and
-     final submits stay exact; drafts never change the public state. */
-  _replaceWork(userId, rawLines) {
+  _replaceCanvas(work, rawLines) {
     if (!Array.isArray(rawLines)) throw new GameError('invalid_lines', 'Trazos no válidos');
     if (rawLines.length > MAX_LINES) throw new GameError('drawing_full', 'El lienzo está lleno');
     const next = new LineCanvas();
     for (let i = 0; i < rawLines.length; i += MAX_LINE_BATCH) {
       next.draw(rawLines.slice(i, i + MAX_LINE_BATCH), false);
     }
-    this.works.set(userId, next);
+    work.canvas = next;
   }
+
+  _finishStep(now) {
+    if (this.phase !== 'drawing' && this.phase !== 'writing') return;
+    const isDrawing = this.phase === 'drawing';
+    const step = this.step;
+    const kind = this.stepKind;
+
+    for (const uid of this.activeIds()) {
+      const chain = this._chainFor(uid);
+      const actor = this.player(uid);
+      if (isDrawing) {
+        const sub = this.submissions.get(uid);
+        let lines = [];
+        let image = null;
+        if (sub && sub.type === 'drawing') {
+          lines = sub.lines || [];
+          image = sub.image || null;
+        } else {
+          const w = this.works.get(uid);
+          lines = w ? w.canvas.flat() : [];
+          image = w ? w.image : null;
+        }
+        const blank = !image && lines.length === 0;
+        const points = blank ? 0 : DRAWING_POINTS;
+        if (points) this.scores[uid] = (this.scores[uid] || 0) + points;
+        chain.items.push({
+          type: 'drawing',
+          kind,
+          step,
+          userId: uid,
+          name: actor.name,
+          avatar: actor.avatar,
+          lines,
+          image,
+          blank,
+          points,
+          section: this.stepMeta.section || null,
+          maskZone: this.stepMeta.needsMask ? chain.lastMaskZone : null
+        });
+      } else {
+        const sub = this.submissions.get(uid);
+        const rawText = (sub && sub.type === 'text') ? sub.text : (this.draftsText.get(uid) || '');
+        const text = cleanText(rawText, MAX_TEXT_LEN);
+        const blank = !text || !normalizeWord(text);
+        let points = blank ? 0 : TEXT_BASE;
+        let exact = false;
+        let close = false;
+        if (!blank && kind === 'guess' && chain.items.length > 0 && chain.items[0].type === 'text' && chain.items[0].text) {
+          const gs = guessScore(text, chain.items[0].text);
+          points = gs.points;
+          exact = gs.exact;
+          close = gs.close;
+        }
+        if (points) this.scores[uid] = (this.scores[uid] || 0) + points;
+        if (exact) this.exactCount[uid] = (this.exactCount[uid] || 0) + 1;
+        if (close) this.closeCount[uid] = (this.closeCount[uid] || 0) + 1;
+        chain.items.push({
+          type: 'text',
+          kind,
+          step,
+          userId: uid,
+          name: actor.name,
+          avatar: actor.avatar,
+          text: blank ? '' : text,
+          question: kind === 'icebreaker_answer' ? chain.question : null,
+          blank,
+          points,
+          exact,
+          close
+        });
+      }
+    }
+
+    if (step + 1 >= this.totalSteps) this._enterReveal();
+    else this._startStep(step + 1, now);
+  }
+
+  _enterReveal() {
+    this.phase = 'reveal';
+    this.phaseEndsAt = null; // Host controls album presentation (NO forced timer)
+    this.revealAlbum = 0;
+    this.revealStep = 0;
+    this.touch();
+  }
+
+  _requireHost(userId) {
+    if (userId !== this.hostId) {
+      throw new GameError('not_host', 'Solo el anfitrión puede controlar la presentación');
+    }
+  }
+
+  /* ---------------- actions ---------------- */
 
   action(userId, type, payload, now) {
     if (this.finished) throw new GameError('match_finished', 'La partida ya terminó');
@@ -195,48 +390,126 @@ class TelephoneGame extends BaseGame {
     if (type === 'draft_drawing') {
       if (this.phase !== 'drawing') throw new GameError('wrong_phase', 'Ahora no se está dibujando');
       if (this.submissions.has(userId)) throw new GameError('already_submitted', 'Ya enviaste tu dibujo');
-      if (p.replace === true) this._replaceWork(userId, p.lines);
-      else this._workFor(userId).draw(p.lines, !!p.append);
+      const w = this._workFor(userId);
+      if (p.image !== undefined) {
+        w.image = validateImageDataUrl(p.image);
+      }
+      if (p.lines !== undefined) {
+        if (p.replace === true) this._replaceCanvas(w, p.lines);
+        else w.canvas.draw(p.lines, !!p.append);
+      }
       return;
     }
 
     if (type === 'submit_drawing') {
       if (this.phase !== 'drawing') throw new GameError('wrong_phase', 'Ahora no se está dibujando');
       if (this.submissions.has(userId)) throw new GameError('already_submitted', 'Ya enviaste tu dibujo');
-      if (p.replace === true) this._replaceWork(userId, p.lines);
-      else if (Array.isArray(p.lines) && p.lines.length > 0) this._workFor(userId).draw(p.lines, !!p.append);
-      const lines = this._workFor(userId).flat();
-      this.submissions.set(userId, { type: 'drawing', lines, blank: lines.length === 0 });
+      const w = this._workFor(userId);
+      if (p.image !== undefined) {
+        w.image = validateImageDataUrl(p.image);
+      }
+      if (p.lines !== undefined) {
+        if (p.replace === true) this._replaceCanvas(w, p.lines);
+        else if (Array.isArray(p.lines) && p.lines.length > 0) w.canvas.draw(p.lines, !!p.append);
+      }
+      const lines = p.blank ? [] : w.canvas.flat();
+      const image = p.blank ? null : w.image;
+      this.submissions.set(userId, { type: 'drawing', lines, image, blank: !image && lines.length === 0 });
       if (this._allConnectedSubmitted()) this._finishStep(now);
       else this.touch();
       return;
     }
 
-    if (type === 'draft_guess') {
-      if (this.phase !== 'guessing') throw new GameError('wrong_phase', 'Ahora no se está adivinando');
-      if (this.submissions.has(userId)) throw new GameError('already_submitted', 'Ya enviaste tu respuesta');
-      const text = cleanText(p.text, MAX_GUESS_LEN);
-      if (text) this.draftsGuess.set(userId, text);
-      else this.draftsGuess.delete(userId);
+    if (type === 'draft_text' || type === 'draft_guess') {
+      if (this.phase !== 'writing') throw new GameError('wrong_phase', 'Ahora no se está escribiendo');
+      if (this.submissions.has(userId)) throw new GameError('already_submitted', 'Ya enviaste tu texto');
+      const text = cleanText(p.text, MAX_TEXT_LEN);
+      if (text) this.draftsText.set(userId, text);
+      else this.draftsText.delete(userId);
       return;
     }
 
-    if (type === 'guess') {
-      if (this.phase !== 'guessing') throw new GameError('wrong_phase', 'Ahora no se está adivinando');
-      if (this.submissions.has(userId)) throw new GameError('already_submitted', 'Ya enviaste tu respuesta');
-      const text = cleanText(p.text, MAX_GUESS_LEN);
-      if (!text || !normalizeWord(text)) throw new GameError('invalid_guess', 'Escribe una respuesta válida');
-      this.submissions.set(userId, { type: 'guess', text });
+    if (type === 'submit_text' || type === 'guess') {
+      if (this.phase !== 'writing') throw new GameError('wrong_phase', 'Ahora no se está escribiendo');
+      if (this.submissions.has(userId)) throw new GameError('already_submitted', 'Ya enviaste tu texto');
+      const text = cleanText(p.text, MAX_TEXT_LEN);
+      if (!text || !normalizeWord(text)) throw new GameError('invalid_guess', 'Escribe una frase o respuesta válida');
+      this.submissions.set(userId, { type: 'text', text });
       if (this._allConnectedSubmitted()) this._finishStep(now);
       else this.touch();
       return;
     }
 
-    if (type === 'ready_reveal') {
-      if (this.phase !== 'reveal') throw new GameError('wrong_phase', 'La revelación no está activa');
-      this.readyReveal.add(userId);
-      if (this._allConnectedReady()) this.finish('chains_complete');
-      else this.touch();
+    if (type === 'force_advance') {
+      if (this.phase !== 'writing' && this.phase !== 'drawing') {
+        throw new GameError('wrong_phase', 'No hay un turno activo para avanzar');
+      }
+      this._requireHost(userId);
+      this._finishStep(now);
+      return;
+    }
+
+    /* Host-controlled album presentation (no forced timer) */
+    if (type === 'reveal_next') {
+      if (this.phase !== 'reveal') throw new GameError('wrong_phase', 'La presentación no está activa');
+      this._requireHost(userId);
+      const chain = this.chains[this.revealAlbum];
+      const maxStep = chain ? Math.max(0, chain.items.length - 1) : 0;
+      if (this.revealStep < maxStep) {
+        this.revealStep += 1;
+        this.touch();
+      } else if (this.revealAlbum < this.chains.length - 1) {
+        this.revealAlbum += 1;
+        this.revealStep = 0;
+        this.touch();
+      } else {
+        this.finish('chains_complete');
+      }
+      return;
+    }
+
+    if (type === 'reveal_prev') {
+      if (this.phase !== 'reveal') throw new GameError('wrong_phase', 'La presentación no está activa');
+      this._requireHost(userId);
+      if (this.revealStep > 0) {
+        this.revealStep -= 1;
+        this.touch();
+      } else if (this.revealAlbum > 0) {
+        this.revealAlbum -= 1;
+        const prevChain = this.chains[this.revealAlbum];
+        this.revealStep = prevChain ? Math.max(0, prevChain.items.length - 1) : 0;
+        this.touch();
+      }
+      return;
+    }
+
+    if (type === 'reveal_album') {
+      if (this.phase !== 'reveal') throw new GameError('wrong_phase', 'La presentación no está activa');
+      this._requireHost(userId);
+      const idx = Number(p.index);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= this.chains.length) {
+        throw new GameError('invalid_action', 'Álbum fuera de rango');
+      }
+      this.revealAlbum = idx;
+      const chain = this.chains[idx];
+      this.revealStep = p.showAll ? Math.max(0, chain.items.length - 1) : 0;
+      this.touch();
+      return;
+    }
+
+    if (type === 'reveal_all_steps') {
+      if (this.phase !== 'reveal') throw new GameError('wrong_phase', 'La presentación no está activa');
+      this._requireHost(userId);
+      const chain = this.chains[this.revealAlbum];
+      this.revealStep = chain ? Math.max(0, chain.items.length - 1) : 0;
+      this.touch();
+      return;
+    }
+
+    if (type === 'finish_reveal') {
+      if (this.phase !== 'reveal') throw new GameError('wrong_phase', 'La presentación no está activa');
+      this._requireHost(userId);
+      this.finish('chains_complete');
       return;
     }
 
@@ -245,21 +518,29 @@ class TelephoneGame extends BaseGame {
 
   tick(now) {
     if (this.finished) return;
-    if (this.phase === 'drawing' || this.phase === 'guessing') {
+    if (this.phase === 'writing' || this.phase === 'drawing') {
       if (this._allConnectedSubmitted()) { this._finishStep(now); return; }
-      if (now >= this.phaseEndsAt) this._finishStep(now);
-      return;
+      if (this.phaseEndsAt != null && now >= this.phaseEndsAt) this._finishStep(now);
     }
-    if (this.phase === 'reveal') {
-      if (this._allConnectedReady()) { this.finish('chains_complete'); return; }
-      if (now >= this.phaseEndsAt) this.finish('chains_complete');
-    }
+    // reveal has NO automatic timer — controlled strictly by the host
   }
 
   onLeave(userId, now) {
     super.onLeave(userId, now);
     if (this.finished) return;
-    this.finish('player_left');
+    if (this.activeIds().length < 2) {
+      this.finish('player_left');
+      return;
+    }
+    if (this.hostId === userId) {
+      const next = this.connectedIds()[0] || this.activeIds()[0];
+      if (next) this.hostId = next;
+    }
+    if ((this.phase === 'writing' || this.phase === 'drawing') && this._allConnectedSubmitted()) {
+      this._finishStep(now);
+    } else {
+      this.touch();
+    }
   }
 
   /* ---------------- views / results ---------------- */
@@ -268,13 +549,15 @@ class TelephoneGame extends BaseGame {
     return this.players.map(p => {
       const id = p.userId;
       return {
-        userId: id, name: p.name, avatar: p.avatar,
+        userId: id,
+        name: p.name,
+        avatar: p.avatar,
         connected: !this._left.has(id) && this._connected.get(id) !== false,
         left: this._left.has(id),
+        isHost: id === this.hostId,
         score: this.scores[id] || 0,
         scoreLabel: 'pts',
-        submitted: this.submissions.has(id),
-        ready: this.readyReveal.has(id)
+        submitted: this.submissions.has(id)
       };
     });
   }
@@ -285,17 +568,23 @@ class TelephoneGame extends BaseGame {
       return {
         index: c,
         originId: chain.origin,
-        originName: origin.name,
-        originAvatar: origin.avatar,
+        originName: origin ? origin.name : 'JUGADOR',
+        originAvatar: origin ? origin.avatar : 'astro',
+        question: chain.question || null,
         items: chain.items.map((it, i) => ({
           index: i,
           type: it.type,
+          kind: it.kind || it.type,
           text: it.text || '',
+          question: it.question || null,
+          image: it.image || null,
           lines: it.lines ? it.lines.map(l => l.slice()) : null,
           blank: !!it.blank,
           points: it.points || 0,
           exact: !!it.exact,
           close: !!it.close,
+          section: it.section || null,
+          maskZone: it.maskZone || null,
           userId: it.userId || null,
           name: it.name || null,
           avatar: it.avatar || null
@@ -305,42 +594,74 @@ class TelephoneGame extends BaseGame {
   }
 
   getState(userId) {
-    const players = this._playersView();
+    const hostPlayer = this.player(this.hostId);
     const state = {
       phase: this.phase,
+      mode: this.mode,
+      speed: this.speed,
       step: this.step,
       totalSteps: this.totalSteps,
       displayStep: this.phase === 'reveal' ? this.totalSteps : this.step + 1,
+      stepKind: this.stepKind,
+      hostId: this.hostId,
+      hostName: hostPlayer ? hostPlayer.name : null,
+      isHost: userId === this.hostId,
       endsAt: this.phaseEndsAt,
-      players,
+      players: this._playersView(),
       you: {
         submitted: this.submissions.has(userId),
-        ready: this.readyReveal.has(userId),
+        isHost: userId === this.hostId,
         step: this.step
       }
     };
+
     if (this.phase !== 'reveal') {
       const chain = this._chainFor(userId);
-      const prev = chain.items[chain.items.length - 1];
-      const input = { type: prev.type, blank: !!prev.blank };
-      if (prev.type === 'drawing') input.lines = prev.lines.map(l => l.slice());
-      else input.text = prev.text;
-      state.you.input = input;
+      const prev = chain.items.length ? chain.items[chain.items.length - 1] : null;
+      const stepMeta = { ...(this.stepMeta || {}) };
+      if (this.stepKind === 'icebreaker_answer') stepMeta.question = chain.question;
+      if (stepMeta.needsMask) stepMeta.maskZone = chain.lastMaskZone;
+      state.stepMeta = stepMeta;
+
+      if (prev) {
+        const input = { type: prev.type, kind: prev.kind, blank: !!prev.blank };
+        if (prev.type === 'drawing') {
+          input.image = prev.image || null;
+          input.lines = prev.lines ? prev.lines.map(l => l.slice()) : [];
+          input.section = prev.section || null;
+        } else {
+          input.text = prev.text || '';
+          input.question = prev.question || null;
+        }
+        state.you.input = input;
+      } else {
+        state.you.input = { type: 'start', blank: false, question: stepMeta.question || null };
+      }
+
       if (this.phase === 'drawing') {
         const sub = this.submissions.get(userId);
-        const work = this.works.get(userId);
+        const w = this.works.get(userId);
+        state.you.workImage = sub && sub.type === 'drawing' ? sub.image : (w ? w.image : null);
         state.you.workLines = sub && sub.type === 'drawing'
-          ? sub.lines.map(l => l.slice())
-          : (work ? work.flat() : []);
+          ? (sub.lines || []).map(l => l.slice())
+          : (w ? w.canvas.flat() : []);
       } else {
         const sub = this.submissions.get(userId);
-        state.you.draftText = sub && sub.type === 'guess'
+        state.you.draftText = sub && sub.type === 'text'
           ? sub.text
-          : (this.draftsGuess.get(userId) || '');
+          : (this.draftsText.get(userId) || '');
       }
     } else {
+      const curChain = this.chains[this.revealAlbum] || { items: [] };
+      state.reveal = {
+        album: this.revealAlbum,
+        step: this.revealStep,
+        totalAlbums: this.chains.length,
+        totalStepsInAlbum: curChain.items.length
+      };
       state.chains = this._chainsView();
     }
+
     if (this.finished) state.results = this.getResults();
     return state;
   }
@@ -361,8 +682,20 @@ class TelephoneGame extends BaseGame {
 }
 
 module.exports = {
-  id: 'telephone', title: 'TELÉFONO ILUSTRADO', minPlayers: 2, maxPlayers: 8,
+  id: 'telephone',
+  title: 'TELÉFONO ILUSTRADO',
+  minPlayers: 2,
+  maxPlayers: 8,
   create(ctx, opts) { return new TelephoneGame(ctx, opts); },
-  TelephoneGame, PROMPTS, guessScore,
-  DRAWING_MS, GUESSING_MS, REVEAL_MS, DRAWING_POINTS, GUESS_BASE, GUESS_EXACT, GUESS_CLOSE
+  TelephoneGame,
+  TELEPHONE_MODES,
+  SPEED_CONFIG,
+  ICEBREAKER_QUESTIONS,
+  guessScore,
+  validateImageDataUrl,
+  DRAWING_POINTS,
+  TEXT_BASE,
+  GUESS_EXACT,
+  GUESS_CLOSE,
+  MAX_IMAGE_CHARS
 };

@@ -24,6 +24,7 @@ const EQUIPPED_MAP = Object.freeze({
   frame: 'frames',
   banner: 'banners',
   title: 'titles',
+  nameStyle: 'nameStyles',
   outfit: 'outfits', hat: 'hats', hair: 'hair', style: 'styles', face: 'faces', extra: 'extras'
 });
 
@@ -63,17 +64,19 @@ function createEconomyService(db, config, logger = console) {
 
   async function ensureProfileFromClaims(claims) {
     if (!claims || !claims.userId) return null;
+    const email = claims.email ? String(claims.email) : null;
     if (!isSupabasePg) {
       return {
         id: claims.userId,
         name: defaultUsername(claims.userId, claims.userMeta),
         username: defaultUsername(claims.userId, claims.userMeta),
+        email,
         avatar: 'astro',
         isGuest: !!claims.isAnonymous,
         xp: 0,
         level: 1,
         coins: 150,
-        equipped: { palette: 'astral', expression: 'happy', accessory: 'none', frame: 'default', banner: 'obsidian', title: 'viajero' }
+        equipped: { palette: 'astral', expression: 'happy', accessory: 'none', frame: 'default', banner: 'obsidian', title: 'viajero', nameStyle: 'default' }
       };
     }
 
@@ -96,6 +99,7 @@ function createEconomyService(db, config, logger = console) {
         id: r.id,
         name: r.username,
         username: r.username,
+        email,
         avatar: r.avatar || 'astro',
         isGuest,
         xp: r.xp || 0,
@@ -105,9 +109,12 @@ function createEconomyService(db, config, logger = console) {
       };
     }
 
-    let uname = defaultUsername(claims.userId, claims.userMeta);
+    const requestedRaw = claims.userMeta && (claims.userMeta.username || claims.userMeta.name || claims.userMeta.full_name);
+    const requestedClean = normalizeUsername(String(requestedRaw || '').replace(/[^A-Za-z0-9_-]/g, '')).slice(0, 16);
+    const hasValidRequested = validUsername(requestedClean);
+    let uname = hasValidRequested ? requestedClean : defaultUsername(claims.userId, claims.userMeta);
     let inserted = null;
-    for (let attempt = 0; attempt < 5; attempt++) {
+    for (let attempt = 0; attempt < 6; attempt++) {
       try {
         inserted = await db.query(
           `INSERT INTO public.profiles (id, username, avatar, is_guest)
@@ -118,8 +125,10 @@ function createEconomyService(db, config, logger = console) {
         );
         break;
       } catch (err) {
-        if (!isUniqueViolation(err) || attempt === 4) throw err;
-        uname = 'JUG_' + crypto.randomBytes(4).toString('hex').toUpperCase();
+        if (!isUniqueViolation(err) || attempt === 5) throw err;
+        uname = attempt === 0 && hasValidRequested
+          ? defaultUsername(claims.userId, claims.userMeta)
+          : 'JUG_' + crypto.randomBytes(4).toString('hex').toUpperCase();
       }
     }
     const r = inserted.rows[0];
@@ -127,6 +136,7 @@ function createEconomyService(db, config, logger = console) {
       id: r.id,
       name: r.username,
       username: r.username,
+      email,
       avatar: r.avatar || 'astro',
       isGuest: !!r.is_guest,
       xp: r.xp || 0,
@@ -293,6 +303,7 @@ function createEconomyService(db, config, logger = console) {
   const MAX_OPEN_SOLO_MATCHES = 3;
   const DAILY_SOLO_COIN_CAP = 1200;
   const DAILY_SOLO_XP_CAP = 2400;
+  const HYBRID_SOLO_GAMES = new Set(['stop', 'trivia', 'connect4', 'superpixel', 'mariobros', 'puzzles', 'pixelkart', 'pixelsoccer']);
 
   async function startSoloMatch(userId, gameId) {
     if (!isSupabasePg) throw new EconomyError('not_supported', 'Requiere Supabase PostgreSQL', 501);
@@ -304,7 +315,7 @@ function createEconomyService(db, config, logger = console) {
     if (!g.rows.length || !g.rows[0].active) {
       throw new EconomyError('invalid_game', 'Minijuego no disponible', 400);
     }
-    if (g.rows[0].is_multiplayer) {
+    if (g.rows[0].is_multiplayer && !HYBRID_SOLO_GAMES.has(gameId)) {
       throw new EconomyError('solo_only_game', 'Este minijuego solo admite salas multijugador', 400);
     }
 
@@ -372,7 +383,9 @@ function createEconomyService(db, config, logger = console) {
       );
       if (!q.rows.length) throw new EconomyError('invalid_match', 'Partida o nonce inválido', 404);
       const m = q.rows[0];
-      if (m.is_multiplayer) throw new EconomyError('solo_only_game', 'Partida inválida para modo individual', 400);
+      if (m.is_multiplayer && !HYBRID_SOLO_GAMES.has(m.game_id)) {
+        throw new EconomyError('solo_only_game', 'Partida inválida para modo individual', 400);
+      }
       if (m.status !== 'running') throw new EconomyError('match_already_finished', 'Esta partida ya fue registrada', 409);
 
       // Atomic status transition prevents concurrent double-finish races
@@ -513,21 +526,40 @@ function createEconomyService(db, config, logger = console) {
   }
 
   async function getRankings(gameId) {
-    if (!isSupabasePg) return { mode: 'local', entries: [] };
+    if (!isSupabasePg) return { mode: 'local', gameId: gameId || 'global', entries: [] };
     if (!gameId || gameId === 'global') {
       const res = await db.query(
-        `SELECT id, username, avatar, level, xp AS score
+        `SELECT id, username, avatar, level, xp AS score, equipped_json AS equipped
          FROM public.public_profiles ORDER BY xp DESC LIMIT 50`
       );
       return { mode: 'online', gameId: 'global', entries: res.rows };
     }
+    if (gameId === 'online') {
+      const res = await db.query(
+        `SELECT pp.id, pp.username, pp.avatar, pp.level, pp.equipped_json AS equipped,
+                COUNT(*) FILTER (WHERE mp.outcome = 'win')::int AS wins_count,
+                COUNT(*)::int AS plays_count,
+                COALESCE(SUM(mp.score), 0)::bigint AS score
+         FROM public.match_players mp
+         JOIN public.matches m ON m.id = mp.match_id
+         JOIN public.public_profiles pp ON pp.id = mp.user_id
+         WHERE m.mode = 'online'
+           AND m.status = 'finished'
+           AND mp.flagged = FALSE
+           AND COALESCE(mp.outcome, '') NOT IN ('dnf', 'aborted')
+         GROUP BY pp.id, pp.username, pp.avatar, pp.level, pp.equipped_json
+         ORDER BY wins_count DESC, score DESC, plays_count DESC
+         LIMIT 50`
+      );
+      return { mode: 'online', gameId: 'online', entries: res.rows };
+    }
     if (!validGameId(gameId)) throw new EconomyError('invalid_game', 'Minijuego inválido', 400);
     const res = await db.query(
-      `SELECT pp.id, pp.username, pp.avatar, pp.level, pb.best_score AS score, pb.wins_count, pb.plays_count
+      `SELECT pp.id, pp.username, pp.avatar, pp.level, pb.best_score AS score, pb.wins_count, pb.plays_count, pp.equipped_json AS equipped
        FROM public.personal_bests pb
        JOIN public.public_profiles pp ON pp.id = pb.user_id
        WHERE pb.game_id = $1
-       ORDER BY pb.best_score DESC LIMIT 50`,
+       ORDER BY pb.best_score DESC, pb.wins_count DESC, pb.updated_at ASC LIMIT 50`,
       [gameId]
     );
     return { mode: 'online', gameId, entries: res.rows };
@@ -548,9 +580,42 @@ function createEconomyService(db, config, logger = console) {
   }
 
   async function getPlayerStats(userId) {
-    if (!isSupabasePg) return { records: [] };
+    if (!isSupabasePg) return { records: [], summary: { totalPlays: 0, totalWins: 0 } };
     const result = await db.query('SELECT game_id, best_score, plays_count, wins_count FROM public.personal_bests WHERE user_id = $1', [userId]);
-    return { records: result.rows };
+    const records = result.rows || [];
+    let totalPlays = 0;
+    let totalWins = 0;
+    for (const r of records) {
+      totalPlays += Number(r.plays_count) || 0;
+      totalWins += Number(r.wins_count) || 0;
+    }
+    return { records, summary: { totalPlays, totalWins } };
+  }
+
+  async function getFavorites(userId) {
+    if (!isSupabasePg) return { favorites: [] };
+    const result = await db.query(
+      'SELECT game_id FROM public.user_favorites WHERE user_id = $1 ORDER BY created_at ASC',
+      [userId]
+    );
+    return { favorites: (result.rows || []).map(r => r.game_id) };
+  }
+
+  async function setFavorite(userId, gameId, active) {
+    if (!validGameId(gameId)) throw new EconomyError('invalid_game', 'Minijuego inválido', 400);
+    if (!isSupabasePg) return { ok: true, gameId, active: !!active };
+    if (active) {
+      await db.query(
+        'INSERT INTO public.user_favorites (user_id, game_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+        [userId, gameId]
+      );
+    } else {
+      await db.query(
+        'DELETE FROM public.user_favorites WHERE user_id = $1 AND game_id = $2',
+        [userId, gameId]
+      );
+    }
+    return { ok: true, gameId, active: !!active };
   }
 
   async function getProgressBoard(userId) {
@@ -605,6 +670,8 @@ function createEconomyService(db, config, logger = console) {
     getCatalog,
     getMatchHistory,
     getPlayerStats,
+    getFavorites,
+    setFavorite,
     getProgressBoard,
     purchaseItem,
     grantReward,

@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="70%" stop-color="#60A5FA"/>
+      <stop offset="100%" stop-color="#BAE6FD"/>
+    </linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#sky)"/>
+
+  <!-- Clouds -->
+  <g fill="#FFFFFF" opacity="0.92">
+    <rect x="70" y="74" width="90" height="30" rx="15"/>
+    <rect x="92" y="54" width="46" height="26" rx="13"/>
+    <rect x="520" y="64" width="110" height="32" rx="16"/>
+    <rect x="548" y="42" width="56" height="28" rx="14"/>
+  </g>
+
+  <!-- Green Hills -->
+  <path d="M-20 370 Q120 200 260 370 Z" fill="#15803D"/>
+  <path d="M220 370 Q400 230 580 370 Z" fill="#16A34A"/>
+  <path d="M520 370 Q670 250 820 370 Z" fill="#15803D"/>
+
+  <!-- Ground -->
+  <rect x="0" y="370" width="800" height="24" fill="#22C55E"/>
+  <rect x="0" y="394" width="800" height="56" fill="#B45309"/>
+  <g stroke="#78350F" stroke-width="2" opacity="0.55">
+    <path d="M0 422 H800"/>
+    <path d="M80 394 V450 M160 394 V450 M240 394 V450 M320 394 V450 M400 394 V450 M480 394 V450 M560 394 V450 M640 394 V450 M720 394 V450"/>
+  </g>
+
+  <!-- Castle & Flagpole -->
+  <rect x="650" y="130" width="8" height="240" fill="#E2E8F0"/>
+  <circle cx="654" cy="128" r="10" fill="#22C55E"/>
+  <path d="M650 144 L596 164 L650 184 Z" fill="#E52521"/>
+  <rect x="692" y="270" width="90" height="100" fill="#B45309"/>
+  <rect x="708" y="238" width="58" height="32" fill="#B45309"/>
+  <path d="M720 370 V332 A17 17 0 0 1 754 332 V370 Z" fill="#0F172A"/>
+
+  <!-- Floating ? & Brick Blocks -->
+  <g filter="url(#sh)">
+    <rect x="190" y="200" width="52" height="52" fill="#C2410C" stroke="#431407" stroke-width="4"/>
+    <rect x="242" y="200" width="52" height="52" fill="#FACC15" stroke="#78350F" stroke-width="4"/>
+    <text x="268" y="238" text-anchor="middle" fill="#78350F" font-family="monospace" font-size="34" font-weight="900">?</text>
+    <rect x="294" y="200" width="52" height="52" fill="#C2410C" stroke="#431407" stroke-width="4"/>
+    <rect x="346" y="200" width="52" height="52" fill="#FACC15" stroke="#78350F" stroke-width="4"/>
+    <text x="372" y="238" text-anchor="middle" fill="#78350F" font-family="monospace" font-size="34" font-weight="900">?</text>
+  </g>
+
+  <!-- Green Pipe + Piranha -->
+  <g filter="url(#sh)">
+    <rect x="518" y="278" width="66" height="92" fill="#16A34A" stroke="#14532D" stroke-width="4"/>
+    <rect x="508" y="266" width="86" height="24" fill="#22C55E" stroke="#14532D" stroke-width="4"/>
+    <rect x="528" y="290" width="12" height="80" fill="#4ADE80" opacity="0.7"/>
+    <!-- Piranha Plant -->
+    <rect x="546" y="234" width="10" height="32" fill="#16A34A"/>
+    <circle cx="551" cy="222" r="20" fill="#DC2626"/>
+    <circle cx="543" cy="216" r="4" fill="#FFFFFF"/>
+    <circle cx="559" cy="218" r="4" fill="#FFFFFF"/>
+    <rect x="540" y="226" width="22" height="5" fill="#0F172A"/>
+  </g>
+
+  <!-- Coins -->
+  <ellipse cx="268" cy="156" rx="12" ry="18" fill="#FACC15" stroke="#78350F" stroke-width="3"/>
+  <ellipse cx="372" cy="156" rx="12" ry="18" fill="#FACC15" stroke="#78350F" stroke-width="3"/>
+
+  <!-- Mario (Red) -->
+  <g transform="translate(150 288)" filter="url(#sh)">
+    <rect x="-14" y="0" width="38" height="14" rx="4" fill="#E52521"/>
+    <rect x="-6" y="8" width="38" height="8" rx="3" fill="#E52521"/>
+    <rect x="-10" y="14" width="30" height="22" fill="#FDBA74"/>
+    <rect x="8" y="20" width="5" height="7" fill="#0F172A"/>
+    <rect x="2" y="29" width="18" height="6" fill="#0F172A"/>
+    <rect x="-12" y="36" width="34" height="26" fill="#1D4ED8"/>
+    <rect x="-18" y="36" width="10" height="16" fill="#E52521"/>
+    <rect x="18" y="36" width="10" height="16" fill="#E52521"/>
+    <circle cx="-2" cy="42" r="4" fill="#FACC15"/>
+    <circle cx="14" cy="42" r="4" fill="#FACC15"/>
+    <rect x="-14" y="62" width="18" height="12" rx="3" fill="#5C2C16"/>
+    <rect x="6" y="62" width="18" height="12" rx="3" fill="#5C2C16"/>
+  </g>
+
+  <!-- Luigi (Green) -->
+  <g transform="translate(422 276)" filter="url(#sh)">
+    <rect x="-14" y="0" width="38" height="14" rx="4" fill="#16A34A"/>
+    <rect x="-6" y="8" width="38" height="8" rx="3" fill="#16A34A"/>
+    <rect x="-10" y="14" width="30" height="24" fill="#FDBA74"/>
+    <rect x="8" y="20" width="5" height="7" fill="#0F172A"/>
+    <rect x="2" y="30" width="18" height="6" fill="#0F172A"/>
+    <rect x="-12" y="38" width="34" height="32" fill="#1E3A8A"/>
+    <rect x="-18" y="38" width="10" height="18" fill="#16A34A"/>
+    <rect x="18" y="38" width="10" height="18" fill="#16A34A"/>
+    <circle cx="-2" cy="45" r="4" fill="#FACC15"/>
+    <circle cx="14" cy="45" r="4" fill="#FACC15"/>
+    <rect x="-14" y="70" width="18" height="12" rx="3" fill="#5C2C16"/>
+    <rect x="6" y="70" width="18" height="12" rx="3" fill="#5C2C16"/>
+  </g>
+
+  <!-- Fireball -->
+  <circle cx="486" cy="296" r="14" fill="#F97316" filter="url(#sh)"/>
+  <circle cx="486" cy="296" r="7" fill="#FEF08A"/>
+
+  <!-- Title -->
+  <text x="400" y="96" text-anchor="middle" fill="#FFFFFF" stroke="#0F172A" stroke-width="8" paint-order="stroke" font-family="'Chakra Petch', sans-serif" font-size="46" font-weight="800" letter-spacing="3">SUPER MARIO BROS</text>
+</svg>

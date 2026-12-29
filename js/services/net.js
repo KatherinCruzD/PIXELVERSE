@@ -92,6 +92,20 @@
     return net.user;
   };
 
+  net.hasStoredSession = function () {
+    if (net.user && net.user.id) return true;
+    return !!(PV.supaAuth && PV.supaAuth.enabled && PV.supaAuth.session && PV.supaAuth.session.access_token);
+  };
+
+  net.disconnect = function () {
+    if (net.socket) {
+      try { net.socket.disconnect(); } catch (e) {}
+      net.socket = null;
+    }
+    net.user = null;
+    setStatus('idle');
+  };
+
   let guestPromise = null;
   net.ensureGuest = async function (prefs) {
     if (net.user && net.user.id) return net.user;
@@ -99,15 +113,24 @@
     guestPromise = (async () => {
       try {
         const st = (PV.state || {});
+        const explicit = !!(prefs && prefs.explicit === true);
         let name = String(prefs && prefs.name != null ? prefs.name : (st.name || '')).trim().toUpperCase();
         if (!/^[A-Z0-9_-]{3,16}$/.test(name)) name = '';
         const avatar = AVATARS.indexOf(prefs && prefs.avatar) >= 0 ? prefs.avatar : (AVATARS.indexOf(st.avatar) >= 0 ? st.avatar : 'astro');
 
-        /* Preferred: Supabase Anonymous Sign-In */
+        /* Preferred: Supabase Auth (never auto-creates an anonymous account without explicit onboarding) */
         if (PV.supaAuth && PV.supaAuth.enabled) {
           let token = await PV.supaAuth.getAccessToken();
           if (!token) {
-            await PV.supaAuth.signInAnonymously({ username: name || 'JUGADOR', avatar });
+            if (!explicit) {
+              const authErr = new Error('Inicia sesión o crea tu perfil para continuar');
+              authErr.code = 'auth_required';
+              authErr.status = 401;
+              throw authErr;
+            }
+            const meta = { avatar };
+            if (name) meta.username = name;
+            await PV.supaAuth.signInAnonymously(meta);
           }
           const user = await net.me();
           if (user) return user;
@@ -117,6 +140,12 @@
         /* Legacy local cookie fallback */
         const user = await net.me();
         if (user) return user;
+        if (!explicit) {
+          const authErr = new Error('Inicia sesión o crea tu perfil para continuar');
+          authErr.code = 'auth_required';
+          authErr.status = 401;
+          throw authErr;
+        }
         const body = { avatar };
         if (name) body.name = name;
         const out = await net.api('POST', '/api/auth/guest', body);
@@ -212,12 +241,16 @@
               if (nextTok) socket.auth = { token: nextTok };
               socket.connect();
             } catch (e) {
-              setTimeout(() => { reauthTried = false; }, 10000);
+              if (e && e.code === 'auth_required') setStatus('idle');
+              else setTimeout(() => { reauthTried = false; }, 10000);
             }
           }
         });
         window.addEventListener('online', () => { reauthTried = false; });
         return socket;
+      } catch (err) {
+        if (err && err.code === 'auth_required') setStatus('idle');
+        throw err;
       } finally {
         clearTimeout(wakeTimer);
         connectPromise = null;

@@ -139,9 +139,11 @@ test('supabase_schema.sql: RLS, public_profiles security_invoker, privileges and
       assert.equal(f.auth_exec, false, `authenticated should not execute ${f.proname}`);
     }
 
-    // Seeds include all 19 games
+    // Seeds include all 28 games and 16 achievements
     const gamesCount = await pg.query('SELECT COUNT(*)::int AS c FROM public.games');
-    assert.equal(gamesCount.rows[0].c, 19);
+    assert.equal(gamesCount.rows[0].c, 28);
+    const achCount = await pg.query('SELECT COUNT(*)::int AS c FROM public.achievements');
+    assert.equal(achCount.rows[0].c, 16);
   } finally {
     await db.close();
   }
@@ -153,13 +155,14 @@ test('supabase_schema.sql: triggers, atomic rewards, no double XP, purchase unlo
     const uid = '11111111-1111-4111-8111-111111111111';
     const uid2 = '22222222-2222-4222-8222-222222222222';
 
-    // Insert anonymous user -> trigger creates profile with is_guest = true
+    // Insert anonymous user -> trigger creates profile preserving requested username when free
     await pg.query(
       `INSERT INTO auth.users (id, is_anonymous, raw_user_meta_data) VALUES ($1, true, '{"username":"PILOTO"}'::jsonb)`,
       [uid]
     );
     let prof = (await pg.query('SELECT id, username, is_guest, coins, xp, level FROM public.profiles WHERE id = $1', [uid])).rows[0];
     assert.equal(prof.id, uid);
+    assert.equal(prof.username, 'PILOTO');
     assert.equal(prof.is_guest, true);
     assert.equal(prof.coins, 150);
 
@@ -243,10 +246,12 @@ test('supabase_schema.sql: triggers, atomic rewards, no double XP, purchase unlo
     const hpOwned = await pg.query(`SELECT 1 FROM public.user_inventory WHERE user_id = $1 AND item_id = 'headphones'`, [uid]);
     assert.equal(hpOwned.rows.length, 0);
 
-    // Username collision in handle_new_auth_user retries cleanly
+    // Username collision in handle_new_auth_user retries cleanly with a suffix
     await pg.query(`INSERT INTO auth.users (id, is_anonymous, raw_user_meta_data) VALUES ($1, true, '{"username":"PILOTO"}'::jsonb)`, [uid2]);
     const p2 = (await pg.query('SELECT username FROM public.profiles WHERE id = $1', [uid2])).rows[0];
     assert.ok(p2.username);
+    assert.notEqual(p2.username, 'PILOTO');
+    assert.ok(p2.username.startsWith('PILOTO_'));
   } finally {
     await db.close();
   }
@@ -281,6 +286,19 @@ test('economy service: cosmetic ownership, solo anti-abuse, online match isolati
     const updated = await economy.updateEquippedProfile(u1, { equipped: { accessory: 'headphones', palette: 'coral' } });
     assert.equal(updated.equipped.accessory, 'headphones');
     assert.equal(updated.equipped.palette, 'coral');
+
+    // Username update + duplicate rejection
+    const renamed = await economy.updateEquippedProfile(u1, { name: 'NOVA_ONE' });
+    assert.equal(renamed.name, 'NOVA_ONE');
+    await assert.rejects(
+      () => economy.updateEquippedProfile(u2, { name: 'nova_one' }),
+      err => err.code === 'username_taken' && err.status === 409
+    );
+
+    // Hybrid games (stop, trivia, connect4) allow solo match; multiplayer-only games reject it
+    const c4Solo = await economy.startSoloMatch(u1, 'connect4');
+    assert.ok(c4Solo.matchId && c4Solo.nonce);
+    await economy.finishSoloMatch(u1, { matchId: c4Solo.matchId, nonce: c4Solo.nonce, score: 300, win: true });
 
     // Solo match rejects multiplayer-only games
     await assert.rejects(

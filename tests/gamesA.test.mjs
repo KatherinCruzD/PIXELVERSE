@@ -89,40 +89,44 @@ function expectGameError(fn, code) {
   });
 }
 
-function stopWords(letter) {
-  return [letter + 'ATO', letter + 'ORO', letter + 'UNA', letter + 'AZA', letter + 'OSA'];
+function stopWords(letter, count = 7) {
+  const pool = ['ATO', 'ORO', 'UNA', 'AZA', 'OSA', 'OLA', 'UNO', 'ECO', 'IDO', 'ESO'];
+  return Array.from({ length: count }, (_, i) => letter + pool[i % pool.length]);
 }
 
-function skipStopRound(w, eng) {
-  w.clock.t = eng.phaseEndsAt; w.hub.tick(); // writing -> validation
+function skipStopRound(w, code, eng, hostId = 'u-a') {
+  w.clock.t = eng.phaseEndsAt; w.hub.tick(); // writing/closing -> validation
   assert.equal(eng.phase, 'validation');
-  w.clock.t = eng.phaseEndsAt; w.hub.tick(); // validation -> round_result
+  assert.equal(eng.phaseEndsAt, null, 'validation has no forced timer');
+  act(w, code, hostId, 'finish_validation', {});
   assert.equal(eng.phase, 'round_result');
-  w.clock.t = eng.phaseEndsAt; w.hub.tick(); // round_result -> next round / finish
+  assert.equal(eng.phaseEndsAt, null, 'round_result has no forced timer');
+  act(w, code, hostId, 'next_round', {});
 }
 
 /* ============================ STOP ============================ */
 
-test('Stop: rounds, basta, flags, uniqueness, bonus, early ready and final results', () => {
+test('Stop: classic 7 categories, voting validation, no forced timers, host control and final results', () => {
   const w = makeWorld();
   const ids = ['u-a', 'u-b', 'u-c'];
   const code = startRoom(w, 'stop', ids);
   const eng = w.hub.getSession(code).engine;
   assert.equal(eng.phase, 'writing');
+  assert.equal(eng.stopMode, 'classic');
   assert.equal(eng.round, 1);
   assert.equal(eng.totalRounds, 5);
   const letter = eng.letter;
   let st = lastState(w, code, 'u-a');
   assert.equal(st.phase, 'writing');
   assert.equal(st.letter, letter);
-  assert.equal(st.categories.length, 5);
+  assert.deepEqual(st.categories, ['NOMBRE', 'APELLIDO', 'CIUDAD', 'COSA', 'ANIMAL', 'FRUTA', 'COLOR']);
   assert.equal(st.endsAt, eng.startedAt + 60000);
   assert.equal(st.submissions, undefined, 'answers are hidden while writing');
   assert.equal(st.players.length, 3);
 
-  const wordsA = stopWords(letter);
-  const wordsB = [wordsA[0], letter + 'EON', letter + 'IMA', letter + 'ECHE', letter + 'APIZ'];
-  const wordsC = [letter + 'UIS', '', '', '', ''];
+  const wordsA = stopWords(letter, 7);
+  const wordsB = [wordsA[0], letter + 'EON', letter + 'IMA', letter + 'ECHE', letter + 'APIZ', letter + 'UVA', letter + 'AZUL'];
+  const wordsC = [letter + 'UIS', '', '', '', '', '', ''];
   act(w, code, 'u-a', 'set_answers', { answers: wordsA });
   act(w, code, 'u-b', 'set_answers', { answers: wordsB });
   act(w, code, 'u-c', 'set_answers', { answers: wordsC });
@@ -132,7 +136,7 @@ test('Stop: rounds, basta, flags, uniqueness, bonus, early ready and final resul
   assert.equal(JSON.stringify(st).includes(wordsB[1]), false, 'rival answers never leak during writing');
   assert.equal(JSON.stringify(st).includes(wordsC[0]), false, 'rival answers never leak during writing');
 
-  expectGameError(() => act(w, code, 'u-a', 'flag', { targetId: 'u-b', cat: 0 }), 'wrong_phase');
+  expectGameError(() => act(w, code, 'u-a', 'vote', { targetId: 'u-b', cat: 0, vote: 'invalid' }), 'wrong_phase');
 
   w.clock.advance(4000);
   act(w, code, 'u-a', 'basta', {});
@@ -142,105 +146,108 @@ test('Stop: rounds, basta, flags, uniqueness, bonus, early ready and final resul
   assert.equal(st.bastaName, 'U-A');
   assert.equal(st.endsAt, w.clock.t + 10000);
   expectGameError(() => act(w, code, 'u-b', 'basta', {}), 'basta_called');
-  /* Editing answers during the closing window is allowed. */
   act(w, code, 'u-c', 'set_answers', { answers: wordsC });
 
   w.clock.t = st.endsAt;
   w.hub.tick();
   assert.equal(eng.phase, 'validation');
+  assert.equal(eng.phaseEndsAt, null);
+
+  // Ticking far in the future MUST NOT auto-advance validation
+  w.clock.advance(3600000);
+  w.hub.tick();
+  assert.equal(eng.phase, 'validation');
+
   st = lastState(w, code, 'u-a');
   assert.equal(st.phase, 'validation');
-  assert.equal(st.endsAt, w.clock.t + 15000);
+  assert.equal(st.endsAt, null);
+  assert.equal(st.reviewCategory, 0);
   assert.equal(st.submissions.length, 3);
-  assert.deepEqual(st.submissions.find(s => s.userId === 'u-a').answers, wordsA);
-  assert.deepEqual(st.submissions.find(s => s.userId === 'u-b').answers, wordsB);
-  assert.equal(st.flagThreshold, 2);
-  assert.deepEqual(st.flagCounts['u-b'], [0, 0, 0, 0, 0]);
 
-  expectGameError(() => act(w, code, 'u-b', 'flag', { targetId: 'u-b', cat: 0 }), 'invalid_flag');
-  expectGameError(() => act(w, code, 'u-a', 'flag', { targetId: 'u-c', cat: 1 }), 'empty_answer');
-  expectGameError(() => act(w, code, 'u-a', 'flag', { targetId: 'u-b', cat: 9 }), 'invalid_flag');
+  expectGameError(() => act(w, code, 'u-b', 'vote', { targetId: 'u-b', cat: 0, vote: 'invalid' }), 'invalid_flag');
+  expectGameError(() => act(w, code, 'u-a', 'vote', { targetId: 'u-c', cat: 1, vote: 'invalid' }), 'empty_answer');
+  expectGameError(() => act(w, code, 'u-a', 'vote', { targetId: 'u-b', cat: 9, vote: 'invalid' }), 'invalid_flag');
+  expectGameError(() => act(w, code, 'u-b', 'next_category', {}), 'not_host');
+  expectGameError(() => act(w, code, 'u-b', 'finish_validation', {}), 'not_host');
 
-  /* One flag is not enough to reject (threshold = 2 of the other 2 active players). */
-  act(w, code, 'u-a', 'flag', { targetId: 'u-b', cat: 0 });
-  act(w, code, 'u-a', 'flag', { targetId: 'u-b', cat: 0 }); // idempotent
-  assert.equal(eng.flags.length, 1);
-  act(w, code, 'u-c', 'flag', { targetId: 'u-b', cat: 0 });
-  assert.equal(eng.flags.length, 2);
+  // Majority vote rejects u-b's category 0 answer (2 invalid vs 0 valid)
+  act(w, code, 'u-a', 'vote', { targetId: 'u-b', cat: 0, vote: 'invalid' });
+  act(w, code, 'u-c', 'vote', { targetId: 'u-b', cat: 0, vote: 'invalid' });
   st = lastState(w, code, 'u-a');
-  assert.equal(st.flagCounts['u-b'][0], 2);
+  assert.equal(st.votes['u-b'][0].invalid, 2);
+  assert.equal(st.votes['u-b'][0].rejected, true);
 
-  /* Early validation end needs every connected active player ready. */
+  // A tie (1 valid vs 1 invalid) stays approved
+  act(w, code, 'u-a', 'vote', { targetId: 'u-b', cat: 1, vote: 'invalid' });
+  act(w, code, 'u-c', 'vote', { targetId: 'u-b', cat: 1, vote: 'valid' });
+  st = lastState(w, code, 'u-a');
+  assert.equal(st.votes['u-b'][1].rejected, false);
+
+  // Host steps categories explicitly
+  act(w, code, 'u-a', 'next_category', {});
+  assert.equal(eng.reviewCategory, 1);
+  act(w, code, 'u-a', 'prev_category', {});
+  assert.equal(eng.reviewCategory, 0);
+
+  // Ready does NOT auto-close validation
   act(w, code, 'u-a', 'ready_validation', {});
   act(w, code, 'u-b', 'ready_validation', {});
   act(w, code, 'u-c', 'ready_validation', {});
+  assert.equal(eng.phase, 'validation');
+
+  // Host calculates round points
+  act(w, code, 'u-a', 'finish_validation', {});
   assert.equal(eng.phase, 'round_result');
+  assert.equal(eng.phaseEndsAt, null);
 
-  assert.equal(eng.scores['u-a'], 520, '500 unique + 20 basta bonus');
-  assert.equal(eng.scores['u-b'], 400, 'flagged duplicate 0 + 4 valid');
-  assert.equal(eng.scores['u-c'], 100, 'unique name after rival rejection');
+  assert.equal(eng.scores['u-a'], 720, '700 unique + 20 basta bonus');
+  assert.equal(eng.scores['u-b'], 600, 'cat 0 rejected (0) + 6 valid');
+  assert.equal(eng.scores['u-c'], 100, 'unique name');
+
   st = lastState(w, code, 'u-a');
-  assert.equal(st.phase, 'round_result');
   assert.deepEqual(st.bastaBonus, { userId: 'u-a', name: 'U-A', points: 20 });
-  const rows = st.lastRound.rows;
-  const rowA = rows.find(r => r.userId === 'u-a');
-  assert.equal(rowA.roundScore, 520);
-  assert.equal(rowA.bastaBonus, 20);
-  assert.deepEqual(rowA.cells.map(c => c.points), [100, 100, 100, 100, 100]);
-  const rowB = rows.find(r => r.userId === 'u-b');
-  assert.equal(rowB.roundScore, 400);
+  const rowB = st.lastRound.rows.find(r => r.userId === 'u-b');
   assert.equal(rowB.cells[0].valid, false);
-  assert.equal(rowB.cells[0].reason, 'flagged');
+  assert.equal(rowB.cells[0].reason, 'rejected');
   assert.equal(rowB.cells[0].points, 0);
-  assert.deepEqual(rowB.cells.slice(1).map(c => c.points), [100, 100, 100, 100]);
-  const rowC = rows.find(r => r.userId === 'u-c');
-  assert.equal(rowC.roundScore, 100);
-  assert.equal(rowC.cells[0].valid, true);
-  assert.equal(rowC.cells[0].points, 100);
-  assert.deepEqual(rowC.cells.slice(1).map(c => c.reason), ['empty', 'empty', 'empty', 'empty']);
 
-  /* Round 2 starts automatically 6 s later with fresh answers. */
-  w.clock.t = st.endsAt;
+  // Ticking far in the future MUST NOT auto-advance round_result
+  w.clock.advance(3600000);
   w.hub.tick();
+  assert.equal(eng.phase, 'round_result');
+  expectGameError(() => act(w, code, 'u-b', 'next_round', {}), 'not_host');
+
+  // Host starts round 2
+  act(w, code, 'u-a', 'next_round', {});
   assert.equal(eng.phase, 'writing');
   assert.equal(eng.round, 2);
-  st = lastState(w, code, 'u-a');
-  assert.equal(st.round, 2);
-  assert.equal(st.letter, eng.letter);
-  assert.ok(st.you.answers.every(a => a === ''));
-  assert.ok(st.players.every(p => p.submitted === false && p.ready === false));
 
-  /* Rounds 2, 3 and 4 time out with blank answers (0 points). */
+  // Rounds 2, 3 and 4 skipped by host
   for (let r = 2; r <= 4; r++) {
     assert.equal(eng.round, r);
-    skipStopRound(w, eng);
+    skipStopRound(w, code, eng, 'u-a');
   }
   assert.equal(eng.round, 5);
   assert.equal(eng.phase, 'writing');
-  assert.equal(eng.scores['u-a'], 520);
 
-  /* Round 5: B calls basta and both fill unique valid answers, all ready early. */
+  // Round 5: B calls basta, host finishes validation and match
   const l5 = eng.letter;
-  const words5A = stopWords(l5);
-  const words5B = [l5 + 'ELE', l5 + 'EON', l5 + 'IMA', l5 + 'ECHE', l5 + 'APIZ'];
+  const words5A = stopWords(l5, 7);
+  const words5B = [l5 + 'ELE', l5 + 'EON', l5 + 'IMA', l5 + 'ECHE', l5 + 'APIZ', l5 + 'UVA', l5 + 'AZUL'];
   act(w, code, 'u-a', 'set_answers', { answers: words5A });
   act(w, code, 'u-b', 'set_answers', { answers: words5B });
   act(w, code, 'u-b', 'basta', {});
   w.clock.t = eng.phaseEndsAt;
   w.hub.tick();
   assert.equal(eng.phase, 'validation');
-  act(w, code, 'u-a', 'ready_validation', {});
-  act(w, code, 'u-c', 'ready_validation', {});
-  assert.equal(eng.phase, 'validation');
-  act(w, code, 'u-b', 'ready_validation', {});
+  act(w, code, 'u-a', 'finish_validation', {});
   assert.equal(eng.phase, 'round_result');
-  assert.equal(eng.scores['u-a'], 1020);
-  assert.equal(eng.scores['u-b'], 920);
+  assert.equal(eng.scores['u-a'], 1420);
+  assert.equal(eng.scores['u-b'], 1320);
   assert.equal(eng.scores['u-c'], 100);
 
   const endedA = allEnded(w, code, 'u-a').length;
-  w.clock.t = eng.phaseEndsAt;
-  w.hub.tick();
+  act(w, code, 'u-a', 'next_round', {});
   assert.equal(eng.finished, true);
   assert.equal(eng.endReason, 'rounds_complete');
   assert.equal(w.hub.hasSession(code), false);
@@ -249,9 +256,9 @@ test('Stop: rounds, basta, flags, uniqueness, bonus, early ready and final resul
   assert.equal(end.aborted, false);
   assert.equal(end.reason, 'rounds_complete');
   assert.equal(end.results[0].userId, 'u-a');
-  assert.equal(end.results[0].score, 1020);
+  assert.equal(end.results[0].score, 1420);
   assert.equal(end.results[0].outcome, 'win');
-  assert.equal(end.results[1].score, 920);
+  assert.equal(end.results[1].score, 1320);
   assert.equal(end.results[1].outcome, 'loss');
   assert.equal(end.results[2].score, 100);
   const snap = w.rm.getSnapshot(code);
@@ -260,7 +267,7 @@ test('Stop: rounds, basta, flags, uniqueness, bonus, early ready and final resul
   assert.equal(snap.matchCount, 1);
   assert.equal(snap.lastMatch.reason, 'rounds_complete');
   assert.equal(snap.lastMatch.results.length, 3);
-  assert.deepEqual(snap.lastMatch.results.map(r => r.score), [1020, 920, 100]);
+  assert.deepEqual(snap.lastMatch.results.map(r => r.score), [1420, 1320, 100]);
 });
 
 test('Stop: disconnect is deferred, reconnect restores presence, leaving ends the match with DNF', () => {

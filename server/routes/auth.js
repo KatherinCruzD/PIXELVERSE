@@ -69,7 +69,7 @@ function authRoutes(auth, config) {
   return r;
 }
 
-function profileRoutes(auth, economy) {
+function profileRoutes(auth, economy, hooks = {}) {
   const r = express.Router();
   r.get('/', requireUser, (req, res) => res.json({ user: req.user }));
   r.patch('/', requireUser, async (req, res, next) => {
@@ -78,9 +78,38 @@ function profileRoutes(auth, economy) {
       const user = (req.authType === 'supabase' && economy && economy.isSupabasePg)
         ? await economy.updateEquippedProfile(req.user.id, { name: body.name, avatar: body.avatar, equipped: body.equipped })
         : await auth.updateProfile(req.user.id, { name: body.name, avatar: body.avatar });
+      if (req.authClaims && req.authClaims.email && !user.email) user.email = req.authClaims.email;
+      if (hooks && typeof hooks.onProfileUpdated === 'function') hooks.onProfileUpdated(user);
       res.json({ user });
     } catch (err) {
       if (err instanceof AuthError || err.name === 'EconomyError') return res.status(err.status || 400).json({ error: err.code, message: err.message });
+      next(err);
+    }
+  });
+  r.get('/favorites', requireUser, async (req, res, next) => {
+    try {
+      if (!economy || typeof economy.getFavorites !== 'function') return res.json({ favorites: [] });
+      res.json(await economy.getFavorites(req.user.id));
+    } catch (err) {
+      if (err && err.name === 'EconomyError') return res.status(err.status || 400).json({ error: err.code, message: err.message });
+      next(err);
+    }
+  });
+  r.put('/favorites/:gameId', requireUser, async (req, res, next) => {
+    try {
+      if (!economy || typeof economy.setFavorite !== 'function') return res.json({ ok: true, gameId: req.params.gameId, active: true });
+      res.json(await economy.setFavorite(req.user.id, req.params.gameId, true));
+    } catch (err) {
+      if (err && err.name === 'EconomyError') return res.status(err.status || 400).json({ error: err.code, message: err.message });
+      next(err);
+    }
+  });
+  r.delete('/favorites/:gameId', requireUser, async (req, res, next) => {
+    try {
+      if (!economy || typeof economy.setFavorite !== 'function') return res.json({ ok: true, gameId: req.params.gameId, active: false });
+      res.json(await economy.setFavorite(req.user.id, req.params.gameId, false));
+    } catch (err) {
+      if (err && err.name === 'EconomyError') return res.status(err.status || 400).json({ error: err.code, message: err.message });
       next(err);
     }
   });

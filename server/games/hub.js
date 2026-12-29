@@ -70,13 +70,13 @@ class GameHub extends EventEmitter {
     }
     const playerIds = match.playerIds.slice();
     const players = snap.players.filter(p => playerIds.includes(p.userId)).map(p => ({
-      userId: p.userId, name: p.name, avatar: p.avatar
+      userId: p.userId, name: p.name, avatar: p.avatar, kartVehicle: p.kartVehicle || null, soccerTeam: p.soccerTeam === 'B' ? 'B' : 'A'
     }));
     const seed = hashSeed(match.id + ':' + match.gameId);
     const ctx = this._makeCtx(snap.code, match, seed);
     let engine;
     try {
-      engine = def.create(ctx, { players, seed, meta: def, hostId: snap.hostId });
+      engine = def.create(ctx, { players, seed, meta: def, hostId: snap.hostId, gameOptions: snap.gameOptions, matchCount: snap.matchCount || 0 });
       if (engine && typeof engine.start === 'function') engine.start();
     } catch (err) {
       this.logger.error('[gamehub] create failed:', err && err.stack ? err.stack : err);
@@ -105,13 +105,18 @@ class GameHub extends EventEmitter {
     const type = typeof p.type === 'string' ? p.type : '';
     const data = p.payload && typeof p.payload === 'object' ? p.payload : {};
     const now = this.now();
+    const before = session.engine.version;
+    let res;
     try {
-      session.engine.action(userId, type, data, now);
+      res = session.engine.action(userId, type, data, now);
     } catch (err) {
       if (err instanceof GameError) {
         err.extra = Object.assign({}, err.extra || {}, { state: session.engine.getState(userId), matchId: session.matchId });
       }
       throw err;
+    }
+    if (res && res.skipBroadcast && session.engine.version === before && !session.engine.finished) {
+      return { matchId: session.matchId };
     }
     this._afterChange(session);
     return { matchId: session.matchId };

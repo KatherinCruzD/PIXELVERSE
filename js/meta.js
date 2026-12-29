@@ -65,8 +65,9 @@
   function ensureCosmeticsState() {
     state.cosmetics = state.cosmetics || {
       palette: 'astral', expression: 'happy', accessory: 'none',
-      frame: 'default', banner: 'obsidian', title: 'viajero'
+      frame: 'default', banner: 'obsidian', title: 'viajero', nameStyle: 'default'
     };
+    if (!state.cosmetics.nameStyle) state.cosmetics.nameStyle = 'default';
     return state.cosmetics;
   }
 
@@ -138,7 +139,7 @@
                 </div>
                 <button class="btn btn-ghost btn-sm" type="button" data-studio-pose>Animar / Pose</button>
                 <div class="studio-identity">
-                  <h2>${esc(state.name)}</h2>
+                  <h2>${PV.styledName ? PV.styledName(state.name, c) : esc(state.name)}</h2>
                   <span>${esc(titleObj.name)} · Nivel ${PV.levelInfo().level}</span>
                 </div>
                 <div class="studio-previews">
@@ -221,19 +222,31 @@
                 </section>
 
                 <section class="panel ${pane('acc')}" data-pane="acc">
-                  <div class="panel-title">${icon('shield', 17)} Marco y fondo</div>
+                  <div class="panel-title">${icon('shield', 17)} Marco, fondo, nombre y título</div>
                   <div class="swatch-row" style="margin-bottom:14px">
                     ${data.frames.map(f => {
                       const ok = isUnlocked(f, 'frame');
                       return `<button class="chip ${c.frame === f.id ? 'active' : ''}" data-set-kind="frame" data-val="${f.id}" ${ok ? '' : 'disabled style="opacity:.48"'}>${esc(f.name)}${ok ? '' : ' · ' + unlockText(f)}</button>`;
                     }).join('')}
                   </div>
-                  <div class="swatch-row">
+                  <div class="swatch-row" style="margin-bottom:14px">
                     ${data.banners.map(b => {
                       const ok = isUnlocked(b, 'banner');
                       return `<button class="pal-btn ${c.banner === b.id ? 'active' : ''}" data-set-kind="banner" data-val="${b.id}" ${ok ? '' : 'disabled style="opacity:.48"'}>
                         <i style="background:${b.css}"></i>${esc(b.name)}
                       </button>`;
+                    }).join('')}
+                  </div>
+                  ${Array.isArray(data.nameStyles) && data.nameStyles.length ? `<div class="swatch-row" style="margin-bottom:14px">
+                    ${data.nameStyles.map(ns => {
+                      const ok = isUnlocked(ns, 'name_style');
+                      return `<button class="chip ${c.nameStyle === ns.id ? 'active' : ''}" data-set-kind="nameStyle" data-val="${ns.id}" ${ok ? '' : 'disabled style="opacity:.48"'}><span class="pv-name name-style-${esc(ns.id)}">${esc(ns.name)}</span>${ok ? '' : ' · ' + unlockText(ns)}</button>`;
+                    }).join('')}
+                  </div>` : ''}
+                  <div class="swatch-row">
+                    ${(data.titles || []).map(t => {
+                      const ok = isUnlocked(t, 'title');
+                      return `<button class="chip ${c.title === t.id ? 'active' : ''}" data-set-kind="title" data-val="${t.id}" ${ok ? '' : 'disabled style="opacity:.48"'}>${esc(t.name)}${ok ? '' : ' · ' + unlockText(t)}</button>`;
                     }).join('')}
                   </div>
                 </section>
@@ -311,6 +324,218 @@
           });
 
           render();
+        });
+      }
+    };
+  };
+
+  /* ---------------- Real Cosmetics Shop (#/shop) ---------------- */
+  const shopFilter = { cat: 'all' };
+  V.shop = function () {
+    const coins = PV.progression && PV.progression.ready ? PV.fmt(state.coins || 0) : '—';
+    const html = `
+      <div class="page-head">
+        <div>
+          <div class="eyebrow"><span class="dot"></span> Tienda oficial</div>
+          <h1 class="page-title">Tienda de <em>cosméticos</em></h1>
+          <p class="page-sub">Gasta tus monedas ganadas jugando en ropa, accesorios, marcos, banners, colores de nombre y títulos.</p>
+        </div>
+        <div class="shop-wallet-pill">${icon('spark', 15)} <span id="shop-coins-val">${coins}</span> monedas</div>
+      </div>
+      ${PV.profileTabs('shop')}
+      <div id="shop-page-root"><div class="panel muted">Cargando tienda de cosméticos…</div></div>`;
+
+    return {
+      html,
+      init() {
+        const root = document.getElementById('shop-page-root');
+        const coinsEl = document.getElementById('shop-coins-val');
+        let alive = true;
+        PV.onCleanup(() => { alive = false; });
+
+        if (!PV.progression || !PV.progression.authenticated) {
+          root.innerHTML = `<section class="panel rm-prompt">
+            <div class="rm-prompt-ico">${icon('bag', 34)}</div>
+            <h2 class="rm-prompt-title">Inicia sesión para usar la Tienda</h2>
+            <p class="rm-prompt-text">Necesitas una cuenta para guardar tus monedas reales, compras y decoraciones de perfil en la nube.</p>
+            <div class="row rm-prompt-actions">
+              <button class="btn btn-primary" type="button" data-action="open-auth" data-auth-tab="quick">${icon('plus', 14)} Crear perfil</button>
+              <button class="btn btn-ghost" type="button" data-action="open-auth" data-auth-tab="login">${icon('user', 14)} Iniciar sesión</button>
+            </div>
+          </section>`;
+          return;
+        }
+
+        Promise.all([loadCosmetics(), PV.progression.catalog()]).then(([data, catOut]) => {
+          if (!alive || !root) return;
+          const items = (catOut && Array.isArray(catOut.items)) ? catOut.items : [];
+          const wSlots = { outfits: 'outfit', hats: 'hat', hair: 'hair', styles: 'style', faces: 'face', extras: 'extra' };
+          const wLookup = new Map(Object.entries(wSlots).flatMap(([category, slot]) =>
+            (globalThis.PV_WARDROBE?.[category] || []).map(item => [item.id, { slot, item }])));
+          const cLookup = new Map();
+          if (data) {
+            ['accessories', 'frames', 'banners', 'titles', 'nameStyles'].forEach(k => {
+              (data[k] || []).forEach(it => cLookup.set(it.id, it));
+            });
+          }
+          const titleMap = new Map((data && data.titles || []).map(t => [t.id, t.name]));
+
+          let previewCfg = { ...ensureCosmeticsState() };
+
+          function classify(it) {
+            const w = wLookup.get(it.id);
+            if (w) {
+              if (w.slot === 'outfit') return { cat: 'outfit', equipKey: 'outfit', label: 'Ropa' };
+              if (w.slot === 'hat' || w.slot === 'hair') return { cat: 'accessory', equipKey: w.slot, label: w.slot === 'hat' ? 'Sombrero' : 'Peinado' };
+              return { cat: 'accessory', equipKey: w.slot, label: w.slot === 'style' ? 'Estilo' : (w.slot === 'face' ? 'Cara' : 'Extra') };
+            }
+            if (it.kind === 'frame') return { cat: 'frame', equipKey: 'frame', label: 'Marco' };
+            if (it.kind === 'banner') return { cat: 'banner', equipKey: 'banner', label: 'Banner' };
+            if (it.kind === 'name_style') return { cat: 'name_style', equipKey: 'nameStyle', label: 'Nombre' };
+            if (it.kind === 'title') return { cat: 'title', equipKey: 'title', label: 'Título' };
+            return { cat: 'accessory', equipKey: 'accessory', label: 'Accesorio' };
+          }
+
+          const CATS = [
+            ['all', 'Todos'],
+            ['name_style', 'Estilos de nombre'],
+            ['frame', 'Marcos'],
+            ['banner', 'Banners'],
+            ['title', 'Títulos'],
+            ['outfit', 'Ropa'],
+            ['accessory', 'Accesorios y sombreros']
+          ];
+
+          function renderPreviewHTML(it, meta) {
+            const cur = ensureCosmeticsState();
+            const metaItem = cLookup.get(it.id);
+            if (meta.equipKey === 'banner') {
+              const css = (metaItem && metaItem.css) || PV.bannerCSS(it.id);
+              return `<div style="width:100%;height:100%;border-radius:8px;background:${css}"></div>`;
+            }
+            if (meta.equipKey === 'nameStyle') {
+              return `<span class="pv-name name-style-${esc(it.id)}" style="font-family:var(--font-display);font-size:18px;font-weight:800">${esc(state.name || 'PIXEL')}</span>`;
+            }
+            if (meta.equipKey === 'title') {
+              return `<span class="rarity-chip rarity-${esc(it.rarity || 'raro')}">${esc(it.name)}</span>`;
+            }
+            return PV.avatar({ avatar: state.avatar, ...cur, [meta.equipKey]: it.id });
+          }
+
+          function render() {
+            if (coinsEl) coinsEl.textContent = PV.fmt(state.coins || 0);
+            const cur = ensureCosmeticsState();
+            const ownedSet = new Set((PV.progression.inventory || []).map(x => x.item_id));
+            const decorated = items.map(it => ({ it, meta: classify(it) }));
+            const filtered = decorated.filter(x => shopFilter.cat === 'all' || x.meta.cat === shopFilter.cat);
+
+            const bannerCss = PV.bannerCSS(previewCfg.banner);
+            const titleLabel = titleMap.get(previewCfg.title) || 'Viajero Astral';
+
+            root.innerHTML = `
+              <section class="shop-hero-preview" style="background:${bannerCss}">
+                <div class="shop-preview-id">
+                  <div class="shop-preview-ava">${PV.avatar({ avatar: state.avatar, ...previewCfg })}</div>
+                  <div class="shop-preview-meta">
+                    <small class="eyebrow" style="align-self:flex-start">${esc(titleLabel)}</small>
+                    <b>${PV.styledName(state.name || 'JUGADOR', previewCfg)}</b>
+                    <span>Vista previa en vivo de tu perfil, salas y ranking</span>
+                  </div>
+                </div>
+                <div class="row" style="gap:8px">
+                  <button class="btn btn-ghost btn-sm" type="button" data-shop-reset-preview>Restaurar actual</button>
+                  <a class="btn btn-primary btn-sm" href="#/customize">${icon('palette', 13)} Abrir Taller</a>
+                </div>
+              </section>
+              <div class="shop-filters">
+                ${CATS.map(([k, l]) => `<button type="button" class="chip ${shopFilter.cat === k ? 'active' : ''}" data-shop-cat="${k}">${l}</button>`).join('')}
+              </div>
+              <div class="shop-grid">
+                ${filtered.map(({ it, meta }) => {
+                  const owned = ownedSet.has(it.id);
+                  const eq = cur[meta.equipKey] === it.id;
+                  const price = Number(it.price_coins) || 0;
+                  const canAfford = (Number(state.coins) || 0) >= price;
+                  return `<article class="shop-card ${owned ? 'is-owned' : ''} ${eq ? 'is-equipped' : ''}">
+                    <div class="shop-card-preview">${renderPreviewHTML(it, meta)}</div>
+                    <div class="shop-card-head">
+                      <span class="rarity-chip rarity-${esc(it.rarity || 'comun')}">${esc((it.rarity || 'comun').toUpperCase())}</span>
+                      <span class="muted" style="font-size:11px">${esc(meta.label)}</span>
+                    </div>
+                    <b>${esc(it.name)}</b>
+                    <div class="shop-price">${owned ? '✓ En tu inventario' : `${PV.fmt(price)} monedas`}</div>
+                    <div class="shop-card-actions">
+                      <button type="button" class="btn btn-ghost btn-sm" data-shop-try="${esc(it.id)}" data-shop-key="${esc(meta.equipKey)}">Probar</button>
+                      ${owned
+                        ? `<button type="button" class="btn ${eq ? 'btn-ghost' : 'btn-primary'} btn-sm" data-shop-equip="${esc(it.id)}" data-shop-key="${esc(meta.equipKey)}" ${eq ? 'disabled' : ''}>${eq ? 'Equipado' : 'Equipar'}</button>`
+                        : `<button type="button" class="btn btn-primary btn-sm" data-shop-buy="${esc(it.id)}" ${!canAfford ? 'title="Necesitas más monedas"' : ''}>Comprar</button>`}
+                    </div>
+                  </article>`;
+                }).join('') || '<p class="muted">No hay artículos en esta categoría.</p>'}
+              </div>`;
+          }
+
+          root.addEventListener('click', async e => {
+            const catBtn = e.target.closest('[data-shop-cat]');
+            if (catBtn) {
+              shopFilter.cat = catBtn.dataset.shopCat;
+              PV.sfx('click');
+              render();
+              return;
+            }
+            if (e.target.closest('[data-shop-reset-preview]')) {
+              previewCfg = { ...ensureCosmeticsState() };
+              PV.sfx('click');
+              render();
+              return;
+            }
+            const tryBtn = e.target.closest('[data-shop-try]');
+            if (tryBtn) {
+              previewCfg = { ...previewCfg, [tryBtn.dataset.shopKey]: tryBtn.dataset.shopTry };
+              PV.sfx('click');
+              render();
+              return;
+            }
+            const equipBtn = e.target.closest('[data-shop-equip]');
+            if (equipBtn && !equipBtn.disabled) {
+              equipBtn.disabled = true;
+              const k = equipBtn.dataset.shopKey;
+              const val = equipBtn.dataset.shopEquip;
+              try {
+                await PV.progression.update({ equipped: { [k]: val } });
+                previewCfg = { ...ensureCosmeticsState() };
+                PV.sfx('coin');
+                PV.toast({ title: 'Equipado', msg: 'Ya se muestra en tu perfil, navbar, salas y ranking.', icon: 'spark', color: 'var(--a1)' });
+              } catch (err) {
+                PV.progression.report(err);
+              }
+              render();
+              return;
+            }
+            const buyBtn = e.target.closest('[data-shop-buy]');
+            if (buyBtn && !buyBtn.disabled) {
+              const id = buyBtn.dataset.shopBuy;
+              buyBtn.disabled = true;
+              try {
+                await PV.progression.purchase(id);
+                const item = items.find(x => x.id === id);
+                const m = item ? classify(item) : null;
+                if (m) {
+                  await PV.progression.update({ equipped: { [m.equipKey]: id } }).catch(() => {});
+                  previewCfg = { ...ensureCosmeticsState() };
+                }
+                PV.sfx('win');
+                PV.toast({ title: '¡Compra exitosa!', msg: `${item ? item.name : 'Artículo'} comprado y equipado.`, icon: 'bag', color: '#34D399' });
+              } catch (err) {
+                PV.progression.report(err);
+              }
+              render();
+            }
+          });
+
+          render();
+        }).catch(() => {
+          if (alive && root) root.innerHTML = '<div class="panel muted">No se pudo cargar la tienda.</div>';
         });
       }
     };

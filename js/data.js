@@ -145,6 +145,87 @@
         '...cccccccccc...', '..cccccccccccc..', '..ccyyccccyycc..', '..cccccccccccc..',
         '...cccccccccc...', '....cc....cc....', '....cc....cc....', '................'
       ]
+    },
+    pacmanArt: {
+      palette: { y: '#facc15', w: '#fef08a', k: '#090d1f' },
+      map: [
+        '................', '.....yyyyyy.....', '...yyyyyyyyyy...', '..yyyyyykyyyyy..',
+        '.yyyyyyyyyyyyy..', '.yyyyyyyyyyy....', '.yyyyyyyyy......', '.yyyyyyy........',
+        '.yyyyyyy........', '.yyyyyyyyy......', '.yyyyyyyyyyy....', '.yyyyyyyyyyyyy..',
+        '..yyyyyyyyyyyy..', '...yyyyyyyyyy...', '.....yyyyyy.....', '................'
+      ]
+    },
+    superpixelArt: {
+      palette: { r: '#ff5c72', s: '#fed7aa', h: '#1e293b', b: '#2ad4e8', y: '#facc15', k: '#0f172a', o: '#d97706' },
+      map: [
+        '................', '.....hhhhhh.....', '....hhyyyyhh....', '...hhyksskyhh...',
+        '...hhksssskhh...', '....hssssssh....', '....ssksscss....', '....ssssssss....',
+        '.rrr.rrrrrr.rrr.', 'rr..bbbbbbbb..rr', '...byyyyyyyyb...', '...bbbbbbbbbb...',
+        '....bb....bb....', '...oo......oo...', '..ooo......ooo..', '................'
+      ]
+    },
+    obbyArt: {
+      palette: { c: '#00e5ff', m: '#ff5e9c', y: '#facc15', g: '#34d399', o: '#ff6b1a', w: '#ffffff', k: '#0f172a' },
+      map: [
+        '................', '....y..yy..y....', '....yyyyyyyy....', '.....yyyyyy.....',
+        '......wwww......', '.....wckkcw.....', '......cccc......', '.....mccccm.....',
+        '......cccc......', '...gggggggggg...', '................', '......mmmmmm....',
+        '..cccccc........', '........yyyyyy..', 'oooooooooooooooo', 'oooooooooooooyoo'
+      ]
+    },
+    hideseekArt: {
+      palette: { r: '#ff5c72', y: '#facc15', c: '#00e5ff', g: '#22c55e', d: '#14532d', w: '#f8fafc', k: '#0f172a' },
+      map: [
+        '................', '......yyyy......', '.....yrrrry.....', '....kkkkkkkk....',
+        '....krrwwrrk....', '....kkkkkkkk....', '...rrrrrrrrrr...', '...rrryyyyrrr...',
+        '...rrrrrrrrrr...', '....kk....kk....', '.gggkkggggkkggg.', 'gggggddddddddggg',
+        'gddggdwkwwkdwggd', 'ggggggddddgggggg', '.gggggggggggggg.', '..dddddddddddd..'
+      ]
+    },
+    snakeArt: {
+      palette: { g: '#22c55e', l: '#34d399', c: '#22e6ff', r: '#ff4d6d', y: '#facc15', k: '#071021' },
+      map: [
+        '................', '................', '............rr..', '...........rrrr.',
+        '...........rrrr.', '....cccccc..rr..', '...cckcckcc.....', '...cccccccc.....',
+        '...cc....cc.....', '...ll....ll.....', '...ll.gggg......', '...ggggggg......',
+        '....ggggg.......', '................', '................', '................'
+      ]
+    },
+    mariobrosArt: {
+      palette: { r: '#e52521', b: '#1d4ed8', s: '#fdba74', k: '#0f172a', y: '#facc15', o: '#5c2c16', g: '#16a34a' },
+      map: [
+        '................', '.....rrrrrr.....', '....rrrrrrrrr...', '....ooosssks....',
+        '...osossssskss..', '...ossssooooo...', '.....sssssss....', '....rrbrrrbr....',
+        '...rrrbrrrbrrr..', '..rrrrbbbbbrrrr.', '..ss..bbybby..ss', '......bbbbbb....',
+        '.....bbb..bbb...', '....ooo....ooo..', '...oooo....oooo.', '................'
+      ]
+    },
+    puzzlesArt: {
+      palette: { c: '#22d3ee', v: '#a855f7', y: '#facc15', g: '#4ade80', w: '#f8fafc', k: '#0f172a' },
+      map: [
+        '................', '..cccccc.vvvvv..', '..ccccccvvvvvvv.', '..cccccccvvvvv..',
+        '...cccc..vvvvv..', '..ccccccvvv.....', '....cc..vvvvv...', '..gggggg.yyyyy..',
+        '..ggggggyyyyyyy.', '..gggggggyyyyy..', '..gggggg.yyyyy..', '..gggggg.yyyyy..',
+        '....gg....yy....', '................', '................', '................'
+      ]
+    },
+    pixelkartArt: {
+      palette: { r: '#ef4444', y: '#facc15', c: '#00e5ff', k: '#0f172a', w: '#f8fafc', m: '#ff5e9c' },
+      map: [
+        '................', '................', '......wwww......', '.....wwccww.....',
+        '......rrrr......', '.cc..rrrrrr.....', '..ccrrrrrrrrrr..', '...rrrrrrrrrrrr.',
+        '..rrrrryyrrrrrr.', '..kkkkkrrkkkkkk.', '..kwkk....kkwkk.', '..kkkk....kkkkk.',
+        '...kk......kk...', '................', '................', '................'
+      ]
+    },
+    pixelsoccerArt: {
+      palette: { w: '#f8fafc', k: '#0f172a', c: '#00e5ff', g: '#22c55e', y: '#facc15' },
+      map: [
+        '................', '.....wwwwww.....', '...wwkkwwkkww...', '..wwkwwkkwwkww..',
+        '.wwkwwwwwwwwkww.', '.wwwwkkwwkkwwww.', '.wwwkwwwwwwkwww.', '.wwwwwwkkwwwwww.',
+        '.wwkkwwwwwwkkww.', '..wwkwwwwwwkww..', '...wwkkwwkkww...', '.....wwwwww.....',
+        '..ggccccccccgg..', '.ggggyyyyyygggg.', 'gggggggggggggggg', '................'
+      ]
     }
   };
 
@@ -194,13 +275,13 @@
       tip: 'No persigas cada orbe: prioriza los que están cerca de tu cursor.'
     },
     {
-      id: 'runner', title: 'PIXEL RUNNER', tagline: 'Corre sin fin por la autopista de datos.',
-      desc: 'La ciudad sintética se desmorona bajo tus pies. Salta los obstáculos, acelera y aguanta todo lo que puedas. La distancia es tu única salida y cada segundo cuenta.',
+      id: 'runner', title: 'PIXEL RUNNER', tagline: 'Salta cactus, agáchate bajo pterodáctilos y sobrevive al ciclo día/noche.',
+      desc: 'El clásico dinosaurio corredor sin internet llega a PixelVerse: salta cactus variados, agáchate para esquivar pterodáctilos a diferentes alturas y acelera sin parar mientras el cielo alterna entre día y noche. Cada 100 puntos suena un hito para celebrar tu racha.',
       categories: ['plataformas', 'arcade'], color: '#5CE6A0', color2: '#2AD4E8', sprite: 'runnerArt',
       coverThumb: 'assets/covers/runner-thumb.jpg', coverHero: 'assets/covers/runner-hero.jpg',
       difficulty: 'Media', diff: 2, rating: 4.5, plays: 87500, released: '2026-07-19',
-      featured: false, badge: 'ARCADE', controls: ['ESPACIO / ↑ / CLIC — saltar', 'La velocidad aumenta con la distancia', 'P — pausa'],
-      tip: 'Salta tarde: la altura del salto es fija, pero el momento lo es todo.'
+      featured: false, badge: 'CLÁSICO DINO', controls: ['ESPACIO / ↑ / CLIC — saltar', '↓ / S — agacharse (y caída rápida)', 'P — pausa'],
+      tip: 'Cuando veas un pterodáctilo alto, agáchate para pasar seguro por debajo; en el aire pulsa ↓ para caer rápido.'
     },
     {
       id: 'blocks', title: 'BLOCK CASCADE', tagline: 'Encaja las piezas. Limpia líneas. No colapses.',
@@ -248,11 +329,10 @@
       controls: ['TECLADO — escribe una respuesta por categoría', 'ENTER — pasar a la siguiente categoría', '¡BASTA! — cerrar la ronda (quedan 10 s)', 'CLIC — impugnar respuestas dudosas en la validación'],
       tip: 'No lo pienses demasiado: una respuesta válida siempre puntúa más que dejar el hueco vacío.',
       rules: [
-        'Se juegan 5 rondas. Cada ronda sortea una letra y debes escribir una respuesta de cada categoría (NOMBRE, ANIMAL, CIUDAD O PAÍS, COMIDA y OBJETO) que empiece por esa letra y tenga al menos 2 letras.',
-        'En online, cualquiera puede pulsar ¡BASTA! para cerrar la ronda: aún quedan 10 segundos para terminar de escribir. Si nadie lo pulsa, la ronda se cierra a los 60 segundos.',
-        'En online, durante la validación los demás jugadores pueden impugnar respuestas dudosas. Una respuesta se rechaza si la impugnan al menos la mitad + 1 de los demás jugadores.',
-        'Puntuación por categoría: 100 pts si es válida y única, 50 pts si es válida pero se repite con otro jugador y 0 pts si está vacía, no empieza por la letra, es demasiado corta o resulta impugnada.',
-        'Bonus: quien pulsó ¡BASTA! suma 20 pts extra si sus 5 respuestas son válidas. En online gana quien más puntos acumule tras 5 rondas. En solitario juegas 5 rondas de 30 segundos y ganas al llegar a 1.300 pts.'
+        'Dos modalidades en sala: Modo Clásico (7 categorías fijas: Nombre, Apellido, Ciudad, Cosa, Animal, Fruta, Color) y Modo Random (banco amplio de categorías creativas que rotan sin repetirse).',
+        'En escritura, cualquiera puede pulsar ¡BASTA! para cerrar la ronda (quedan 10 s). Si nadie lo pulsa, se cierra a los 60 s.',
+        'En la fase de Revisión / Votación no hay reloj forzado: todos votan cada palabra como Válida o Inválida y el anfitrión avanza categoría por categoría o calcula los puntos.',
+        'Puntuación por categoría aprobada por mayoría: 100 pts única, 0 pts repetida (invalidada automáticamente), 0 pts si fue invalidada o vacía (+20 bonus para quien pulsó ¡BASTA! si todas sus respuestas son válidas).'
       ],
       solo: true, online: true, minPlayers: 2, maxPlayers: 12
     },
@@ -321,12 +401,10 @@
       controls: ['CLIC / ARRASTRA — dibujar en el lienzo', 'DESHACER / BORRAR — corregir el dibujo', 'ENTER — enviar dibujo o respuesta', 'La cadena avanza cuando todos envían'],
       tip: 'No intentes ser perfecto: un dibujo claro y rápido vale más que uno bonito que se queda sin enviar.',
       rules: [
-        'Cada cadena empieza con un reto distinto para cada jugador. Los pasos se alternan entre dibujo (60 s) y adivinanza (40 s), y cada jugador recibe el trabajo del anterior.',
-        'En los pasos de dibujo ves el reto (o la respuesta que escribió el jugador anterior) y lo dibujas en el lienzo. Puedes deshacer, borrar y enviar cuando quieras; tu borrador se autoguarda cada pocos segundos.',
-        'En los pasos de adivinanza ves el dibujo anterior (o un aviso si quedó en blanco) y escribes qué crees que es. Tu borrador de texto también se guarda.',
-        'Puntuación: +100 pts por un dibujo no vacío; +100 pts por una respuesta válida, +300 si es muy parecida a la idea original y +600 si es exacta. Un dibujo o respuesta en blanco suma 0.',
-        'Cuando todos envían o se agota el tiempo, se pasa al siguiente paso (se usa el último borrador de dibujo guardado). Al completar todos los pasos se revelan todas las cadenas completas con sus puntos.',
-        'En la revelación puedes pulsar «Estoy listo» para acelerar el final (máximo 10 s). Si un jugador abandona la partida, esta termina y se muestran los resultados.'
+        'Cada jugador tiene su propio álbum. En Normal escribes una frase libre en el turno 1; luego las cadenas rotan alternando dibujar y adivinar.',
+        '9 modos en el lobby: Normal, Imitación, Animación (onion skin + bucle), Rompehielos, Cadáver Exquisito, Complementar, Obra Maestra (sin reloj), Historia y Falta una parte.',
+        'Lienzo completo con pincel, borrador, bote de pintura (relleno), deshacer, limpiar, grosores y paleta viva de 16 colores (ratón y táctil).',
+        'Al terminar, la Presentación de álbumes no tiene reloj forzado: el anfitrión avanza paso a paso y álbum por álbum, con descarga en PNG.'
       ],
       solo: false, online: true, minPlayers: 2, maxPlayers: 8
     },
@@ -348,6 +426,159 @@
         'Tras el resultado se revela la palabra, el impostor y los votos durante 6 segundos o hasta que todos pulsen «Estoy listo».'
       ],
       solo: false, online: true, minPlayers: 3, maxPlayers: 8
+    },
+    {
+      id: 'pacman', title: 'PAC-MAN NEON', tagline: 'Devora el laberinto, esquiva a los 4 fantasmas y activa las pastillas de poder.',
+      desc: 'El clásico arcade llega en versión neón: recorre un laberinto simétrico con túneles laterales, come todas las bolitas y usa las 4 pastillas de poder para perseguir a Blinky, Pinky, Inky y Clyde. Recoge frutas de bonificación, alcanza 10.000 puntos para ganar una vida extra y supera niveles cada vez más rápidos.',
+      categories: ['arcade', 'accion'], color: '#FACC15', color2: '#00E5FF', sprite: 'pacmanArt',
+      coverThumb: 'assets/covers/pacman.svg', coverHero: 'assets/covers/pacman.svg',
+      difficulty: 'Media', diff: 2, rating: 4.9, plays: 164500, released: '2026-12-28',
+      featured: true, badge: 'CLÁSICO ARCADE',
+      controls: ['FLECHAS / WASD — mover', 'SWIPE / D-PAD — girar en celular', 'P — pausa', 'R — reiniciar'],
+      tip: 'Anticipa tus giros antes de llegar a la esquina y usa los túneles laterales para escapar.',
+      rules: [
+        'Come todas las bolitas (10 pts) y las 4 pastillas de poder (50 pts) para superar cada nivel.',
+        'Blinky, Pinky, Inky y Clyde tienen patrones propios de persecución y dispersión. Con pastilla de poder se vuelven azules y dan 200 → 400 → 800 → 1600 pts en cadena.',
+        'Aparecen frutas de bonificación en el centro del laberinto; al llegar a 10.000 pts ganas una vida extra (1-UP).',
+        'Tienes 3 vidas. Cada nivel aumenta la velocidad de los fantasmas y acorta la duración de las pastillas.'
+      ],
+      solo: true, online: false
+    },
+    {
+      id: 'superpixel', title: 'LUMINA QUEST', tagline: 'Aventura 2D de 5 mundos y 20 niveles con Astra y Moss, en solitario o cooperativo online.',
+      desc: 'Una aventura de plataformas 2D original con arte ilustrado, paralaje multicapa y música propia por mundo. Recorre los 5 mundos (Praderas Luminosas, Cuevas Cristalinas, Reino de las Nubes, Tierras Volcánicas y Fortaleza Mecánica) con 20 niveles y 5 jefes. Juega solo o en cooperativo online de 2 jugadores: el anfitrión controla a Astra y su compañero a Moss, compartiendo gemas, interruptores, enemigos y portal de salida.',
+      categories: ['plataformas', 'arcade', 'accion', 'party'], color: '#2AD4E8', color2: '#FF6B5B', sprite: 'superpixelArt',
+      coverThumb: 'assets/covers/superpixel.svg', coverHero: 'assets/covers/superpixel.svg',
+      difficulty: 'Media', diff: 2, rating: 4.9, plays: 178200, released: '2026-12-28',
+      featured: true, badge: 'CO-OP 2D · 5 MUNDOS',
+      controls: ['← → / A D — mover', 'ESPACIO / W / ↑ — salto variable y doble salto', 'SHIFT — correr', 'S / ↓ — agacharse', 'ESC / P — pausa y audio (solo)'],
+      tip: 'En cooperativo online, si un jugador cae o se queda atrás, el sistema lo rescata junto a su compañero vivo. ¡Coordinen los interruptores y jefes!',
+      rules: [
+        'Juega en solitario eligiendo a Astra o Moss, o crea una sala online de 2 jugadores (Anfitrión = Astra, Compañero = Moss).',
+        'Campaña completa de 5 mundos y 20 niveles únicos con 3 gemas ocultas, zonas secretas y checkpoints por nivel.',
+        'Cada mundo introduce su propia mecánica: bloques rompibles, cristales frágiles, corrientes de aire, lava y cintas/interruptores.',
+        'En cooperativo online ambos comparten monedas, gemas, interruptores, daño a jefes y vidas; lleguen juntos al portal de salida para avanzar.'
+      ],
+      solo: true, online: true, minPlayers: 2, maxPlayers: 2
+    },
+    {
+      id: 'obby', title: 'OBBY: TORRE DEL CAOS', tagline: 'Escala la torre 3D en espiral, esquiva la lava y conquista la corona en la cima.',
+      desc: 'El primer juego 3D completo de PixelVerse impulsado por Three.js. Asciende una torre flotante en espiral con plataformas de colores, puentes deslizantes, vigas giratorias, barriles empujadores y zonas de lava brillante. Activa los 4 checkpoints luminosos, supera tu mejor tiempo y reclama la corona en la cima.',
+      categories: ['plataformas', 'accion', 'arcade'], color: '#00E5FF', color2: '#FF5E9C', sprite: 'obbyArt',
+      coverThumb: 'assets/covers/obby.svg', coverHero: 'assets/covers/obby.svg',
+      difficulty: 'Media', diff: 2, rating: 4.9, plays: 192400, released: '2026-12-28',
+      featured: true, badge: '3D OBBY',
+      controls: ['WASD / FLECHAS — mover', 'ESPACIO — saltar', 'SHIFT — sprint', 'Q / E o ARRASTRAR — cámara', 'MÓVIL — joystick + SALTAR + deslizar arriba'],
+      tip: 'Usa la sombra bajo tu personaje para calcular cada aterrizaje y gira la cámara antes de los saltos en espiral.',
+      rules: [
+        'Tienes 5 vidas para llegar a la corona en la cima de la Torre del Caos.',
+        'Los 4 checkpoints luminosos guardan tu progreso: si tocas lava o caes al vacío, pierdes 1 vida y reapareces en el último checkpoint.',
+        'Combina saltos precisos sobre plataformas flotantes y deslizantes mientras esquivas vigas giratorias y barriles empujadores.',
+        'El cronómetro mide tu tiempo en vivo y guarda tu récord personal; cuanto más rápido y con más vidas llegues a la meta, mayor puntuación.'
+      ],
+      is3d: true, solo: true, online: false
+    },
+    {
+      id: 'hideseek', title: 'HIDE & SEEK 3D', tagline: 'Escóndete en un parque voxel 3D o caza a todos antes de que acabe el reloj.',
+      desc: 'El clásico escondite cobra vida en multijugador 3D en tiempo real para 2–8 jugadores. Explora un parque voxel lleno de edificios bajos, muros, cajas, arbustos, pasillos y rampas elevadas. Un jugador es el Buscador con visión bloqueada durante la fase de escondite; cuando empieza la caza, debe atrapar a todos antes de que termine el temporizador.',
+      categories: ['party', 'accion', 'plataformas'], color: '#FF5C72', color2: '#00E5FF', sprite: 'hideseekArt',
+      coverThumb: 'assets/covers/hideseek.svg', coverHero: 'assets/covers/hideseek.svg',
+      difficulty: 'Media', diff: 2, rating: 4.9, plays: 0, released: '2026-12-28',
+      featured: true, badge: '3D ONLINE 2–8',
+      controls: ['WASD / FLECHAS — mover', 'ESPACIO — saltar', 'SHIFT — correr', 'Q / E o ARRASTRAR — cámara', 'E / CLIC — atrapar (Buscador)', 'MÓVIL — joystick + SALTAR + ATRAPAR'],
+      tip: 'Usa los arbustos, las esquinas de los pabellones y las terrazas elevadas para romper la línea de visión del Buscador.',
+      rules: [
+        'Salas privadas o públicas de 2 a 8 jugadores reales en tiempo real (sin bots).',
+        'Un jugador es elegido Buscador y el resto son Escondidos. Durante los 20–30 s de escondite, el Buscador permanece bloqueado en el centro mientras todos se ocultan.',
+        'Al abrirse la fase de búsqueda (120–180 s), el Buscador sale a cazar. Acércate lo suficiente y pulsa ATRAPAR (o toca al rival) para capturarlo.',
+        'Cada jugador atrapado pasa a modo espectador libre con chat separado para no delatar posiciones.',
+        'Gana el Buscador si atrapa a todos antes de tiempo; ganan los Escondidos si al menos uno sobrevive al llegar a cero.'
+      ],
+      is3d: true, solo: false, online: true, minPlayers: 2, maxPlayers: 8
+    },
+    {
+      id: 'snake', title: 'SNAKE NEON', tagline: 'Come manzanas, crece sin fin y esquiva tu propia cola.',
+      desc: 'El gusanito clásico vuelve en versión neón: devora manzanas rojas para crecer y acelerar progresivamente, atrapa las manzanas doradas bonus (+300 pts) antes de que desaparezcan y supera tu récord global. Control preciso en PC con Flechas/WASD y en celular con D-pad o gestos swipe.',
+      categories: ['arcade', 'velocidad'], color: '#22C55E', color2: '#22E6FF', sprite: 'snakeArt',
+      coverThumb: 'assets/covers/snake.svg', coverHero: 'assets/covers/snake.svg',
+      difficulty: 'Fácil', diff: 1, rating: 4.8, plays: 112400, released: '2026-12-28',
+      featured: true, badge: 'CLÁSICO',
+      controls: ['FLECHAS / WASD — girar', 'SWIPE / D-PAD — mover en celular', 'P — pausa', 'R — reiniciar'],
+      tip: 'Mantén una ruta en zig-zag cerca del borde y ve por las manzanas doradas solo cuando tengas salida libre.',
+      rules: [
+        'Cada manzana roja otorga +100 pts, alarga la serpiente en 1 segmento y aumenta la velocidad.',
+        'Cada 5 manzanas aparece una manzana dorada bonus (+300 pts) durante 7 segundos.',
+        'Chocar contra las paredes o tu propio cuerpo termina la partida.'
+      ],
+      solo: true, online: false
+    },
+    {
+      id: 'mariobros', title: 'SUPER MARIO BROS', tagline: 'El clásico de plataformas con Mario y Luigi, solo o cooperativo online 2P.',
+      desc: 'Corre, derrapa y salta a través de 4 niveles clásicos (Pradera Clásica, Subterráneo Azul, Puentes en las Alturas y Castillo de Lava). Golpea bloques ?, consigue el Súper Champiñón para romper ladrillos, usa la Flor de Fuego para lanzar bolas de fuego, aplasta Goombas, patea caparazones de Koopa y esquiva Plantas Piraña. Juega solo eligiendo a Mario o Luigi, o en cooperativo online para 2 jugadores.',
+      categories: ['plataformas', 'arcade', 'accion', 'party'], color: '#E52521', color2: '#FACC15', sprite: 'mariobrosArt',
+      coverThumb: 'assets/covers/mariobros.svg', coverHero: 'assets/covers/mariobros.svg',
+      difficulty: 'Media', diff: 2, rating: 4.9, plays: 214000, released: '2026-12-28',
+      featured: true, badge: 'CO-OP · 4 NIVELES',
+      controls: ['← → / A D — mover y derrapar', 'ESPACIO / W / ↑ — salto variable', 'SHIFT / F / X — correr / bola de fuego', '↓ / S — agacharse (Super/Fuego)'],
+      tip: 'Mario es equilibrado; Luigi salta más alto y flota ligeramente. ¡Patea un caparazón de Koopa para barrer filas de enemigos!',
+      rules: [
+        'Elige a Mario (equilibrado) o Luigi (salto más alto y flotante) en modo individual, o juega en sala online 2P (Anfitrión = Mario, Compañero = Luigi).',
+        'Bloques ?: monedas (+100 pts, 100 monedas = +1 vida), Súper Champiñón (crece y rompe ladrillos) y Flor de Fuego (bolas de fuego rebotando).',
+        'Enemigos clásicos: Goombas aplastables, Koopas (1er toque → caparazón, 2do toque → patear) y Plantas Piraña en tuberías.',
+        'Recorre los 4 niveles (1-1 a 1-4) con checkpoint a mitad de recorrido, bandera con bonificación por altura y castillo final.'
+      ],
+      solo: true, online: true, minPlayers: 2, maxPlayers: 2
+    },
+    {
+      id: 'puzzles', title: 'PIXEL PUZZLES', tagline: 'Arma rompecabezas de 12 a 500 piezas solo o con amigos online.',
+      desc: 'Piezas reales con curvas Bézier, bisel luminoso y encaje magnético. Explora 12 categorías originales (24 escenas sin copyright), sube tu propia foto desde tu dispositivo (con recorte y compresión) y arma el mismo tablero en cooperativo online o compite en carrera para ver quién termina primero.',
+      categories: ['puzzle', 'logica', 'party'], color: '#22D3EE', color2: '#A855F7', sprite: 'puzzlesArt',
+      coverThumb: 'assets/covers/puzzles.svg', coverHero: 'assets/covers/puzzles.svg',
+      difficulty: 'Fácil', diff: 1, rating: 4.9, plays: 128500, released: '2026-12-28',
+      featured: true, badge: '12–500 PZS · CO-OP',
+      controls: ['Arrastrar — mover pieza', 'R / Clic derecho — rotar (modo rotación)', 'Rueda / + − — zoom y paneo', 'Bordes / Vista previa — ayudas del tablero'],
+      tip: 'Activa el filtro «Bordes» primero para armar el marco rápido y usa «Vista previa» si te quedas atascado.',
+      rules: [
+        'Elige entre 12, 24, 48, 100, 200, 300 o 500 piezas reales con curvas Bézier y encaje magnético exacto.',
+        'Cronómetro ascendente sin límite de tiempo: en individual puedes pausar, guardar y reanudar en cualquier momento.',
+        'Sube tus propias imágenes (JPG, PNG o WebP); en salas privadas se comparten comprimidas solo en memoria.',
+        'En sala online (2–8 jugadores) elige entre Cooperativo (mismo tablero con bloqueo por pieza) o Carrera Competitiva.'
+      ],
+      solo: true, online: true, minPlayers: 2, maxPlayers: 8
+    },
+    {
+      id: 'pixelkart', title: 'PIXEL KART', tagline: 'Carreras arcade 3D PBR en 4 circuitos con derrapes, turbo y Neon Drift.',
+      desc: 'Sube a tu kart o nave antigravedad y domina 4 circuitos 3D originales: Forest Rush, Cyber City, Desert Storm y Sky Circuit. Compite en Grand Prix (copa de 4 carreras), Carrera Rápida, Contrarreloj con récords, Neon Drift con combos de derrape o salas multijugador online de 2 a 8 jugadores. Personaliza pintura, llantas, luces y estelas gratis.',
+      categories: ['velocidad', 'accion', 'arcade', 'party'], color: '#EF4444', color2: '#00E5FF', sprite: 'pixelkartArt',
+      coverThumb: 'assets/covers/pixelkart.svg', coverHero: 'assets/covers/pixelkart.svg',
+      difficulty: 'Media', diff: 2, rating: 4.9, plays: 162000, released: '2026-12-28',
+      featured: true, badge: '3D PBR · ONLINE 2–8',
+      controls: ['W / ↑ — acelerar', 'S / ↓ — frenar / reversa', 'A / D o ← / → — girar', 'ESPACIO — derrapar (mini-turbo)', 'SHIFT — turbo / impulso'],
+      tip: 'Mantén ESPACIO al entrar a una curva para cargar chispas cian o doradas y suelta para disparar un mini-turbo.',
+      rules: [
+        '4 circuitos cerrados con curvas, atajos, barreras y 8 checkpoints secuenciales anti-trampa.',
+        'Modos individuales: Grand Prix (4 carreras), Carrera Rápida, Contrarreloj y Neon Drift antigravedad.',
+        'Multijugador online (2–8 jugadores): elige circuito, modo (Karts o Neon Drift), vueltas (2, 3 o 5) y tu vehículo antes de la parrilla sincronizada con clasificación en vivo.',
+        'Personaliza gratis la pintura, llantas, luces y estela de impulso de tus 6 vehículos.'
+      ],
+      is3d: true, solo: true, online: true, minPlayers: 2, maxPlayers: 8
+    },
+    {
+      id: 'pixelsoccer', title: 'PIXEL SOCCER 3D', tagline: 'Fútbol arcade 3D PBR en 4 estadios con físicas reales de balón, IA táctica y torneo.',
+      desc: 'Salta al campo 3D con físicas deterministas de balón, rebotes, postes metálicos y redes reales. Domina 4 estadios originales (Pixel Arena, Neon Stadium, Tropical Field y Sky Dome), personaliza gratis tu uniforme, dorsal, emblema y accesorios, y compite en Partido Rápido, Torneo Copa (Cuartos → Semifinal → Final), Entrenamiento o Multijugador Online 1v1 y 2v2 con señales rápidas.',
+      categories: ['accion', 'arcade', 'velocidad', 'estrategia'], color: '#22C55E', color2: '#00E5FF', sprite: 'pixelsoccerArt',
+      coverThumb: 'assets/covers/pixelsoccer.svg', coverHero: 'assets/covers/pixelsoccer.svg',
+      difficulty: 'Media', diff: 2, rating: 4.9, plays: 0, released: '2026-12-28',
+      featured: true, badge: '3D PBR · ONLINE 1v1/2v2',
+      controls: ['WASD / Flechas — mover 360°', 'SHIFT — sprint', 'J / Z — pase corto', 'K / X — pase largo / cambiar jugador', 'ESPACIO / L — tiro (mantener: tiro potente)', 'E — entrada defensiva · C — salto · Q — cambiar'],
+      tip: 'Mantén ESPACIO para cargar un tiro potente con estela de energía; usa K/X sin balón o Q para cambiar al compañero más cercano.',
+      rules: [
+        '4 estadios originales PBR con público animado, banderas y césped reglamentario: Pixel Arena, Neon Stadium, Tropical Field y Sky Dome.',
+        'Físicas 3D del balón con gravedad, rebotes, fricción, rotación, postes y travesaños sólidos con detección exacta de gol.',
+        'Modos individuales: Partido Rápido (2, 3 o 5 min), Torneo Copa de 8 equipos (Cuartos → Semifinal → Final) y Entrenamiento (tiros, pases y penaltis).',
+        'Multijugador Online 1v1 y 2v2: elige estadio, duración y equipo (Azul o Rojo), usa señales rápidas (1–4) y juega con simulación autoritativa de balón y goles en servidor.'
+      ],
+      is3d: true, solo: true, online: true, minPlayers: 2, maxPlayers: 4
     }
   ];
   /* Defaults for the original catalogue: they keep solo mode and have no online engine yet. */

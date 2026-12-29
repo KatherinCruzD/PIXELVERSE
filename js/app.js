@@ -14,9 +14,10 @@
     profile: () => PV.views.profile(),
     customize: () => PV.views.customize(),
     inventory: () => PV.views.inventory(),
+    shop: () => PV.views.shop(),
     events: () => PV.views.events(),
     achievements: () => PV.views.achievements(),
-    ranking: () => PV.views.ranking(),
+    ranking: gameId => PV.views.ranking(gameId),
     favorites: () => PV.views.favorites(),
     settings: () => PV.views.settings(),
     rooms: () => PV.views.rooms(),
@@ -30,6 +31,7 @@
     profile: 'Perfil — PIXELVERSE',
     customize: 'Taller de personaje — PIXELVERSE',
     inventory: 'Inventario — PIXELVERSE',
+    shop: 'Tienda — PIXELVERSE',
     events: 'Eventos — PIXELVERSE',
     achievements: 'Logros — PIXELVERSE',
     ranking: 'Ranking — PIXELVERSE',
@@ -70,6 +72,16 @@
 
   /* global delegated interactions */
   document.addEventListener('click', e => {
+    const authBtn = e.target.closest('[data-action="open-auth"]');
+    if (authBtn) {
+      e.preventDefault();
+      PV.sfx('click');
+      if (PV.authUI && typeof PV.authUI.openWelcome === 'function') {
+        PV.authUI.openWelcome({ tab: authBtn.dataset.authTab || undefined });
+      }
+      return;
+    }
+
     const fav = e.target.closest('[data-action="fav"]');
     if (fav) {
       e.preventDefault();
@@ -132,20 +144,52 @@
   document.addEventListener('pointerover', e => prefetchPlayLink(e.target));
   document.addEventListener('focusin', e => prefetchPlayLink(e.target));
 
-  function boot() {
+  async function boot() {
     PV.initChrome();
+    let cb = null;
     if (PV.supaAuth && PV.supaAuth.enabled && typeof PV.supaAuth.consumeAuthCallback === 'function') {
-      PV.supaAuth.consumeAuthCallback().catch(() => {});
+      try { cb = await PV.supaAuth.consumeAuthCallback(); } catch (e) {}
     }
     if (!location.hash) {
       try { history.replaceState(null, '', '#/home'); } catch (err) { location.hash = '#/home'; }
     }
-    window.addEventListener('hashchange', route);
-    window.addEventListener('pv:progression-ready', () => {
+    const refreshViews = () => {
       const name = parseHash().name;
-      if (['home', 'profile', 'customize', 'inventory', 'ranking', 'achievements'].includes(name)) route();
-    });
+      if (['home', 'profile', 'customize', 'inventory', 'shop', 'ranking', 'achievements', 'favorites', 'settings'].includes(name)) route();
+    };
+    window.addEventListener('hashchange', route);
+    window.addEventListener('pv:progression-ready', refreshViews);
+    window.addEventListener('pv:profile-updated', refreshViews);
     route();
+
+    let status = { authenticated: false };
+    if (PV.progression && typeof PV.progression.bootstrap === 'function') {
+      status = await PV.progression.bootstrap();
+    }
+    PV.refreshChrome();
+
+    if (cb && cb.ok && cb.type === 'recovery' && PV.authUI) {
+      PV.authUI.openRecoveryModal();
+      return;
+    }
+    if (cb && !cb.ok && cb.error) {
+      PV.toast({ title: 'Error de autenticación', msg: cb.error, icon: 'close', color: '#FF5C72', duration: 4800 });
+    }
+    if (!status.authenticated && PV.authUI && typeof PV.authUI.openWelcome === 'function') {
+      const showWelcome = () => {
+        if (!PV.progression.authenticated && !document.querySelector('.modal-back')) {
+          PV.authUI.openWelcome({ tab: 'quick' });
+        }
+      };
+      const bootEl = document.getElementById('boot');
+      if (bootEl && !bootEl.classList.contains('hidden')) {
+        setTimeout(showWelcome, 1150);
+        const skip = document.getElementById('boot-skip');
+        if (skip) skip.addEventListener('click', () => setTimeout(showWelcome, 120), { once: true });
+      } else {
+        showWelcome();
+      }
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

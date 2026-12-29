@@ -52,10 +52,14 @@ test('validators reject malformed input', () => {
   assert.equal(v.validAvatar('hacker'), false);
   assert.equal(v.validGameId('nova'), true);
   assert.equal(v.validGameId('not-a-game'), false);
-  for (const id of ['nova', 'memory', 'hyperclick', 'runner', 'blocks', 'survivor', 'circuit', 'commander', 'stop', 'trivia', 'connect4', 'drawguess', 'telephone', 'impostor', 'sound', 'forbidden', 'creative', 'escape', 'obstacles']) {
+  for (const id of ['nova', 'memory', 'hyperclick', 'runner', 'blocks', 'survivor', 'circuit', 'commander', 'stop', 'trivia', 'connect4', 'drawguess', 'telephone', 'impostor', 'sound', 'forbidden', 'creative', 'escape', 'obstacles', 'pacman', 'superpixel', 'obby', 'hideseek', 'snake', 'mariobros']) {
     assert.equal(v.GAME_IDS.includes(id), true, 'catalog includes ' + id);
   }
-  assert.equal(v.GAME_IDS.length, 19);
+  assert.equal(v.GAME_IDS.length, 28);
+  assert.equal(v.validGameId('pacman'), true);
+  assert.equal(v.validGameId('superpixel'), true);
+  assert.equal(v.validGameId('obby'), true);
+  assert.equal(v.validGameId('hideseek'), true);
 });
 
 test('parseCookies handles encoded values and malformed headers', () => {

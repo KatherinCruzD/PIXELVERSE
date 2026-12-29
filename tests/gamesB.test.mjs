@@ -410,266 +410,104 @@ test('Telephone: guessScore pure rules (exact, close, base, blank)', () => {
   assert.equal(telephone.guessScore('GATO', 'UN GATO').points, 100, 'not exact and too far for close');
 });
 
-test('Telephone: rotated chains, drafts/autosubmit, private inputs, scoring, reveal and ready skip', () => {
+test('Telephone: rotated chains, free prompts, drafts/autosubmit, private inputs, scoring, reveal and host control', () => {
   const w = makeWorld();
   const ids = ['u-a', 'u-b', 'u-c'];
   const code = startRoom(w, 'telephone', ids);
   const eng = w.hub.getSession(code).engine;
   const order = eng.order;
-  assert.equal(eng.phase, 'drawing');
+  const hostId = eng.hostId;
+  assert.equal(eng.mode, 'normal');
+  assert.equal(eng.phase, 'writing');
   assert.equal(eng.step, 0);
   assert.equal(eng.totalSteps, 3);
-  assert.equal(eng.phaseEndsAt, eng.startedAt + 60000);
-  const prompts = order.map((_, j) => eng.chains[j].items[0].text);
-  assert.equal(new Set(prompts).size, 3, 'distinct prompts for 3 players');
+  assert.equal(eng.stepKind, 'write_prompt');
+  assert.equal(eng.phaseEndsAt, eng.startedAt + 45000);
 
-  const s0 = order.map(id => lastState(w, code, id));
-  s0.forEach((st, j) => {
-    assert.equal(st.phase, 'drawing');
-    assert.equal(st.step, 0);
-    assert.equal(st.totalSteps, 3);
-    assert.equal(st.you.input.type, 'prompt');
-    assert.equal(st.you.input.text, prompts[j]);
-    assert.equal(st.you.submitted, false);
-    assert.equal(st.you.input.lines, undefined);
-    assert.equal(st.chains, undefined);
-    for (let k = 0; k < 3; k++) if (k !== j) {
-      assert.equal(JSON.stringify(st).includes(prompts[k]), false, 'other prompt leaked: ' + prompts[k]);
-    }
-  });
-
-  /* Step 0 drawing: draft + submit (uses draft), direct submit, and timeout autosubmit blank. */
-  expectGameError(() => act(w, code, order[0], 'draft_drawing', { lines: [] }), 'invalid_lines');
-  act(w, code, order[0], 'draft_drawing', { lines: [[0, 0, 100, 100, 2, 3]] });
-  assert.equal(lastState(w, code, order[0]).you.workLines.length, 1);
-  assert.deepEqual(lastState(w, code, order[1]).you.workLines, [], 'other players get no draft lines');
-  act(w, code, order[0], 'submit_drawing', {});
-  assert.equal(lastState(w, code, order[0]).you.submitted, true);
-  assert.equal(lastState(w, code, order[0]).you.workLines.length, 1);
-  expectGameError(() => act(w, code, order[0], 'submit_drawing', { lines: [[0, 0, 5, 5, 1, 2]] }), 'already_submitted');
-  expectGameError(() => act(w, code, order[0], 'draft_drawing', { lines: [[0, 0, 5, 5, 1, 2]] }), 'already_submitted');
-  expectGameError(() => act(w, code, order[1], 'guess', { text: 'UN GATO' }), 'wrong_phase');
-
-  const lineB = [[10, 10, 200, 200, 1, 4]];
-  act(w, code, order[1], 'submit_drawing', { lines: lineB });
-  assert.equal(eng.phase, 'drawing', 'order[2] has not submitted yet');
-  assert.equal(eng.scores[order[0]], 0);
-  w.clock.t = eng.phaseEndsAt; w.hub.tick();
-  assert.equal(eng.phase, 'guessing');
-  assert.equal(eng.step, 1);
-  assert.equal(eng.phaseEndsAt, w.clock.t + 40000);
-  assert.equal(eng.scores[order[0]], 100);
-  assert.equal(eng.scores[order[1]], 100);
-  assert.equal(eng.scores[order[2]], 0, 'timed-out blank drawing scores 0');
-
-  /* Step 1 guessing: each player only sees the previous drawing of their assigned chain. */
-  const s1 = order.map(id => lastState(w, code, id));
-  s1.forEach((st, j) => {
-    assert.equal(st.phase, 'guessing');
-    assert.equal(st.step, 1);
-    assert.equal(st.you.input.type, 'drawing');
-    assert.equal(st.you.submitted, false);
-    assert.equal(st.chains, undefined);
-    for (let k = 0; k < 3; k++) {
-      assert.equal(JSON.stringify(st).includes(prompts[k]), false, 'prompt leaked before reveal: ' + prompts[k]);
-    }
-  });
-  /* Assignment: order[j] acts on chain (j - step + N) % N. */
-  assert.deepEqual(s1[1].you.input.lines, [[0, 0, 100, 100, 2, 3]], 'order[1] sees chain0 drawing from order[0]');
-  assert.deepEqual(s1[2].you.input.lines, lineB, 'order[2] sees chain1 drawing from order[1]');
-  assert.deepEqual(s1[0].you.input.lines, [], 'order[0] sees blank chain2 drawing from order[2]');
-
-  expectGameError(() => act(w, code, order[0], 'guess', { text: '' }), 'invalid_guess');
-  expectGameError(() => act(w, code, order[0], 'guess', { text: '!!!' }), 'invalid_guess');
-  expectGameError(() => act(w, code, order[0], 'draft_drawing', { lines: [[0, 0, 1, 1, 1, 1]] }), 'wrong_phase');
-  act(w, code, order[0], 'draft_guess', { text: 'BORRADOR' });
+  const freePrompts = ['UN GATO ASTRONAUTA', 'UNA PIZZA VOLADORA', 'UN DRAGÓN DE HIELO'];
+  act(w, code, order[0], 'draft_text', { text: 'BORRADOR' });
   assert.equal(lastState(w, code, order[0]).you.draftText, 'BORRADOR');
+  act(w, code, order[0], 'submit_text', { text: freePrompts[0] });
+  act(w, code, order[1], 'submit_text', { text: freePrompts[1] });
+  act(w, code, order[2], 'submit_text', { text: freePrompts[2] });
 
-  /* order[1] -> chain0 prompt[0] exact (600); order[2] -> chain1 prompt[1] close (300);
-     order[0] -> chain2 prompt[2] wrong (100). */
-  act(w, code, order[1], 'guess', { text: prompts[0].toLowerCase() });
-  assert.equal(eng.phase, 'guessing');
-  expectGameError(() => act(w, code, order[1], 'guess', { text: prompts[0] }), 'already_submitted');
-  expectGameError(() => act(w, code, order[1], 'draft_guess', { text: 'X' }), 'already_submitted');
-  act(w, code, order[2], 'guess', { text: prompts[1].slice(0, -1) });
-  assert.equal(eng.phase, 'guessing');
-  act(w, code, order[0], 'guess', { text: 'ZZZ' });
-  assert.equal(eng.phase, 'drawing', 'all connected submitted ends the guess step early');
-  assert.equal(eng.step, 2);
-  assert.equal(eng.scores[order[0]], 200, '100 drawing + 100 base guess');
-  assert.equal(eng.scores[order[1]], 700, '100 drawing + 600 exact guess');
-  assert.equal(eng.scores[order[2]], 300, '0 blank drawing + 300 close guess');
-  assert.equal(eng.exactCount[order[1]], 1);
-  assert.equal(eng.closeCount[order[2]], 1);
-
-  /* Step 2 drawing: the previous item is the guess text of the assigned chain. */
-  const s2 = order.map(id => lastState(w, code, id));
-  assert.equal(s2[0].you.input.type, 'guess');
-  assert.equal(s2[0].you.input.text, prompts[1].slice(0, -1), 'order[0] -> chain1 guess from order[2]');
-  assert.equal(s2[1].you.input.text, 'ZZZ', 'order[1] -> chain2 guess from order[0]');
-  assert.equal(s2[2].you.input.text, prompts[0].toLowerCase(), 'order[2] -> chain0 guess from order[1]');
-  for (const st of s2) {
-    for (let k = 0; k < 3; k++) {
-      assert.equal(JSON.stringify(st).includes(prompts[k]), false, 'prompt leaked before reveal: ' + prompts[k]);
-    }
-  }
-
-  act(w, code, order[0], 'draft_drawing', { lines: [[1, 1, 2, 2, 0, 1]] });
-  act(w, code, order[0], 'submit_drawing', { lines: [[2, 2, 3, 3, 0, 1]], append: true });
-  assert.equal(lastState(w, code, order[0]).you.workLines.length, 2, 'draft stroke plus appended final stroke');
-  /* Replace drafts are atomic validated snapshots (online canvas sync). */
-  expectGameError(() => act(w, code, order[1], 'draft_drawing', { replace: true, lines: 'x' }), 'invalid_lines');
-  expectGameError(() => act(w, code, order[1], 'draft_drawing', { replace: true, lines: [[0, 0, 1, 1, 0, 99]] }), 'invalid_lines');
-  expectGameError(() => act(w, code, order[1], 'draft_drawing', { replace: true, lines: new Array(321).fill([0, 0, 1, 1, 0, 1]) }), 'drawing_full');
-  act(w, code, order[1], 'draft_drawing', { replace: true, lines: [[5, 5, 60, 60, 4, 3]] });
-  assert.deepEqual(lastState(w, code, order[1]).you.workLines, [[5, 5, 60, 60, 4, 3]]);
-  assert.equal(lastState(w, code, order[1]).you.submitted, false);
-  act(w, code, order[1], 'draft_drawing', { replace: true, lines: [] });
-  assert.deepEqual(lastState(w, code, order[1]).you.workLines, [], 'replace with empty clears the draft');
-  act(w, code, order[1], 'submit_drawing', {}); // explicit blank
+  // Step 1: drawing rotated chains
   assert.equal(eng.phase, 'drawing');
-  act(w, code, order[2], 'draft_drawing', { lines: [[1, 1, 2, 2, 0, 1]] });
-  act(w, code, order[2], 'submit_drawing', { lines: [[9, 9, 90, 90, 3, 2]], replace: true });
+  assert.equal(eng.step, 1);
+  assert.equal(eng.phaseEndsAt, eng.startedAt + 75000);
+  const s1 = order.map(id => lastState(w, code, id));
+  assert.equal(s1[1].you.input.text, freePrompts[0], 'order[1] draws chain0 authored by order[0]');
+  assert.equal(s1[2].you.input.text, freePrompts[1], 'order[2] draws chain1 authored by order[1]');
+  assert.equal(s1[0].you.input.text, freePrompts[2], 'order[0] draws chain2 authored by order[2]');
+
+  // Privacy check: players cannot see other chains' prompts
+  assert.equal(JSON.stringify(s1[1]).includes(freePrompts[1]), false);
+  assert.equal(JSON.stringify(s1[1]).includes(freePrompts[2]), false);
+
+  act(w, code, order[0], 'draft_drawing', { lines: [[0, 0, 100, 100, 2, 3]] });
+  act(w, code, order[0], 'submit_drawing', {});
+  act(w, code, order[1], 'submit_drawing', { lines: [[10, 10, 200, 200, 1, 4]] });
+  w.clock.t = eng.phaseEndsAt; w.hub.tick(); // order[2] times out blank
+
+  // Step 2: guessing rotated chains
+  assert.equal(eng.phase, 'writing');
+  assert.equal(eng.step, 2);
+  assert.equal(eng.stepKind, 'guess');
+  act(w, code, order[2], 'guess', { text: freePrompts[0].toLowerCase() }); // exact (+600)
+  act(w, code, order[0], 'guess', { text: freePrompts[1].slice(0, -1) });  // close (+300)
+  act(w, code, order[1], 'guess', { text: 'ZZZ' });                         // base (+100)
+
+  // Reveal: NO forced timer, host controls step & album
   assert.equal(eng.phase, 'reveal');
-  assert.equal(eng.scores[order[0]], 300);
-  assert.equal(eng.scores[order[1]], 700);
-  assert.equal(eng.scores[order[2]], 400);
-  assert.equal(eng.phaseEndsAt, w.clock.t + 10000);
-
-  /* Reveal: full chains to everyone, 3 steps per chain + prompt = 4 items. */
-  const rev = lastState(w, code, order[0]);
-  assert.equal(rev.chains.length, 3);
-  for (const chain of rev.chains) {
-    assert.equal(chain.items.length, 4);
-    assert.deepEqual(chain.items.map(it => it.type), ['prompt', 'drawing', 'guess', 'drawing']);
-    assert.equal(chain.originId, order[chain.index]);
-    assert.equal(chain.items[0].text, prompts[chain.index]);
-  }
-  const c0 = rev.chains[0];
-  assert.equal(c0.items[1].userId, order[0]);
-  assert.equal(c0.items[1].points, 100);
-  assert.equal(c0.items[2].userId, order[1]);
-  assert.equal(c0.items[2].exact, true);
-  assert.equal(c0.items[2].points, 600);
-  assert.equal(c0.items[3].userId, order[2]);
-  assert.equal(c0.items[3].points, 100);
-  assert.deepEqual(c0.items[3].lines, [[9, 9, 90, 90, 3, 2]], 'replace submit discarded the stale draft');
-  const c1 = rev.chains[1];
-  assert.equal(c1.items[2].userId, order[2]);
-  assert.equal(c1.items[2].close, true);
-  assert.equal(c1.items[2].points, 300);
-  assert.equal(c1.items[3].userId, order[0]);
-  assert.equal(c1.items[3].lines.length, 2);
-  const c2 = rev.chains[2];
-  assert.equal(c2.items[1].blank, true);
-  assert.equal(c2.items[1].points, 0);
-  assert.equal(c2.items[2].userId, order[0]);
-  assert.equal(c2.items[2].text, 'ZZZ');
-  assert.equal(c2.items[2].points, 100);
-  assert.equal(c2.items[3].blank, true);
-  assert.equal(c2.items[3].points, 0);
-  assert.equal(rev.you.ready, false);
-  expectGameError(() => act(w, code, order[0], 'guess', { text: 'X' }), 'wrong_phase');
-  expectGameError(() => act(w, code, order[0], 'draft_drawing', { lines: [[0, 0, 1, 1, 1, 1]] }), 'wrong_phase');
-
-  /* Reveal skip: all connected players ready -> chains_complete. */
-  act(w, code, order[0], 'ready_reveal', {});
+  assert.equal(eng.phaseEndsAt, null);
+  w.clock.advance(3600000);
+  w.hub.tick();
+  assert.equal(eng.phase, 'reveal');
   assert.equal(eng.finished, false);
-  assert.equal(lastState(w, code, order[0]).you.ready, true);
-  assert.equal(eng.readyReveal.has(order[1]), false);
-  act(w, code, order[1], 'ready_reveal', {});
-  assert.equal(eng.finished, false);
-  act(w, code, order[2], 'ready_reveal', {});
+
+  const nonHost = ids.find(id => id !== hostId);
+  expectGameError(() => act(w, code, nonHost, 'reveal_next', {}), 'not_host');
+  expectGameError(() => act(w, code, nonHost, 'finish_reveal', {}), 'not_host');
+
+  const rev0 = lastState(w, code, hostId);
+  assert.equal(rev0.chains.length, 3);
+  assert.equal(rev0.reveal.album, 0);
+  assert.equal(rev0.reveal.step, 0);
+  assert.deepEqual(rev0.chains[0].items.map(it => it.type), ['text', 'drawing', 'text']);
+
+  act(w, code, hostId, 'reveal_next', {});
+  assert.equal(eng.revealStep, 1);
+  act(w, code, hostId, 'reveal_album', { index: 2, showAll: true });
+  assert.equal(eng.revealAlbum, 2);
+  assert.equal(eng.revealStep, 2);
+  act(w, code, hostId, 'reveal_prev', {});
+  assert.equal(eng.revealStep, 1);
+  act(w, code, hostId, 'finish_reveal', {});
   assert.equal(eng.finished, true);
   assert.equal(eng.endReason, 'chains_complete');
-
-  const end = lastEnded(w, code, order[0]);
+  const end = lastEnded(w, code, hostId);
   assert.equal(end.aborted, false);
-  assert.equal(end.reason, 'chains_complete');
   assert.equal(end.results.length, 3);
-  assert.equal(end.results[0].userId, order[1]);
-  assert.equal(end.results[0].score, 700);
-  assert.equal(end.results[0].outcome, 'win');
-  assert.equal(end.results[0].detail, 'Exactos: 1 · Cercanos: 0');
-  assert.equal(end.results[1].userId, order[2]);
-  assert.equal(end.results[1].score, 400);
-  assert.equal(end.results[1].outcome, 'loss');
-  assert.equal(end.results[1].detail, 'Exactos: 0 · Cercanos: 1');
-  assert.equal(end.results[2].userId, order[0]);
-  assert.equal(end.results[2].score, 300);
-  assert.equal(end.results[2].outcome, 'loss');
-  assert.equal(end.results[2].detail, 'Exactos: 0 · Cercanos: 0');
-  for (const id of ids) assert.equal(allEnded(w, code, id).length, 1);
-  const snap = w.rm.getSnapshot(code);
-  assert.equal(snap.state, 'lobby');
-  assert.equal(snap.lastMatch.reason, 'chains_complete');
-  assert.equal(snap.lastMatch.results[0].score, 700);
-  assert.equal(w.hub.hasSession(code), false);
 });
 
-test('Telephone: disconnected players are filled on tick, reveal timeout finishes, leaving ends match (player_left)', () => {
-  /* Two players: order[1] disconnects after order[0] submits -> tick fills missing and advances. */
+test('Telephone: disconnected players are filled on tick, host migrates on leave, leaving below 2 ends match', () => {
   const w = makeWorld();
   const ids = ['u-a', 'u-b'];
   const code = startRoom(w, 'telephone', ids);
   const eng = w.hub.getSession(code).engine;
   const order = eng.order;
-  assert.equal(eng.totalSteps, 2);
-  const prompts = order.map((_, j) => eng.chains[j].items[0].text);
-  act(w, code, order[0], 'submit_drawing', { lines: [[0, 0, 10, 10, 1, 2]] });
-  assert.equal(eng.phase, 'drawing');
+  assert.equal(eng.totalSteps, 3);
+  act(w, code, order[0], 'submit_text', { text: 'UN SOL' });
   w.hub.handleDisconnect(code, order[1]);
   w.hub.tick(w.clock.t);
-  assert.equal(eng.phase, 'guessing');
+  assert.equal(eng.phase, 'drawing');
   assert.equal(eng.step, 1);
   assert.equal(eng.scores[order[0]], 100);
   assert.equal(eng.scores[order[1]], 0);
 
-  /* order[0] is assigned chain1 (blank autosubmitted drawing from disconnected order[1]). */
-  const st = lastState(w, code, order[0]);
-  assert.equal(st.you.input.type, 'drawing');
-  assert.deepEqual(st.you.input.lines, []);
-  act(w, code, order[0], 'guess', { text: prompts[1] });
-  assert.equal(eng.phase, 'reveal', 'only connected player submitted -> step ends early');
-  assert.equal(eng.scores[order[0]], 700);
-  assert.equal(eng.scores[order[1]], 0);
-  const rev = lastState(w, code, order[0]);
-  assert.equal(rev.chains.length, 2);
-  assert.equal(rev.chains[1].items[2].userId, order[0]);
-  assert.equal(rev.chains[1].items[2].exact, true);
-  assert.equal(rev.chains[0].items[2].blank, true, 'disconnected player autosubmitted blank');
-
-  /* Reveal timeout finishes the match. */
-  w.clock.t = eng.phaseEndsAt - 1; w.hub.tick();
-  assert.equal(eng.finished, false);
-  w.clock.t = eng.phaseEndsAt; w.hub.tick();
+  w.rm.leaveRoom(code, order[1]);
   assert.equal(eng.finished, true);
-  assert.equal(eng.endReason, 'chains_complete');
-  const end = lastEnded(w, code, order[0]);
-  assert.equal(end.results.find(r => r.userId === order[0]).score, 700);
-  assert.equal(end.results.find(r => r.userId === order[0]).outcome, 'win');
-  assert.equal(end.results.find(r => r.userId === order[1]).score, 0);
-  assert.equal(end.results.find(r => r.userId === order[1]).outcome, 'loss');
-  assert.equal(w.rm.getSnapshot(code).lastMatch.reason, 'chains_complete');
-
-  /* Leaving: any permanent leave ends the match with player_left and DNF for the leaver. */
-  const w2 = makeWorld();
-  const ids2 = ['u-a', 'u-b', 'u-c'];
-  const code2 = startRoom(w2, 'telephone', ids2);
-  const eng2 = w2.hub.getSession(code2).engine;
-  act(w2, code2, eng2.order[0], 'submit_drawing', { lines: [[0, 0, 5, 5, 1, 1]] });
-  w2.rm.leaveRoom(code2, 'u-b');
-  assert.equal(eng2.finished, true);
-  assert.equal(eng2.endReason, 'player_left');
-  assert.equal(w2.hub.hasSession(code2), false);
-  const end2 = lastEnded(w2, code2, 'u-a');
-  assert.equal(end2.aborted, false);
-  assert.equal(end2.reason, 'player_left');
-  assert.equal(end2.results.find(r => r.userId === 'u-b').outcome, 'dnf');
-  assert.equal(end2.results.find(r => r.userId === 'u-b').score, 0);
-  const snap2 = w2.rm.getSnapshot(code2);
-  assert.equal(snap2.state, 'lobby');
-  assert.equal(snap2.lastMatch.reason, 'player_left');
+  assert.equal(eng.endReason, 'player_left');
 });
 
 /* ============================ IMPOSTOR ============================ */

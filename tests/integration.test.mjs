@@ -547,3 +547,24 @@ test('realtime: per-socket rate limit rejects bursts with rate_limited', async (
   }
   assert.ok(limited > 0, 'burst of 80 events must hit the 60-token bucket');
 });
+
+test('realtime: PATCH /api/profile updates active Socket.IO room snapshot immediately', async () => {
+  const a = await newGuest('RENAME');
+  const b = await newGuest('WATCH');
+  const [sa, sb] = await Promise.all([connect(a.cookie), connect(b.cookie)]);
+  const created = await emitAck(sa, 'room:create', { isPublic: false, gameId: 'connect4', maxPlayers: 2 });
+  assert.equal(created.ok, true);
+  const code = created.room.code;
+  const joined = await emitAck(sb, 'room:join', { code });
+  assert.equal(joined.ok, true);
+
+  const nextName = uname('NUEVO');
+  const updPromise = waitForState(sb, s => s.code === code && s.players.some(p => p.userId === a.user.id && p.name === nextName), 3000, 'renamed room:state');
+  const patchRes = await api(ctx.base, 'PATCH', '/api/profile', { cookie: a.cookie, body: { name: nextName } });
+  assert.equal(patchRes.status, 200, patchRes.text);
+  assert.equal(patchRes.json.user.name, nextName);
+
+  const updatedRoom = await updPromise;
+  const hostInRoom = updatedRoom.players.find(p => p.userId === a.user.id);
+  assert.equal(hostInRoom.name, nextName);
+});

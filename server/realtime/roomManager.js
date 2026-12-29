@@ -29,8 +29,99 @@ function normalizeUser(user) {
     id: String(user.id),
     name: USERNAME_RE.test(name) ? name : 'JUGADOR',
     avatar: validAvatar(user.avatar) ? user.avatar : 'robot',
-    equipped: Object.fromEntries(['palette', 'expression', 'accessory', 'frame', 'outfit', 'hat', 'hair', 'style', 'face', 'extra'].filter(k => typeof user.equipped?.[k] === 'string').map(k => [k, user.equipped[k]])),
+    equipped: Object.fromEntries(['palette', 'expression', 'accessory', 'frame', 'banner', 'title', 'nameStyle', 'outfit', 'hat', 'hair', 'style', 'face', 'extra'].filter(k => typeof user.equipped?.[k] === 'string').map(k => [k, user.equipped[k]])),
     isGuest: !!user.isGuest
+  };
+}
+
+const TELEPHONE_MODES = ['normal', 'imitation', 'animation', 'icebreaker', 'exquisite', 'complement', 'masterpiece', 'story', 'missing'];
+const TELEPHONE_SPEEDS = ['fast', 'normal', 'slow', 'unlimited'];
+const HIDE_TIMES = [20, 25, 30];
+const SEEK_TIMES = [120, 150, 180];
+const PUZZLE_PIECES = [12, 24, 48, 100, 200, 300, 500];
+const PUZZLE_IMG_ID_RE = /^[a-z0-9_-]{2,40}$/;
+const PUZZLE_DATAURL_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_PUZZLE_CUSTOM_LEN = 400000;
+const KART_TRACKS = ['forest', 'cyber', 'desert', 'sky'];
+const KART_MODES = ['standard', 'neon'];
+const KART_LAPS = [2, 3, 5];
+const KART_VEHICLES_BY_MODE = {
+  standard: ['turbo_bolt', 'apex_gt', 'drift_fox', 'titan_4x4'],
+  neon: ['hyper_pulse', 'void_glider']
+};
+const SOCCER_STADIUMS = ['arena', 'neon', 'tropical', 'sky'];
+const SOCCER_STADIUM_ALIASES = {
+  pixel_arena: 'arena',
+  neon_stadium: 'neon',
+  tropical_field: 'tropical',
+  sky_dome: 'sky'
+};
+const SOCCER_FORMATS = ['1v1', '2v2'];
+const SOCCER_DURATIONS = [120, 180, 300];
+
+function normalizeSoccerTeam(raw) {
+  if (raw === 0 || raw === '0') return 'A';
+  if (raw === 1 || raw === '1') return 'B';
+  if (typeof raw !== 'string') return null;
+  const clean = raw.trim().toLowerCase();
+  if (clean === 'a' || clean === 'blue' || clean === 'azul') return 'A';
+  if (clean === 'b' || clean === 'red' || clean === 'rojo') return 'B';
+  return null;
+}
+
+function normalizeKartVehicle(vehicleId, kartMode) {
+  const mode = kartMode === 'neon' ? 'neon' : 'standard';
+  const allowed = KART_VEHICLES_BY_MODE[mode];
+  const clean = typeof vehicleId === 'string' ? vehicleId.trim().toLowerCase() : '';
+  return allowed.includes(clean) ? clean : allowed[0];
+}
+
+function sanitizeGameOptions(raw) {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const stopMode = (src.stopMode === 'random' || src.stopMode === 'chaos') ? 'random' : 'classic';
+  const telephoneMode = TELEPHONE_MODES.includes(src.telephoneMode) ? src.telephoneMode : 'normal';
+  const telephoneSpeed = TELEPHONE_SPEEDS.includes(src.telephoneSpeed) ? src.telephoneSpeed : 'normal';
+  const rawRounds = Math.floor(Number(src.telephoneRounds));
+  const telephoneRounds = (Number.isFinite(rawRounds) && rawRounds >= 3 && rawRounds <= 6) ? rawRounds : 0;
+  const rawHide = Math.floor(Number(src.hideTimeSec));
+  const hideTimeSec = HIDE_TIMES.includes(rawHide) ? rawHide : 25;
+  const rawSeek = Math.floor(Number(src.seekTimeSec));
+  const seekTimeSec = SEEK_TIMES.includes(rawSeek) ? rawSeek : 150;
+  const rawLw = Math.floor(Number(src.luminaWorld));
+  const luminaWorld = Number.isFinite(rawLw) ? Math.max(1, Math.min(5, rawLw)) : 1;
+  const rawLl = Math.floor(Number(src.luminaLevel));
+  const luminaLevel = Number.isFinite(rawLl) ? Math.max(1, Math.min(4, rawLl)) : 1;
+  const rawMl = Math.floor(Number(src.marioLevel));
+  const marioLevel = Number.isFinite(rawMl) ? Math.max(1, Math.min(4, rawMl)) : 1;
+  const puzzleMode = src.puzzleMode === 'competitive' ? 'competitive' : 'coop';
+  const rawPz = Math.floor(Number(src.puzzlePieces));
+  const puzzlePieces = PUZZLE_PIECES.includes(rawPz) ? rawPz : 24;
+  const rawImgId = typeof src.puzzleImageId === 'string' ? src.puzzleImageId.trim().toLowerCase() : '';
+  const puzzleImageId = PUZZLE_IMG_ID_RE.test(rawImgId) ? rawImgId : 'animales_fox';
+  const puzzleRotation = !!src.puzzleRotation;
+  const rawCustom = typeof src.puzzleCustomImage === 'string' ? src.puzzleCustomImage.trim() : '';
+  const puzzleCustomImage = (rawCustom && rawCustom.length <= MAX_PUZZLE_CUSTOM_LEN && PUZZLE_DATAURL_RE.test(rawCustom))
+    ? rawCustom
+    : null;
+  const rawKt = typeof src.kartTrack === 'string' ? src.kartTrack.trim().toLowerCase() : '';
+  const kartTrack = KART_TRACKS.includes(rawKt) ? rawKt : 'forest';
+  const rawKm = typeof src.kartMode === 'string' ? src.kartMode.trim().toLowerCase() : '';
+  const kartMode = KART_MODES.includes(rawKm) ? rawKm : 'standard';
+  const rawKl = Math.floor(Number(src.kartLaps));
+  const kartLaps = KART_LAPS.includes(rawKl) ? rawKl : 3;
+  const rawSs = typeof src.soccerStadium === 'string' ? src.soccerStadium.trim().toLowerCase() : '';
+  const mappedSs = SOCCER_STADIUM_ALIASES[rawSs] || rawSs;
+  const soccerStadium = SOCCER_STADIUMS.includes(mappedSs) ? mappedSs : 'arena';
+  const rawSf = typeof src.soccerFormat === 'string' ? src.soccerFormat.trim().toLowerCase() : '';
+  const soccerFormat = SOCCER_FORMATS.includes(rawSf) ? rawSf : '1v1';
+  const rawSd = Math.floor(Number(src.soccerDuration));
+  const soccerDuration = SOCCER_DURATIONS.includes(rawSd) ? rawSd : 180;
+  return {
+    stopMode, telephoneMode, telephoneSpeed, telephoneRounds,
+    hideTimeSec, seekTimeSec, luminaWorld, luminaLevel, marioLevel,
+    puzzleMode, puzzlePieces, puzzleImageId, puzzleRotation, puzzleCustomImage,
+    kartTrack, kartMode, kartLaps,
+    soccerStadium, soccerFormat, soccerDuration
   };
 }
 
@@ -125,7 +216,7 @@ class RoomManager extends EventEmitter {
     return token;
   }
 
-  _makePlayer(user, socketId, seq) {
+  _makePlayer(user, socketId, seq, kartMode, soccerTeam) {
     const t = this.now();
     return {
       userId: user.id,
@@ -133,6 +224,8 @@ class RoomManager extends EventEmitter {
       avatar: user.avatar,
       equipped: user.equipped,
       isGuest: user.isGuest,
+      kartVehicle: normalizeKartVehicle(null, kartMode),
+      soccerTeam: soccerTeam === 'B' ? 'B' : 'A',
       ready: false,
       connected: true,
       socketId: socketId || null,
@@ -142,6 +235,16 @@ class RoomManager extends EventEmitter {
       disconnectedAt: null,
       _graceTimer: null
     };
+  }
+
+  _pickBalancedTeam(room) {
+    let countA = 0;
+    let countB = 0;
+    for (const p of room.players.values()) {
+      if (p.soccerTeam === 'B') countB++;
+      else countA++;
+    }
+    return countA <= countB ? 'A' : 'B';
   }
 
   _notifyLobby(room) {
@@ -317,11 +420,18 @@ class RoomManager extends EventEmitter {
     }
     if (!code) throw new RoomError('room_code_exhausted', 'No se pudo generar un código de sala');
 
+    const gameOptions = sanitizeGameOptions(opts.gameOptions);
+    if (gameId === 'pixelsoccer' && !(opts.gameOptions && typeof opts.gameOptions === 'object' && opts.gameOptions.soccerFormat)) {
+      gameOptions.soccerFormat = capacity >= 4 ? '2v2' : '1v1';
+    }
+    if (isPublic) gameOptions.puzzleCustomImage = null;
+
     const t = this.now();
     const room = {
       code,
       isPublic,
       gameId,
+      gameOptions,
       hostId: u.id,
       state: 'lobby',
       maxPlayers: capacity,
@@ -333,9 +443,10 @@ class RoomManager extends EventEmitter {
       match: null,
       lastMatch: null,
       matchCount: 0,
+      chat: [],
       version: 0
     };
-    const player = this._makePlayer(u, opts.socketId, ++this._joinSeq);
+    const player = this._makePlayer(u, opts.socketId, ++this._joinSeq, gameOptions.kartMode, 'A');
     const token = this._issueToken(room, player);
     room.players.set(u.id, player);
     this._rooms.set(code, room);
@@ -372,7 +483,7 @@ class RoomManager extends EventEmitter {
     if (room.state !== 'lobby') throw new RoomError('match_in_progress', 'La partida ya comenzó; espera a la próxima');
     if (room.players.size >= this._maxPlayersForRoom(room)) throw new RoomError('room_full', 'La sala está llena');
 
-    const player = this._makePlayer(u, socketId, ++this._joinSeq);
+    const player = this._makePlayer(u, socketId, ++this._joinSeq, room.gameOptions && room.gameOptions.kartMode, this._pickBalancedTeam(room));
     const token = this._issueToken(room, player);
     room.players.set(u.id, player);
     this._bump(room);
@@ -457,6 +568,135 @@ class RoomManager extends EventEmitter {
     return this.getSnapshot(room.code);
   }
 
+  setGameOptions(code, userId, options) {
+    const room = this._mustRoom(code);
+    this._mustHost(room, userId);
+    this._requireLobby(room);
+    const prev = room.gameOptions || sanitizeGameOptions({});
+    const next = sanitizeGameOptions({ ...prev, ...(options || {}) });
+    if (room.isPublic) next.puzzleCustomImage = null;
+    const changed = prev.stopMode !== next.stopMode
+      || prev.telephoneMode !== next.telephoneMode
+      || prev.telephoneSpeed !== next.telephoneSpeed
+      || prev.telephoneRounds !== next.telephoneRounds
+      || prev.hideTimeSec !== next.hideTimeSec
+      || prev.seekTimeSec !== next.seekTimeSec
+      || prev.luminaWorld !== next.luminaWorld
+      || prev.luminaLevel !== next.luminaLevel
+      || prev.marioLevel !== next.marioLevel
+      || prev.puzzleMode !== next.puzzleMode
+      || prev.puzzlePieces !== next.puzzlePieces
+      || prev.puzzleImageId !== next.puzzleImageId
+      || prev.puzzleRotation !== next.puzzleRotation
+      || prev.puzzleCustomImage !== next.puzzleCustomImage
+      || prev.kartTrack !== next.kartTrack
+      || prev.kartMode !== next.kartMode
+      || prev.kartLaps !== next.kartLaps
+      || prev.soccerStadium !== next.soccerStadium
+      || prev.soccerFormat !== next.soccerFormat
+      || prev.soccerDuration !== next.soccerDuration;
+    if (changed) {
+      room.gameOptions = next;
+      if (prev.kartMode !== next.kartMode) {
+        for (const p of room.players.values()) {
+          p.kartVehicle = normalizeKartVehicle(p.kartVehicle, next.kartMode);
+        }
+      }
+      this._bump(room);
+      this._emit('room:update', room.code, this.getSnapshot(room.code));
+    }
+    return this.getSnapshot(room.code);
+  }
+
+  setPlayerVehicle(code, userId, vehicleId) {
+    const room = this._mustRoom(code);
+    const player = this._mustPlayer(room, userId);
+    this._requireLobby(room);
+    const mode = (room.gameOptions && room.gameOptions.kartMode === 'neon') ? 'neon' : 'standard';
+    const allowed = KART_VEHICLES_BY_MODE[mode];
+    const clean = typeof vehicleId === 'string' ? vehicleId.trim().toLowerCase() : '';
+    if (!allowed.includes(clean)) {
+      throw new RoomError('invalid_vehicle', 'Vehículo no compatible con el modo actual');
+    }
+    if (player.kartVehicle !== clean) {
+      player.kartVehicle = clean;
+      this._bump(room);
+      this._emit('room:update', room.code, this.getSnapshot(room.code));
+    }
+    return this.getSnapshot(room.code);
+  }
+
+  setPlayerTeam(code, userId, team) {
+    const room = this._mustRoom(code);
+    const player = this._mustPlayer(room, userId);
+    this._requireLobby(room);
+    const clean = normalizeSoccerTeam(team);
+    if (!clean) {
+      throw new RoomError('invalid_team', 'Equipo no válido (elige Azul o Rojo)');
+    }
+    if (player.soccerTeam !== clean) {
+      player.soccerTeam = clean;
+      this._bump(room);
+      this._emit('room:update', room.code, this.getSnapshot(room.code));
+    }
+    return this.getSnapshot(room.code);
+  }
+
+  balanceTeams(code, userId) {
+    const room = this._mustRoom(code);
+    this._mustHost(room, userId);
+    this._requireLobby(room);
+    const ordered = this._sortedPlayers(room);
+    let changed = false;
+    ordered.forEach((p, idx) => {
+      const next = idx % 2 === 0 ? 'A' : 'B';
+      if (p.soccerTeam !== next) {
+        p.soccerTeam = next;
+        changed = true;
+      }
+    });
+    if (changed) {
+      this._bump(room);
+      this._emit('room:update', room.code, this.getSnapshot(room.code));
+    }
+    return this.getSnapshot(room.code);
+  }
+
+  addChatMessage(code, userId, rawText, opts = {}) {
+    const room = this._mustRoom(code);
+    const player = this._mustPlayer(room, userId);
+    const text = String(rawText == null ? '' : rawText)
+      .replace(/[\u0000-\u001f\u007f]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 180);
+    if (!text) throw new RoomError('empty_message', 'Escribe un mensaje');
+    const msg = {
+      id: uuid(),
+      userId: player.userId,
+      name: player.name,
+      avatar: player.avatar,
+      text,
+      channel: opts && opts.channel === 'spectator' ? 'spectator' : 'all',
+      at: this.now()
+    };
+    if (!Array.isArray(room.chat)) room.chat = [];
+    room.chat.push(msg);
+    if (room.chat.length > 40) room.chat.splice(0, room.chat.length - 40);
+    this._touch(room);
+    return msg;
+  }
+
+  getChatHistory(code, opts = {}) {
+    const room = this._mustRoom(code);
+    const includeSpectator = !!(opts && opts.includeSpectator);
+    const list = Array.isArray(room.chat) ? room.chat : [];
+    return list
+      .filter(m => includeSpectator || m.channel !== 'spectator')
+      .slice(-30)
+      .map(m => ({ ...m }));
+  }
+
   setPublic(code, userId, isPublic) {
     const room = this._mustRoom(code);
     this._mustHost(room, userId);
@@ -464,6 +704,9 @@ class RoomManager extends EventEmitter {
     const next = !!isPublic;
     if (room.isPublic !== next) {
       room.isPublic = next;
+      if (next && room.gameOptions && room.gameOptions.puzzleCustomImage) {
+        room.gameOptions = { ...room.gameOptions, puzzleCustomImage: null };
+      }
       this._bump(room);
       this._emit('room:update', room.code, this.getSnapshot(room.code));
       this._emit('lobby:changed');
@@ -521,6 +764,7 @@ class RoomManager extends EventEmitter {
       code: room.code,
       isPublic: room.isPublic,
       gameId: room.gameId,
+      gameOptions: { ...(room.gameOptions || sanitizeGameOptions({})) },
       gameTitle: room.gameId ? ((meta && meta.title) || GAME_TITLES[room.gameId] || room.gameId) : null,
       hostId: room.hostId,
       state: room.state,
@@ -539,6 +783,8 @@ class RoomManager extends EventEmitter {
         avatar: p.avatar,
         equipped: p.equipped,
         isGuest: p.isGuest,
+        kartVehicle: p.kartVehicle || normalizeKartVehicle(null, room.gameOptions && room.gameOptions.kartMode),
+        soccerTeam: p.soccerTeam === 'B' ? 'B' : 'A',
         ready: p.ready,
         connected: p.connected,
         isHost: p.userId === room.hostId,
@@ -572,6 +818,26 @@ class RoomManager extends EventEmitter {
 
   getRoomCount() { return this._rooms.size; }
   hasRoom(code) { return !!this._getRoom(code); }
+  updatePlayerProfile(user) {
+    const u = normalizeUser(user);
+    let updated = 0;
+    for (const room of this._rooms.values()) {
+      const p = room.players.get(u.id);
+      if (!p) continue;
+      const eqChanged = JSON.stringify(p.equipped || {}) !== JSON.stringify(u.equipped || {});
+      const changed = p.name !== u.name || p.avatar !== u.avatar || p.isGuest !== u.isGuest || eqChanged;
+      if (!changed) continue;
+      p.name = u.name;
+      p.avatar = u.avatar;
+      p.equipped = u.equipped;
+      p.isGuest = u.isGuest;
+      this._bump(room);
+      this._emit('room:update', room.code, this.getSnapshot(room.code));
+      this._notifyLobby(room);
+      updated += 1;
+    }
+    return updated;
+  }
   isCurrentSocket(code, userId, socketId) {
     const room = this._getRoom(code);
     const p = room && room.players.get(String(userId));

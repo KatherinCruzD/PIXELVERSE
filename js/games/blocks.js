@@ -1,14 +1,21 @@
 /* PIXELVERSE — minigame: blocks (loaded on demand by PV.loadGame) */
 (function () {
   'use strict';
-  const ART = window.PV_ART, K = window.PV_GAMEKIT || {};
+  const K = window.PV_GAMEKIT || {};
   const GAMES = (window.PV_GAMES = window.PV_GAMES || {});
-  const rand = K.rand, clamp = K.clamp, setupCanvas = K.setupCanvas, pointer = K.pointer;
+  const setupCanvas = K.setupCanvas;
 
   GAMES.blocks = function (container, api) {
     api.hud({ score: true, lives: false, time: false, combo: false, status: true });
-    const W = 800, H = 500, COLS = 10, ROWS = 16, CELL = 30, OX = 250, OY = 10;
-    const { c, ctx } = setupCanvas(container, W, H);
+    const COLS = 10, ROWS = 16;
+
+    const isMobileView = () => typeof window !== 'undefined' && Number(window.innerWidth) > 0 && window.innerWidth < 768;
+    const calcLayout = mobile => mobile
+      ? { mobile: true, W: 384, H: 668, CELL: 36, OX: 12, OY: 80 }
+      : { mobile: false, W: 800, H: 500, CELL: 30, OX: 250, OY: 10 };
+
+    let layout = calcLayout(isMobileView());
+    const { c, ctx } = setupCanvas(container, layout.W, layout.H);
     const ac = new AbortController();
     const SHAPES = {
       I: { m: [[1, 1, 1, 1]], c: '#22e6ff' },
@@ -21,7 +28,7 @@
     };
     const TYPES = Object.keys(SHAPES);
     const FONT = '"Press Start 2P", "Courier New", monospace';
-    const bg = ctx.createLinearGradient(0, 0, W, H);
+    let bg = ctx.createLinearGradient(0, 0, layout.W, layout.H);
     bg.addColorStop(0, '#070a1c'); bg.addColorStop(1, '#04050f');
 
     /* 7-bag randomizer: every group of 7 pieces contains each tetromino once. */
@@ -39,6 +46,17 @@
     let heldType = null, holdUsed = false;
     let score = 0, lines = 0, level = 1, dropAcc = 0, elapsed = 0, ended = false, raf = 0, last = performance.now();
     let clearing = [], clearTimer = 0, dirty = true;
+
+    function applyLayout() {
+      const next = calcLayout(isMobileView());
+      if (next.mobile === layout.mobile) return;
+      layout = next;
+      if (c) { c.width = layout.W; c.height = layout.H; }
+      ctx.imageSmoothingEnabled = false;
+      bg = ctx.createLinearGradient(0, 0, layout.W, layout.H);
+      bg.addColorStop(0, '#070a1c'); bg.addColorStop(1, '#04050f');
+      dirty = true;
+    }
 
     function newPiece(type) {
       const s = SHAPES[type];
@@ -127,6 +145,7 @@
       holdUsed = true; dirty = true; api.beep('click');
     }
 
+    window.addEventListener('resize', applyLayout, { signal: ac.signal });
     window.addEventListener('keydown', e => {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyC', 'ShiftLeft'].includes(e.code)) {
         const t = e.target;
@@ -141,12 +160,48 @@
       else if (e.code === 'KeyC' || e.code === 'ShiftLeft') { if (!e.repeat) holdPiece(); }
     }, { signal: ac.signal });
 
+    /* Optional touch gestures on the canvas (swipe left/right/down, tap to rotate). */
+    let touchPtr = null, touchSX = 0, touchSY = 0, touchMoved = false, touchStepX = 0;
+    if (c && typeof c.addEventListener === 'function') {
+      c.addEventListener('pointerdown', e => {
+        if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+        touchPtr = e.pointerId;
+        touchSX = e.clientX; touchSY = e.clientY;
+        touchMoved = false; touchStepX = 0;
+      }, { signal: ac.signal });
+      c.addEventListener('pointermove', e => {
+        if (e.pointerId !== touchPtr) return;
+        const dx = e.clientX - touchSX;
+        const dy = e.clientY - touchSY;
+        const step = Math.trunc(dx / 28);
+        if (step !== touchStepX) {
+          const delta = step - touchStepX;
+          for (let i = 0; i < Math.abs(delta); i++) move(delta > 0 ? 1 : -1, 0);
+          touchStepX = step;
+          touchMoved = true;
+        }
+        if (dy > 58) {
+          hardDrop();
+          touchPtr = null;
+          touchMoved = true;
+        }
+      }, { signal: ac.signal });
+      const endTouch = e => {
+        if (e.pointerId !== touchPtr) return;
+        if (!touchMoved && Math.hypot(e.clientX - touchSX, e.clientY - touchSY) < 12) doRotate();
+        touchPtr = null;
+      };
+      c.addEventListener('pointerup', endTouch, { signal: ac.signal });
+      c.addEventListener('pointercancel', endTouch, { signal: ac.signal });
+    }
+
     function cellDraw(x, y, color, alpha) {
+      const { CELL, OX, OY } = layout;
       const X = OX + x * CELL, Y = OY + y * CELL;
       ctx.globalAlpha = alpha == null ? 1 : alpha;
       ctx.fillStyle = color;
       ctx.fillRect(X + 1, Y + 1, CELL - 2, CELL - 2);
-      ctx.fillStyle = 'rgba(255,255,255,.3)';
+      ctx.fillStyle = 'rgba(255,255,255,.32)';
       ctx.fillRect(X + 1, Y + 1, CELL - 2, 3); ctx.fillRect(X + 1, Y + 1, 3, CELL - 2);
       ctx.fillStyle = 'rgba(0,0,0,.32)';
       ctx.fillRect(X + 1, Y + CELL - 4, CELL - 2, 3); ctx.fillRect(X + CELL - 4, Y + 1, 3, CELL - 2);
@@ -154,31 +209,45 @@
     }
     function drawGhost() {
       if (!piece) return;
+      const { CELL, OX, OY } = layout;
       let d = 0;
       while (!collides(piece, 0, d + 1)) d++;
       ctx.save();
-      ctx.strokeStyle = piece.color; ctx.globalAlpha = 0.3; ctx.lineWidth = 2;
+      ctx.strokeStyle = piece.color; ctx.globalAlpha = 0.34; ctx.lineWidth = 2;
       piece.mat.forEach((row, y) => row.forEach((v, x) => {
         if (!v) return;
         ctx.strokeRect(OX + (piece.x + x) * CELL + 2, OY + (piece.y + y + d) * CELL + 2, CELL - 4, CELL - 4);
       }));
       ctx.restore();
     }
+    function drawMiniPiece(type, x, y, size) {
+      if (!type || !SHAPES[type]) return;
+      const s = SHAPES[type];
+      s.m.forEach((row, ry) => row.forEach((v, rx) => {
+        if (!v) return;
+        const X = x + rx * size, Y = y + ry * size;
+        ctx.fillStyle = s.c;
+        ctx.fillRect(X, Y, size - 2, size - 2);
+        ctx.fillStyle = 'rgba(255,255,255,.3)';
+        ctx.fillRect(X, Y, size - 2, 2);
+      }));
+    }
     function draw() {
+      const { W, H, CELL, OX, OY, mobile } = layout;
       ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-      // side grid decor
+      // subtle bg grid
       ctx.strokeStyle = 'rgba(34,230,255,.05)'; ctx.lineWidth = 1;
       ctx.beginPath();
       for (let x = 0; x < W; x += 40) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
       ctx.stroke();
+
       // board
       ctx.fillStyle = '#060814'; ctx.fillRect(OX, OY, COLS * CELL, ROWS * CELL);
-      ctx.strokeStyle = 'rgba(120,140,255,.14)';
+      ctx.strokeStyle = 'rgba(120,140,255,.16)';
       ctx.beginPath();
       for (let x = 0; x <= COLS; x++) { ctx.moveTo(OX + x * CELL, OY); ctx.lineTo(OX + x * CELL, OY + ROWS * CELL); }
       for (let y = 0; y <= ROWS; y++) { ctx.moveTo(OX, OY + y * CELL); ctx.lineTo(OX + COLS * CELL, OY + y * CELL); }
       ctx.stroke();
-      // lightweight layered border glow (no shadowBlur)
       ctx.strokeStyle = 'rgba(34,230,255,.22)'; ctx.lineWidth = 7;
       ctx.strokeRect(OX, OY, COLS * CELL, ROWS * CELL);
       ctx.strokeStyle = '#22e6ff'; ctx.lineWidth = 2;
@@ -196,39 +265,56 @@
         if (v) cellDraw(piece.x + x, piece.y + y, piece.color);
       }));
 
-      ctx.font = '10px ' + FONT; ctx.fillStyle = '#8b93c8';
-      ctx.fillText('RESERVA', 40, OY + 30);
-      if (heldType) {
-        const held = SHAPES[heldType];
-        held.m.forEach((row, y) => row.forEach((v, x) => {
-          if (v) { ctx.fillStyle = held.c; ctx.fillRect(40 + x * 22, OY + 50 + y * 22, 20, 20); }
-        }));
+      if (mobile) {
+        /* Compact top bar so the 10×16 board fills almost the full portrait screen */
+        ctx.fillStyle = 'rgba(6,8,20,.9)';
+        ctx.fillRect(12, 8, W - 24, 62);
+        ctx.strokeStyle = 'rgba(34,230,255,.45)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(12, 8, W - 24, 62);
+
+        ctx.font = '8px ' + FONT; ctx.fillStyle = '#8b93c8';
+        ctx.fillText('RESERVA', 22, 24);
+        if (heldType) drawMiniPiece(heldType, 26, 32, 14);
+        else ctx.fillText('—', 32, 50);
+
+        ctx.fillStyle = '#8b93c8';
+        ctx.fillText('NIVEL', 142, 24);
+        ctx.fillStyle = '#22e6ff'; ctx.font = '16px ' + FONT;
+        ctx.fillText(String(level), 148, 52);
+
+        ctx.fillStyle = '#8b93c8'; ctx.font = '8px ' + FONT;
+        ctx.fillText('LÍNEAS', 206, 24);
+        ctx.fillStyle = '#9dff3c'; ctx.font = '16px ' + FONT;
+        ctx.fillText(String(lines), 212, 52);
+
+        ctx.fillStyle = '#8b93c8'; ctx.font = '8px ' + FONT;
+        ctx.fillText('SIGUIENTE', 284, 24);
+        drawMiniPiece(nextType, 290, 32, 14);
+      } else {
+        ctx.font = '10px ' + FONT; ctx.fillStyle = '#8b93c8';
+        ctx.fillText('RESERVA', 40, OY + 30);
+        if (heldType) drawMiniPiece(heldType, 40, OY + 50, 22);
+        ctx.fillStyle = '#8b93c8'; ctx.font = '8px ' + FONT;
+        ctx.fillText(holdUsed ? 'EN USO' : 'C  RESERVAR', 40, OY + 170);
+
+        const SX = OX + COLS * CELL + 34;
+        ctx.fillStyle = 'rgba(120,140,255,.2)'; ctx.fillRect(SX - 18, OY, 1, ROWS * CELL);
+        ctx.font = '10px ' + FONT; ctx.fillStyle = '#8b93c8';
+        ctx.fillText('SIGUIENTE', SX, OY + 30);
+        drawMiniPiece(nextType, SX, OY + 50, 22);
+        ctx.fillStyle = '#8b93c8'; ctx.fillText('NIVEL', SX, OY + 190);
+        ctx.fillStyle = '#22e6ff'; ctx.font = '20px ' + FONT;
+        ctx.fillText(String(level), SX, OY + 220);
+        ctx.fillStyle = '#8b93c8'; ctx.font = '10px ' + FONT;
+        ctx.fillText('LÍNEAS', SX, OY + 280);
+        ctx.fillStyle = '#9dff3c'; ctx.font = '16px ' + FONT;
+        ctx.fillText(String(lines), SX, OY + 306);
+        ctx.fillStyle = 'rgba(120,140,255,.35)'; ctx.font = '8px ' + FONT;
+        ctx.fillText('← →  MOVER', SX, OY + 380);
+        ctx.fillText('↑  ROTAR', SX, OY + 400);
+        ctx.fillText('ESPACIO  DROP', SX, OY + 420);
       }
-      ctx.fillStyle = '#8b93c8'; ctx.font = '8px ' + FONT;
-      ctx.fillText(holdUsed ? 'EN USO' : 'C  RESERVAR', 40, OY + 170);
-      // side panel
-      const SX = OX + COLS * CELL + 34;
-      ctx.fillStyle = 'rgba(120,140,255,.2)'; ctx.fillRect(SX - 18, OY, 1, ROWS * CELL);
-      ctx.font = '10px ' + FONT; ctx.fillStyle = '#8b93c8';
-      ctx.fillText('SIGUIENTE', SX, OY + 30);
-      const ns = SHAPES[nextType];
-      ns.m.forEach((row, y) => row.forEach((v, x) => {
-        if (!v) return;
-        const X = SX + x * 22, Y = OY + 50 + y * 22;
-        ctx.fillStyle = ns.c; ctx.fillRect(X, Y, 20, 20);
-        ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(X, Y, 20, 2);
-      }));
-      ctx.fillStyle = '#8b93c8'; ctx.fillText('NIVEL', SX, OY + 190);
-      ctx.fillStyle = '#22e6ff'; ctx.font = '20px ' + FONT;
-      ctx.fillText(String(level), SX, OY + 220);
-      ctx.fillStyle = '#8b93c8'; ctx.font = '10px ' + FONT;
-      ctx.fillText('LÍNEAS', SX, OY + 280);
-      ctx.fillStyle = '#9dff3c'; ctx.font = '16px ' + FONT;
-      ctx.fillText(String(lines), SX, OY + 306);
-      ctx.fillStyle = 'rgba(120,140,255,.35)'; ctx.font = '8px ' + FONT;
-      ctx.fillText('← →  MOVER', SX, OY + 380);
-      ctx.fillText('↑  ROTAR', SX, OY + 400);
-      ctx.fillText('ESPACIO  DROP', SX, OY + 420);
     }
 
     function frame(now) {

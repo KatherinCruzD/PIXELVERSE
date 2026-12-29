@@ -132,53 +132,143 @@
     slate: ['#8D99C9', '#2AD4E8']
   };
 
+  function shadeHex(hex, percent) {
+    if (typeof hex !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(hex)) return hex;
+    const num = parseInt(hex.slice(1), 16);
+    const amt = Math.round(2.55 * percent);
+    const r = Math.max(0, Math.min(255, (num >> 16) + amt));
+    const g = Math.max(0, Math.min(255, ((num >> 8) & 255) + amt));
+    const b = Math.max(0, Math.min(255, (num & 255) + amt));
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+
+  function shortHash(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return 'pv' + h.toString(36);
+  }
+
   function avatarEyes(expr, eyeColor) {
+    const isLight = /^#[def]/i.test(eyeColor || '');
+    const iris = isLight ? '#67E8F9' : '#334155';
     if (expr === 'cool') {
-      return `<rect x="33" y="45" width="12" height="5" rx="2.5" fill="${eyeColor}"/>
-              <rect x="55" y="45" width="12" height="5" rx="2.5" fill="${eyeColor}"/>
-              <path d="M42 58 Q52 62 60 56" stroke="${eyeColor}" stroke-width="3.2" stroke-linecap="round" fill="none"/>`;
+      return `<rect x="32.5" y="44.5" width="13" height="5.5" rx="2.75" fill="${eyeColor}"/>
+              <rect x="54.5" y="44.5" width="13" height="5.5" rx="2.75" fill="${eyeColor}"/>
+              <path d="M35 46 L42 46 M57 46 L64 46" stroke="rgba(255,255,255,0.65)" stroke-width="1.2" stroke-linecap="round"/>
+              <path d="M42 58 Q52 62.5 60 56" stroke="${eyeColor}" stroke-width="3.2" stroke-linecap="round" fill="none"/>`;
     }
     if (expr === 'focus') {
-      return `<path d="M33 44 L45 48 L33 50 Z" fill="${eyeColor}"/>
-              <path d="M67 44 L55 48 L67 50 Z" fill="${eyeColor}"/>
+      return `<path d="M32.5 43.5 L45.5 48 L33 50.5 Z" fill="${eyeColor}"/>
+              <path d="M67.5 43.5 L54.5 48 L67 50.5 Z" fill="${eyeColor}"/>
+              <circle cx="37.5" cy="47.2" r="1.2" fill="#FFFFFF" opacity="0.85"/>
+              <circle cx="62.5" cy="47.2" r="1.2" fill="#FFFFFF" opacity="0.85"/>
               <path d="M44 59 H56" stroke="${eyeColor}" stroke-width="3" stroke-linecap="round"/>`;
     }
     if (expr === 'wow') {
-      return `<circle cx="39" cy="46" r="5" fill="${eyeColor}"/>
-              <circle cx="61" cy="46" r="5" fill="${eyeColor}"/>
-              <circle cx="37.5" cy="44.2" r="1.8" fill="#FFFFFF"/>
-              <circle cx="59.5" cy="44.2" r="1.8" fill="#FFFFFF"/>
-              <circle cx="50" cy="59" r="4" fill="${eyeColor}"/>`;
+      return `<ellipse cx="39" cy="46.5" rx="5.2" ry="5.6" fill="${eyeColor}"/>
+              <ellipse cx="61" cy="46.5" rx="5.2" ry="5.6" fill="${eyeColor}"/>
+              <ellipse cx="39" cy="47.8" rx="3" ry="2.6" fill="${iris}" opacity="0.45"/>
+              <ellipse cx="61" cy="47.8" rx="3" ry="2.6" fill="${iris}" opacity="0.45"/>
+              <circle cx="37.2" cy="44" r="1.9" fill="#FFFFFF"/>
+              <circle cx="59.2" cy="44" r="1.9" fill="#FFFFFF"/>
+              <circle cx="40.8" cy="48.8" r="0.9" fill="#FFFFFF" opacity="0.75"/>
+              <circle cx="62.8" cy="48.8" r="0.9" fill="#FFFFFF" opacity="0.75"/>
+              <ellipse cx="50" cy="59" rx="3.8" ry="4.2" fill="${eyeColor}"/>`;
     }
     // happy
-    return `<circle cx="39" cy="47" r="4.6" fill="${eyeColor}"/>
-            <circle cx="61" cy="47" r="4.6" fill="${eyeColor}"/>
-            <circle cx="37.5" cy="45.2" r="1.7" fill="#FFFFFF"/>
-            <circle cx="59.5" cy="45.2" r="1.7" fill="#FFFFFF"/>
-            <path d="M43 56.5 Q50 63 57 56.5" stroke="${eyeColor}" stroke-width="3.2" stroke-linecap="round" fill="none"/>`;
+    return `<ellipse cx="39" cy="46.8" rx="4.7" ry="5.1" fill="${eyeColor}"/>
+            <ellipse cx="61" cy="46.8" rx="4.7" ry="5.1" fill="${eyeColor}"/>
+            <ellipse cx="39" cy="48.3" rx="2.6" ry="1.9" fill="${iris}" opacity="0.42"/>
+            <ellipse cx="61" cy="48.3" rx="2.6" ry="1.9" fill="${iris}" opacity="0.42"/>
+            <circle cx="37.3" cy="44.7" r="1.8" fill="#FFFFFF"/>
+            <circle cx="59.3" cy="44.7" r="1.8" fill="#FFFFFF"/>
+            <circle cx="40.6" cy="48.9" r="0.85" fill="#FFFFFF" opacity="0.7"/>
+            <circle cx="62.6" cy="48.9" r="0.85" fill="#FFFFFF" opacity="0.7"/>
+            <path d="M42.8 56.4 Q50 63.2 57.2 56.4" stroke="${eyeColor}" stroke-width="3.2" stroke-linecap="round" fill="none"/>`;
   }
 
-  function avatarAccessory(acc) {
+  function avatarAccessory(acc, uid) {
+    const sh = uid ? ` filter="url(#${uid}_sh)"` : '';
+    const gGold = uid ? `url(#${uid}_gold)` : '#FFC857';
     if (acc === 'headphones') {
-      return `<path d="M23 47 C23 22 77 22 77 47" stroke="#F4F6FF" stroke-width="6" fill="none" stroke-linecap="round"/>
-              <rect x="17" y="42" width="12" height="22" rx="6" fill="#FF6B5B" stroke="#F4F6FF" stroke-width="2"/>
-              <rect x="71" y="42" width="12" height="22" rx="6" fill="#FF6B5B" stroke="#F4F6FF" stroke-width="2"/>`;
+      return `<g${sh}>
+        <path d="M22.5 47 C22.5 20.5 77.5 20.5 77.5 47" stroke="#E2E8F0" stroke-width="6.5" fill="none" stroke-linecap="round"/>
+        <path d="M24 44 C24 23 76 23 76 44" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.75"/>
+        <rect x="16" y="41" width="13" height="23" rx="6.5" fill="#FF4D5A" stroke="#F4F6FF" stroke-width="2.2"/>
+        <rect x="71" y="41" width="13" height="23" rx="6.5" fill="#FF4D5A" stroke="#F4F6FF" stroke-width="2.2"/>
+        <rect x="19" y="45" width="3.2" height="14" rx="1.6" fill="#FFB3B8" opacity="0.75"/>
+        <rect x="74" y="45" width="3.2" height="14" rx="1.6" fill="#FFB3B8" opacity="0.75"/>
+        <circle cx="22.5" cy="59" r="1.8" fill="#67E8F9"/>
+        <circle cx="77.5" cy="59" r="1.8" fill="#67E8F9"/>
+      </g>`;
     }
     if (acc === 'visor') {
-      return `<rect x="27" y="40" width="46" height="16" rx="8" fill="rgba(42,212,232,0.52)" stroke="#B8F7FF" stroke-width="2.5"/>
-              <path d="M34 45 L44 45" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" opacity="0.8"/>`;
+      return `<g${sh}>
+        <rect x="26" y="39" width="48" height="18" rx="9" fill="rgba(14,165,233,0.44)" stroke="#BAE6FD" stroke-width="2.5"/>
+        <path d="M31 44 Q50 40 69 44" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="0.72"/>
+        <path d="M33 48 L43 43 M58 53 L66 49" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" opacity="0.5"/>
+      </g>`;
     }
     if (acc === 'beret') {
-      return `<ellipse cx="48" cy="27" rx="28" ry="11" transform="rotate(-10 48 27)" fill="#FF6B9D" stroke="#FFD6E6" stroke-width="2"/>
-              <circle cx="43" cy="15" r="4" fill="#FFC857"/>`;
+      return `<g${sh}>
+        <ellipse cx="48" cy="27.5" rx="28.5" ry="11.5" transform="rotate(-10 48 27.5)" fill="#EC4899" stroke="#FCE7F3" stroke-width="2.2"/>
+        <path d="M26 28 Q48 16 71 22" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="43" cy="14.5" r="4.2" fill="${gGold}" stroke="#FFFBEB" stroke-width="1.2"/>
+      </g>`;
     }
     if (acc === 'halo') {
-      return `<ellipse cx="50" cy="15" rx="22" ry="5.5" fill="none" stroke="#FFE066" stroke-width="3.5" opacity="0.95"/>`;
+      return `<g${sh}>
+        <ellipse cx="50" cy="14.5" rx="23" ry="6" fill="none" stroke="${gGold}" stroke-width="4.2" opacity="0.98"/>
+        <ellipse cx="50" cy="13.8" rx="20" ry="4.5" fill="none" stroke="#FFFBEB" stroke-width="1.4" opacity="0.85"/>
+      </g>`;
     }
     if (acc === 'crown') {
-      return `<path d="M31 28 L33 13 L43 21 L50 9 L57 21 L67 13 L69 28 Z" fill="#FFC857" stroke="#FFF4BE" stroke-width="2" stroke-linejoin="round"/>`;
+      return `<g${sh}>
+        <path d="M30 28.5 L32.5 12 L42.5 21 L50 7.5 L57.5 21 L67.5 12 L70 28.5 Z" fill="${gGold}" stroke="#FFF7C2" stroke-width="2" stroke-linejoin="round"/>
+        <rect x="31" y="24" width="38" height="4.5" rx="2" fill="rgba(161,98,7,0.42)"/>
+        <circle cx="50" cy="17.5" r="2.6" fill="#00E5FF" stroke="#FFFFFF" stroke-width="0.9"/>
+        <circle cx="38" cy="23.5" r="1.8" fill="#FF5E9C"/>
+        <circle cx="62" cy="23.5" r="1.8" fill="#4ADE80"/>
+      </g>`;
     }
     return '';
+  }
+
+  function enhanceWardrobeLayer(category, item, uid, c1, c2) {
+    if (!item || !item.svg) return '';
+    const gradMap = {
+      outfits: `${uid}_out`,
+      hats: `${uid}_hat`,
+      hair: `${uid}_hair`,
+      extras: `${uid}_ext`,
+      faces: `${uid}_sec`
+    };
+    const pFill = gradMap[category] ? `url(#${gradMap[category]})` : c1;
+    const sFill = `url(#${uid}_sec)`;
+    let svg = item.svg
+      .replaceAll('fill="{{p}}"', `fill="${pFill}"`)
+      .replaceAll('fill="{{s}}"', `fill="${sFill}"`)
+      .replaceAll('{{p}}', c1)
+      .replaceAll('{{s}}', c2);
+
+    const isHigh = item.rarity === 'epico' || item.rarity === 'legendario';
+    let finish = '';
+    if (category === 'faces') {
+      finish = `<ellipse cx="40" cy="41.5" rx="8" ry="2.2" fill="rgba(255,255,255,0.22)"/>`;
+    } else if (category === 'hats' || category === 'hair') {
+      finish = `<path d="M31 24 Q49 14 67 24" fill="none" stroke="rgba(255,255,255,0.34)" stroke-width="2.1" stroke-linecap="round"/>`;
+    } else if (category === 'outfits') {
+      finish = `<path d="M30 74 Q50 69 70 74" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-linecap="round"/>`;
+    }
+    if (isHigh) {
+      const sparkCol = item.rarity === 'legendario' ? '#FEF08A' : '#E9D5FF';
+      finish += `<path d="M78 24 l1.5 4.2 4.2 1.5 -4.2 1.5 -1.5 4.2 -1.5 -4.2 -4.2 -1.5 4.2 -1.5 Z" fill="${sparkCol}" opacity="0.9"/>`;
+    }
+    const filterAttr = category === 'faces' ? '' : ` filter="url(#${uid}_sh)"`;
+    return `<g${filterAttr}>${svg}${finish}</g>`;
   }
 
   function avatarCharacterSVG(opts) {
@@ -195,74 +285,131 @@
     if (cached) return cached;
 
     const [c1, c2] = style ? [style.primary, style.secondary] : (AVATAR_PALETTES[palId] || AVATAR_PALETTES.astral);
-    const layer = (category, id) => (find(category, id)?.svg || '').replaceAll('{{p}}', c1).replaceAll('{{s}}', c2);
+    const c1L = shadeHex(c1, 22), c1D = shadeHex(c1, -24);
+    const c2L = shadeHex(c2, 20), c2D = shadeHex(c2, -26);
+    const uid = shortHash(key);
+    const layer = (category, id) => enhanceWardrobeLayer(category, find(category, id), uid, c1, c2);
     const pattern = !style ? '' : style.pattern === 1
-      ? `<path d="M34 78 L44 91 M43 76 L53 91 M52 76 L62 91 M61 76 L71 90" fill="none" stroke="${c2}" stroke-width="2.5" opacity=".8"/>`
+      ? `<path d="M34 78 L44 91 M43 76 L53 91 M52 76 L62 91 M61 76 L71 90" fill="none" stroke="${c2}" stroke-width="2.5" opacity=".82"/>`
       : style.pattern === 2
         ? `<path d="M36 82 L40 78 L44 82 L40 86 Z M46 86 L50 82 L54 86 L50 90 Z M56 82 L60 78 L64 82 L60 86 Z" fill="${c2}"/>`
         : `<path d="M35 82 Q50 90 65 82" fill="none" stroke="${c2}" stroke-width="2.5"/>`;
-    const gid = 'avG' + palId + type + (style ? style.id : '');
+    const gid = uid + '_b';
     let body = '';
     let eyes = avatarEyes(expr, '#F4F6FF');
 
     if (type === 'robot') {
       body = `<line x1="50" y1="14" x2="50" y2="27" stroke="${c2}" stroke-width="4" stroke-linecap="round"/>
-              <circle cx="50" cy="12" r="5" fill="#FFC857"/>
-              <rect x="24" y="27" width="52" height="44" rx="16" fill="url(#${gid})" stroke="rgba(255,255,255,0.45)" stroke-width="2.5"/>
-              <rect x="30" y="36" width="40" height="28" rx="10" fill="#10152B"/>
-              <rect x="32" y="71" width="36" height="17" rx="8" fill="${c2}"/>`;
+              <circle cx="50" cy="12" r="5" fill="url(#${uid}_gold)" stroke="#FFF7C2" stroke-width="1"/>
+              <rect x="24" y="27" width="52" height="44" rx="16" fill="url(#${gid})" stroke="rgba(255,255,255,0.52)" stroke-width="2.4" filter="url(#${uid}_sh)"/>
+              <path d="M32 30 H68" stroke="rgba(255,255,255,0.45)" stroke-width="2.5" stroke-linecap="round"/>
+              <rect x="30" y="36" width="40" height="28" rx="10" fill="#0B1124" stroke="rgba(148,163,184,0.35)" stroke-width="1.2"/>
+              <ellipse cx="40" cy="40.5" rx="8" ry="2.5" fill="rgba(255,255,255,0.22)"/>
+              <rect x="32" y="71" width="36" height="17" rx="8" fill="url(#${uid}_sec)" stroke="rgba(255,255,255,0.26)" stroke-width="1.4"/>`;
     } else if (type === 'ninja') {
-      body = `<circle cx="50" cy="50" r="27" fill="#1C233F" stroke="${c2}" stroke-width="2.5"/>
-              <path d="M23 44 Q50 32 77 44 L77 56 Q50 64 23 56 Z" fill="#0B0E1A"/>
+      body = `<circle cx="50" cy="50" r="27" fill="#18203B" stroke="${c2}" stroke-width="2.4" filter="url(#${uid}_sh)"/>
+              <path d="M23 44 Q50 32 77 44 L77 56 Q50 64 23 56 Z" fill="#070B16"/>
               <path d="M24 34 Q50 28 76 34 L76 41 Q50 35 24 41 Z" fill="url(#${gid})"/>
-              <path d="M74 36 L88 28 L85 40 Z" fill="${c2}"/>
-              <rect x="30" y="72" width="40" height="16" rx="8" fill="#1C233F" stroke="${c1}" stroke-width="2"/>`;
+              <path d="M28 34 Q50 29.5 72 34" fill="none" stroke="rgba(255,255,255,0.38)" stroke-width="1.6"/>
+              <path d="M74 36 L89 27 L85 41 Z" fill="url(#${uid}_sec)"/>
+              <rect x="30" y="72" width="40" height="16" rx="8" fill="#18203B" stroke="${c1}" stroke-width="2"/>`;
     } else if (type === 'knight') {
-      body = `<path d="M50 18 C32 18 24 32 24 52 V74 H76 V52 C76 32 68 18 50 18 Z" fill="url(#${gid})" stroke="#F4F6FF" stroke-width="2.5"/>
-              <rect x="29" y="38" width="42" height="24" rx="9" fill="#12162E"/>
-              <path d="M50 18 L50 30" stroke="#FFC857" stroke-width="5" stroke-linecap="round"/>
-              <rect x="30" y="73" width="40" height="15" rx="7" fill="${c2}"/>`;
+      body = `<path d="M50 18 C32 18 24 32 24 52 V74 H76 V52 C76 32 68 18 50 18 Z" fill="url(#${gid})" stroke="#F4F6FF" stroke-width="2.4" filter="url(#${uid}_sh)"/>
+              <path d="M31 36 Q50 22 69 36" fill="none" stroke="rgba(255,255,255,0.38)" stroke-width="2.2" stroke-linecap="round"/>
+              <rect x="29" y="38" width="42" height="24" rx="9" fill="#0D1226" stroke="rgba(255,255,255,0.22)" stroke-width="1.2"/>
+              <path d="M50 18 L50 31" stroke="url(#${uid}_gold)" stroke-width="5" stroke-linecap="round"/>
+              <rect x="30" y="73" width="40" height="15" rx="7" fill="url(#${uid}_sec)"/>`;
     } else if (type === 'fox') {
       body = `<polygon points="24,42 29,14 48,30" fill="${c1}" stroke="#FFE8DC" stroke-width="2" stroke-linejoin="round"/>
               <polygon points="76,42 71,14 52,30" fill="${c1}" stroke="#FFE8DC" stroke-width="2" stroke-linejoin="round"/>
-              <ellipse cx="50" cy="52" rx="28" ry="25" fill="url(#${gid})" stroke="rgba(255,255,255,0.42)" stroke-width="2"/>
-              <path d="M26 55 Q50 77 74 55 Q62 76 50 77 Q38 76 26 55 Z" fill="#F6F2EA"/>
-              <circle cx="50" cy="56" r="3.4" fill="#1A1E2E"/>`;
+              <polygon points="29,37 32,21 42,31" fill="${c1L}" opacity="0.55"/>
+              <polygon points="71,37 68,21 58,31" fill="${c1L}" opacity="0.55"/>
+              <ellipse cx="50" cy="52" rx="28" ry="25" fill="url(#${gid})" stroke="rgba(255,255,255,0.46)" stroke-width="2" filter="url(#${uid}_sh)"/>
+              <path d="M26 55 Q50 77 74 55 Q62 76 50 77 Q38 76 26 55 Z" fill="#F8F4EC"/>
+              <circle cx="50" cy="56" r="3.4" fill="#1A1E2E"/>
+              <circle cx="49" cy="55" r="1.1" fill="#FFFFFF" opacity="0.65"/>`;
       eyes = avatarEyes(expr, '#1A1E2E');
     } else if (type === 'ghost') {
-      body = `<path d="M24 52 C24 27 36 20 50 20 C64 20 76 27 76 52 V79 L67 72 L58 80 L50 72 L42 80 L33 72 L24 79 Z" fill="url(#${gid})" stroke="rgba(255,255,255,0.5)" stroke-width="2.5" stroke-linejoin="round"/>`;
+      body = `<path d="M24 52 C24 27 36 20 50 20 C64 20 76 27 76 52 V79 L67 72 L58 80 L50 72 L42 80 L33 72 L24 79 Z" fill="url(#${gid})" stroke="rgba(255,255,255,0.58)" stroke-width="2.4" stroke-linejoin="round" filter="url(#${uid}_sh)"/>
+              <path d="M32 36 Q42 23 58 24" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="2.6" stroke-linecap="round"/>`;
       eyes = avatarEyes(expr, '#0B0E1A');
     } else if (type === 'alienArt') {
       body = `<line x1="36" y1="26" x2="29" y2="14" stroke="${c1}" stroke-width="3.5" stroke-linecap="round"/>
               <line x1="64" y1="26" x2="71" y2="14" stroke="${c1}" stroke-width="3.5" stroke-linecap="round"/>
-              <circle cx="28" cy="13" r="4.5" fill="${c2}"/>
-              <circle cx="72" cy="13" r="4.5" fill="${c2}"/>
-              <ellipse cx="50" cy="50" rx="28" ry="25" fill="url(#${gid})" stroke="rgba(255,255,255,0.45)" stroke-width="2.2"/>
-              <rect x="33" y="72" width="34" height="15" rx="7" fill="${c2}"/>`;
+              <circle cx="28" cy="13" r="4.6" fill="url(#${uid}_sec)" stroke="rgba(255,255,255,0.55)" stroke-width="1"/>
+              <circle cx="72" cy="13" r="4.6" fill="url(#${uid}_sec)" stroke="rgba(255,255,255,0.55)" stroke-width="1"/>
+              <ellipse cx="50" cy="50" rx="28" ry="25" fill="url(#${gid})" stroke="rgba(255,255,255,0.5)" stroke-width="2.2" filter="url(#${uid}_sh)"/>
+              <path d="M31 35 Q50 24 68 35" fill="none" stroke="rgba(255,255,255,0.36)" stroke-width="2.4" stroke-linecap="round"/>
+              <rect x="33" y="72" width="34" height="15" rx="7" fill="url(#${uid}_sec)"/>`;
       eyes = avatarEyes(expr, '#0B0E1A');
     } else {
-      // astro (default playful mascot)
-      body = `<circle cx="50" cy="50" r="29" fill="#F4F6FF" stroke="rgba(255,255,255,0.7)" stroke-width="2"/>
+      // astro (default playful mascot with rim light, neck contact shadow & glossy visor)
+      body = `<circle cx="50" cy="50" r="29" fill="url(#${uid}_helm)" stroke="rgba(255,255,255,0.78)" stroke-width="2.2" filter="url(#${uid}_sh)"/>
+              <ellipse cx="50" cy="74.5" rx="18" ry="3.8" fill="rgba(15,23,42,0.28)"/>
               <rect x="28" y="34" width="44" height="30" rx="14" fill="url(#${gid})"/>
-              <rect x="30" y="36" width="40" height="26" rx="12" fill="#0E1428" opacity="0.88"/>
-              <ellipse cx="38" cy="40" rx="7" ry="2.8" fill="rgba(255,255,255,0.34)"/>
-              <rect x="29" y="74" width="42" height="14" rx="7" fill="${c1}"/>`;
+              <rect x="30" y="36" width="40" height="26" rx="12" fill="#0B1124" opacity="0.92"/>
+              <ellipse cx="39" cy="40.5" rx="8.5" ry="2.8" fill="rgba(255,255,255,0.38)"/>
+              <path d="M33 27 Q50 18 67 27" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="2.2" stroke-linecap="round"/>
+              <rect x="29" y="74" width="42" height="14" rx="7" fill="url(#${uid}_out)" stroke="rgba(255,255,255,0.24)" stroke-width="1.3"/>`;
     }
 
     const svg = `<svg class="pv-avatar-art" viewBox="0 0 100 100" aria-hidden="true">
       <defs>
-        <linearGradient id="${gid}" x1="18" y1="18" x2="82" y2="82" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stop-color="${c1}"/>
-          <stop offset="1" stop-color="${c2}"/>
+        <radialGradient id="${uid}_bg" cx="50%" cy="38%" r="60%">
+          <stop offset="0" stop-color="${c1}" stop-opacity="0.22"/>
+          <stop offset="1" stop-color="${c2}" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="${gid}" x1="16" y1="16" x2="84" y2="84" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="${c1L}"/>
+          <stop offset="0.52" stop-color="${c1}"/>
+          <stop offset="1" stop-color="${c2D}"/>
         </linearGradient>
+        <linearGradient id="${uid}_helm" x1="26" y1="20" x2="74" y2="82" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#FFFFFF"/>
+          <stop offset="0.62" stop-color="#EEF2FF"/>
+          <stop offset="1" stop-color="#CBD5E1"/>
+        </linearGradient>
+        <linearGradient id="${uid}_out" x1="24" y1="68" x2="76" y2="95" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="${c1L}"/>
+          <stop offset="0.55" stop-color="${c1}"/>
+          <stop offset="1" stop-color="${c1D}"/>
+        </linearGradient>
+        <linearGradient id="${uid}_hat" x1="20" y1="8" x2="80" y2="34" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="${c1L}"/>
+          <stop offset="0.55" stop-color="${c1}"/>
+          <stop offset="1" stop-color="${c1D}"/>
+        </linearGradient>
+        <linearGradient id="${uid}_hair" x1="20" y1="10" x2="78" y2="56" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="${c1L}"/>
+          <stop offset="0.5" stop-color="${c1}"/>
+          <stop offset="1" stop-color="${c1D}"/>
+        </linearGradient>
+        <linearGradient id="${uid}_ext" x1="18" y1="64" x2="82" y2="96" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="${c1L}"/>
+          <stop offset="1" stop-color="${c2D}"/>
+        </linearGradient>
+        <linearGradient id="${uid}_sec" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="${c2L}"/>
+          <stop offset="0.55" stop-color="${c2}"/>
+          <stop offset="1" stop-color="${c2D}"/>
+        </linearGradient>
+        <linearGradient id="${uid}_gold" x1="30" y1="8" x2="70" y2="30" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#FFFBEB"/>
+          <stop offset="0.4" stop-color="#FACC15"/>
+          <stop offset="1" stop-color="#B45309"/>
+        </linearGradient>
+        <filter id="${uid}_sh" x="-15%" y="-15%" width="130%" height="135%">
+          <feDropShadow dx="0" dy="1.8" stdDeviation="1.4" flood-color="#050816" flood-opacity="0.38"/>
+        </filter>
       </defs>
+      <circle cx="50" cy="50" r="46" fill="url(#${uid}_bg)"/>
       ${body}
       ${layer('outfits', o.outfit)}
       ${pattern}
       ${layer('hair', o.hair)}
       ${find('faces', o.face) ? layer('faces', o.face) : eyes}
       ${layer('hats', o.hat)}
-      ${avatarAccessory(acc)}
+      ${avatarAccessory(acc, uid)}
       ${layer('extras', o.extra)}
     </svg>`;
     avatarCache.set(key, svg);

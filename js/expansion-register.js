@@ -6,10 +6,10 @@
   Object.assign(PV.ONLINE_MODULES, { sound: true, forbidden: true, creative: true, escape: true, obstacles: true });
   // Existing game views keep their own controls. This adds a shared mode selector.
   const labels = {
-    classic: 'Clásico', blind: 'Dibujo a ciegas', limited: 'Dos colores y trazo fino',
+    classic: 'Clásico', random: 'Random', blind: 'Dibujo a ciegas', limited: 'Dos colores y trazo fino',
     lightning: 'Rondas relámpago', infiltrator: 'Infiltrado con dos rondas de pistas',
     duel: 'Duelo de conocimientos', category: 'Por categoría', quick: 'Preguntas rápidas',
-    story: 'Historia desastrosa', monster: 'Monstruo colectivo', chain: 'Aventura encadenada', chaos: 'Caos'
+    story: 'Historia desastrosa', monster: 'Monstruo colectivo', chain: 'Aventura encadenada', chaos: 'Random'
   };
   const register = PV.registerOnlineGame;
   PV.registerOnlineGame = function (id, factory) {
@@ -34,22 +34,16 @@
         update(s, payload) {
           if (view.update) view.update(s, payload);
           const v = s.variant;
-          if (!v) return;
+          if (!v || id === 'stop' || id === 'telephone') { bar.hidden = true; return; }
           bar.hidden = false;
           const next = JSON.stringify([v.mode, v.canSelect, v.modes]);
           if (next !== signature) {
             signature = next;
             if (v.canSelect) {
               bar.innerHTML = '<form class="row" data-variant><label>Modo <select name="mode">' +
-                v.modes.map(m => '<option value="' + m + '">' + (id === 'stop' && m === 'classic' ? 'Normal' : labels[m]) + '</option>').join('') + '</select></label>' +
+                v.modes.map(m => '<option value="' + m + '">' + labels[m] + '</option>').join('') + '</select></label>' +
                 (v.categories ? '<label>Categoría <select name="category">' + v.categories.map(c =>
                   '<option>' + PV.esc(c) + '</option>').join('') + '</select></label>' : '') +
-                (id === 'stop' ? '<details><summary>Configurar categorías</summary><div class="row">' +
-                  v.traditional.map(c => '<label><input type="checkbox" name="traditional" value="' + PV.esc(c) + '"' +
-                    (['NOMBRE','ANIMAL','CIUDAD','COMIDA','OBJETO'].includes(c) ? ' checked' : '') + '> ' + PV.esc(c) + '</label>').join('') +
-                  '</div><label>Cantidad caos <input name="count" type="number" min="3" max="10" value="5"></label>' +
-                  '<label>Dificultad <select name="difficulty"><option value="mixto">Mixta</option><option value="facil">Fácil</option><option value="dificil">Difícil</option><option value="absurdo">Absurda</option><option value="creativo">Creativa</option></select></label>' +
-                  '<label><input name="mix" type="checkbox"> Mezclar tradicionales</label><label><input name="rotate" type="checkbox" checked> Rotar por ronda</label></details>' : '') +
                 '<button class="btn btn-primary btn-sm">Elegir modo</button></form>';
             } else bar.textContent = 'Modo · ' + (labels[v.mode] || v.mode);
           }
