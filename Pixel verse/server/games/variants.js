@@ -2,11 +2,11 @@
 const { GameError, makeRng, shuffle, LineCanvas, MAX_LINE_BATCH } = require('./util');
 const bank = require('../../assets/data/trivia.json').questions;
 const MODES = {
-  stop: ['classic', 'chaos'],
+  stop: ['classic', 'random', 'chaos'],
   drawguess: ['classic', 'blind', 'limited', 'lightning'],
   impostor: ['classic', 'infiltrator'],
   trivia: ['classic', 'duel', 'category', 'quick'],
-  telephone: ['classic', 'story', 'monster', 'chain']
+  telephone: ['normal', 'imitation', 'animation', 'icebreaker', 'exquisite', 'complement', 'masterpiece', 'story', 'missing']
 };
 const categories = Array.from(new Set(bank.map(q => q.cat)));
 const stories = ['UN GATO ABRE UNA ESCUELA DE MAGIA', 'UN ROBOT PIERDE SU MALETA EN LA LUNA', 'UN DRAGÓN ORGANIZA UNA FIESTA EN UN FARO'];
@@ -15,7 +15,8 @@ function withVariants(def) {
   if (!MODES[def.id]) return def;
   return { ...def, create(ctx, opts = {}) {
     const e = def.create(ctx, opts);
-    let mode = 'classic', locked = false, selectedCategory = categories[0], initial = stamp(e);
+    let mode = (def.id === 'stop' && e.stopMode) ? e.stopMode : ((def.id === 'telephone' && e.mode) ? e.mode : 'classic');
+    let locked = false, selectedCategory = categories[0], initial = stamp(e);
     const originalAction = e.action.bind(e), originalState = e.getState.bind(e), originalTick = e.tick.bind(e);
     if (def.id === 'drawguess') {
       const pick = e._pickWord.bind(e);
@@ -42,30 +43,10 @@ function withVariants(def) {
         if (mode === 'quick') e.phaseEndsAt = now + 7000;
       };
     }
-    if (def.id === 'telephone') {
-      const start = e._startStep.bind(e);
-      e._startStep = (step, now) => {
-        start(step, now);
-        if (mode === 'monster') { e.phase = 'drawing'; e.phaseEndsAt = now + 60000; }
-      };
-      const finish = e._finishStep.bind(e);
-      e._finishStep = now => {
-        if (mode === 'monster') {
-          for (const id of e.activeIds()) {
-            if (e.works.has(id) || e.submissions.has(id)) continue;
-            const prev = e._chainFor(id).items.at(-1);
-            if (prev.type !== 'drawing') continue;
-            const work = new LineCanvas();
-            for (let i = 0; i < prev.lines.length; i += MAX_LINE_BATCH) work.draw(prev.lines.slice(i, i + MAX_LINE_BATCH), false);
-            e.works.set(id, work);
-          }
-        }
-        finish(now);
-      };
-    }
     function select(p, now) {
       mode = p.mode;
       if (def.id === 'stop') e.configureStop(mode, p, now);
+      if (def.id === 'telephone') e.configureMode(mode, p, now);
       if (def.id === 'trivia') {
         if (mode === 'category') {
           selectedCategory = categories.includes(p.category) ? p.category : categories[0];
@@ -78,19 +59,6 @@ function withVariants(def) {
         } else if (mode === 'duel' || mode === 'quick') e.questions = e.questions.slice(0, 5);
         e.totalQuestions = e.questions.length;
         e._startQuestion(0, now);
-      }
-      if (def.id === 'telephone') {
-        const rng = makeRng(ctx.seed);
-        const prompts = mode === 'monster' ? ['UN MONSTRUO COLECTIVO'] :
-          mode === 'story' ? stories : mode === 'chain' ? ['UNA AVENTURA EN EL BOSQUE', 'UN VIAJE EN TREN A LAS ESTRELLAS', 'UNA FIESTA SORPRESA'] : null;
-        if (prompts) {
-          e.chains.forEach((chain, i) => {
-            const text = prompts[i % prompts.length];
-            chain.items[0].text = text;
-            e.prompts[chain.origin] = text;
-          });
-        }
-        if (mode === 'monster') e._startStep(0, now);
       }
       e.touch();
     }
@@ -120,11 +88,6 @@ function withVariants(def) {
       if (def.id === 'stop') s.variant.traditional = require('./stop-categories').TRADITIONAL;
       if (def.id === 'drawguess' && mode === 'blind' && s.you.isDrawer && s.phase === 'drawing') s.lines = [];
       if (def.id === 'impostor' && mode === 'infiltrator') s.previousClues = e.previousClues || [];
-      if (def.id === 'telephone' && mode === 'monster' && s.phase === 'drawing') {
-        const chain = e._chainFor(id), prev = chain.items[chain.items.length - 1];
-        s.you.input = { type: 'prompt', text: 'Añade una parte al monstruo colectivo', blank: false };
-        if (!s.you.workLines.length && prev.type === 'drawing') s.you.workLines = prev.lines.map(l => l.slice());
-      }
       return s;
     };
     return e;

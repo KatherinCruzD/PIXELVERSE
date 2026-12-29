@@ -47,10 +47,20 @@
     start_failed: 'No se pudo iniciar la partida.',
     invalid_action: 'Acción no válida.',
     not_in_match: 'No participas en la partida activa.',
+    out_of_range: 'Acércate más para atrapar.',
+    not_seeker: 'Solo el Buscador puede atrapar.',
+    already_caught: 'Ese jugador ya fue atrapado.',
+    level_not_ready: 'El nivel todavía no ha terminado.',
+    already_at_exit: 'Ya estás esperando en el portal de salida.',
+    empty_message: 'Escribe un mensaje.',
+    invalid_vehicle: 'Vehículo no compatible con el modo actual.',
+    invalid_team: 'Equipo no válido (elige Azul o Rojo).',
+    invalid_signal: 'Señal rápida no válida.',
     cannot_kick_self: 'No puedes expulsarte a ti mismo.',
     rejoin_failed: 'No se pudo recuperar tu lugar en la sala.',
     stale_connection: 'Tu sesión de sala se abrió en otra pestaña.',
-    unauthorized: 'Sesión no válida; vuelve a intentarlo.'
+    unauthorized: 'Sesión no válida; vuelve a intentarlo.',
+    auth_required: 'Inicia sesión o crea tu perfil para entrar a las salas.'
   };
   const errText = err => (err && (ERRORS[err.code] || err.message)) || 'Error inesperado';
   const toastErr = err => PV.toast({ title: 'NO SE PUDO COMPLETAR', msg: errText(err), icon: 'close', color: '#ff5c7a', duration: 3800 });
@@ -198,6 +208,182 @@
                 <div class="select"><select id="rm-game">${games.map(g => `<option value="${g.id}" ${g.id === pref.gameId ? 'selected' : ''}>${gameOptionLabel(g)}</option>`).join('')}</select></div>
                 <p class="rm-hint" id="rm-game-hint"></p>
               </div>
+              <div class="rm-field" id="rm-stop-mode-wrap" ${pref.gameId === 'stop' ? '' : 'hidden'}>
+                <label for="rm-stop-mode">MODALIDAD DE STOP</label>
+                <div class="select"><select id="rm-stop-mode">
+                  <option value="classic" ${(pref.stopMode || 'classic') === 'classic' ? 'selected' : ''}>Modo Clásico (7 categorías fijas)</option>
+                  <option value="random" ${pref.stopMode === 'random' ? 'selected' : ''}>Modo Random (categorías creativas rotativas)</option>
+                </select></div>
+                <p class="rm-hint">Clásico: Nombre, Apellido, Ciudad, Cosa, Animal, Fruta y Color. Random: banco creativo sin repetir.</p>
+              </div>
+              <div class="rm-field" id="rm-tp-opts-wrap" ${pref.gameId === 'telephone' ? '' : 'hidden'}>
+                <label for="rm-tp-mode">MODO DE TELÉFONO ILUSTRADO</label>
+                <div class="select"><select id="rm-tp-mode">
+                  <option value="normal" ${(pref.telephoneMode || 'normal') === 'normal' ? 'selected' : ''}>Normal (frase libre + dibujar/adivinar)</option>
+                  <option value="imitation" ${pref.telephoneMode === 'imitation' ? 'selected' : ''}>Imitación (copia cada vez más rápido)</option>
+                  <option value="animation" ${pref.telephoneMode === 'animation' ? 'selected' : ''}>Animación (onion skin + bucle)</option>
+                  <option value="icebreaker" ${pref.telephoneMode === 'icebreaker' ? 'selected' : ''}>Rompehielos (pregunta inicial)</option>
+                  <option value="exquisite" ${pref.telephoneMode === 'exquisite' ? 'selected' : ''}>Cadáver Exquisito (por secciones)</option>
+                  <option value="complement" ${pref.telephoneMode === 'complement' ? 'selected' : ''}>Complementar (mismo lienzo)</option>
+                  <option value="masterpiece" ${pref.telephoneMode === 'masterpiece' ? 'selected' : ''}>Obra Maestra (sin límite de tiempo)</option>
+                  <option value="story" ${pref.telephoneMode === 'story' ? 'selected' : ''}>Historia (relato encadenado)</option>
+                  <option value="missing" ${pref.telephoneMode === 'missing' ? 'selected' : ''}>Falta una parte (zona borrada)</option>
+                </select></div>
+                <div class="rm-form-row" style="margin-top:8px">
+                  <div class="rm-field">
+                    <label for="rm-tp-speed">TIEMPO POR TURNO</label>
+                    <div class="select"><select id="rm-tp-speed">
+                      <option value="fast" ${pref.telephoneSpeed === 'fast' ? 'selected' : ''}>Rápido</option>
+                      <option value="normal" ${(pref.telephoneSpeed || 'normal') === 'normal' ? 'selected' : ''}>Normal</option>
+                      <option value="slow" ${pref.telephoneSpeed === 'slow' ? 'selected' : ''}>Lento</option>
+                      <option value="unlimited" ${pref.telephoneSpeed === 'unlimited' ? 'selected' : ''}>Sin límite</option>
+                    </select></div>
+                  </div>
+                  <div class="rm-field">
+                    <label for="rm-tp-rounds">TURNOS</label>
+                    <div class="select"><select id="rm-tp-rounds">
+                      <option value="0" ${!pref.telephoneRounds ? 'selected' : ''}>Auto (según jugadores)</option>
+                      <option value="3" ${pref.telephoneRounds === 3 ? 'selected' : ''}>3 turnos</option>
+                      <option value="4" ${pref.telephoneRounds === 4 ? 'selected' : ''}>4 turnos</option>
+                      <option value="5" ${pref.telephoneRounds === 5 ? 'selected' : ''}>5 turnos</option>
+                      <option value="6" ${pref.telephoneRounds === 6 ? 'selected' : ''}>6 turnos</option>
+                    </select></div>
+                  </div>
+                </div>
+              </div>
+              <div class="rm-field" id="rm-hs-opts-wrap" ${pref.gameId === 'hideseek' ? '' : 'hidden'}>
+                <div class="rm-form-row">
+                  <div class="rm-field">
+                    <label for="rm-hs-hide">TIEMPO DE ESCONDITE</label>
+                    <div class="select"><select id="rm-hs-hide">
+                      <option value="20" ${Number(pref.hideTimeSec) === 20 ? 'selected' : ''}>20 s</option>
+                      <option value="25" ${(!pref.hideTimeSec || Number(pref.hideTimeSec) === 25) ? 'selected' : ''}>25 s</option>
+                      <option value="30" ${Number(pref.hideTimeSec) === 30 ? 'selected' : ''}>30 s</option>
+                    </select></div>
+                  </div>
+                  <div class="rm-field">
+                    <label for="rm-hs-seek">TIEMPO DE BÚSQUEDA</label>
+                    <div class="select"><select id="rm-hs-seek">
+                      <option value="120" ${Number(pref.seekTimeSec) === 120 ? 'selected' : ''}>2 min (120 s)</option>
+                      <option value="150" ${(!pref.seekTimeSec || Number(pref.seekTimeSec) === 150) ? 'selected' : ''}>2:30 min (150 s)</option>
+                      <option value="180" ${Number(pref.seekTimeSec) === 180 ? 'selected' : ''}>3 min (180 s)</option>
+                    </select></div>
+                  </div>
+                </div>
+                <p class="rm-hint">2–8 jugadores reales en el parque voxel 3D (sin bots).</p>
+              </div>
+              <div class="rm-field" id="rm-lq-opts-wrap" ${pref.gameId === 'superpixel' ? '' : 'hidden'}>
+                <div class="rm-form-row">
+                  <div class="rm-field">
+                    <label for="rm-lq-world">MUNDO INICIAL</label>
+                    <div class="select"><select id="rm-lq-world">
+                      <option value="1" ${(!pref.luminaWorld || Number(pref.luminaWorld) === 1) ? 'selected' : ''}>1 · Praderas Luminosas</option>
+                      <option value="2" ${Number(pref.luminaWorld) === 2 ? 'selected' : ''}>2 · Cuevas Cristalinas</option>
+                      <option value="3" ${Number(pref.luminaWorld) === 3 ? 'selected' : ''}>3 · Reino de las Nubes</option>
+                      <option value="4" ${Number(pref.luminaWorld) === 4 ? 'selected' : ''}>4 · Tierras Volcánicas</option>
+                      <option value="5" ${Number(pref.luminaWorld) === 5 ? 'selected' : ''}>5 · Fortaleza Mecánica</option>
+                    </select></div>
+                  </div>
+                  <div class="rm-field">
+                    <label for="rm-lq-level">NIVEL INICIAL</label>
+                    <div class="select"><select id="rm-lq-level">
+                      <option value="1" ${(!pref.luminaLevel || Number(pref.luminaLevel) === 1) ? 'selected' : ''}>1 · Inicio del mundo</option>
+                      <option value="2" ${Number(pref.luminaLevel) === 2 ? 'selected' : ''}>2 · Exploración</option>
+                      <option value="3" ${Number(pref.luminaLevel) === 3 ? 'selected' : ''}>3 · Desafío</option>
+                      <option value="4" ${Number(pref.luminaLevel) === 4 ? 'selected' : ''}>4 · Nivel de Jefe</option>
+                    </select></div>
+                  </div>
+                </div>
+                <p class="rm-hint">Cooperativo online de 2 jugadores: Anfitrión = Astra, Compañero = Moss.</p>
+              </div>
+              <div class="rm-field" id="rm-mb-opts-wrap" ${pref.gameId === 'mariobros' ? '' : 'hidden'}>
+                <div class="rm-field">
+                  <label for="rm-mb-level">NIVEL INICIAL (SUPER MARIO BROS)</label>
+                  <div class="select"><select id="rm-mb-level">
+                    <option value="1" ${(!pref.marioLevel || Number(pref.marioLevel) === 1) ? 'selected' : ''}>1-1 · Pradera Clásica</option>
+                    <option value="2" ${Number(pref.marioLevel) === 2 ? 'selected' : ''}>1-2 · Subterráneo Azul</option>
+                    <option value="3" ${Number(pref.marioLevel) === 3 ? 'selected' : ''}>1-3 · Puentes en las Alturas</option>
+                    <option value="4" ${Number(pref.marioLevel) === 4 ? 'selected' : ''}>1-4 · Castillo de Lava</option>
+                  </select></div>
+                </div>
+                <p class="rm-hint">Cooperativo 2P: Anfitrión = Mario, Compañero = Luigi.</p>
+              </div>
+              <div class="rm-field" id="rm-pz-opts-wrap" ${pref.gameId === 'puzzles' ? '' : 'hidden'}>
+                <div class="rm-form-row">
+                  <div class="rm-field">
+                    <label for="rm-pz-mode">MODO</label>
+                    <div class="select"><select id="rm-pz-mode">
+                      <option value="coop" ${(!pref.puzzleMode || pref.puzzleMode === 'coop') ? 'selected' : ''}>Cooperativo (mismo tablero)</option>
+                      <option value="competitive" ${pref.puzzleMode === 'competitive' ? 'selected' : ''}>Carrera Competitiva</option>
+                    </select></div>
+                  </div>
+                  <div class="rm-field">
+                    <label for="rm-pz-pieces">PIEZAS</label>
+                    <div class="select"><select id="rm-pz-pieces">
+                      ${[12, 24, 48, 100, 200, 300, 500].map(n => `<option value="${n}" ${(Number(pref.puzzlePieces) || 24) === n ? 'selected' : ''}>${n} piezas</option>`).join('')}
+                    </select></div>
+                  </div>
+                </div>
+                <p class="rm-hint">2–8 jugadores. En sala privada también podrás subir tu propia imagen.</p>
+              </div>
+              <div class="rm-field" id="rm-pk-opts-wrap" ${pref.gameId === 'pixelkart' ? '' : 'hidden'}>
+                <div class="rm-form-row">
+                  <div class="rm-field">
+                    <label for="rm-pk-track">CIRCUITO</label>
+                    <div class="select"><select id="rm-pk-track">
+                      <option value="forest" ${(!pref.kartTrack || pref.kartTrack === 'forest') ? 'selected' : ''}>Forest Rush (Fácil)</option>
+                      <option value="cyber" ${pref.kartTrack === 'cyber' ? 'selected' : ''}>Cyber City (Media)</option>
+                      <option value="desert" ${pref.kartTrack === 'desert' ? 'selected' : ''}>Desert Storm (Media)</option>
+                      <option value="sky" ${pref.kartTrack === 'sky' ? 'selected' : ''}>Sky Circuit (Difícil)</option>
+                    </select></div>
+                  </div>
+                  <div class="rm-field">
+                    <label for="rm-pk-mode">MODO</label>
+                    <div class="select"><select id="rm-pk-mode">
+                      <option value="standard" ${(!pref.kartMode || pref.kartMode === 'standard') ? 'selected' : ''}>Karts Clásicos</option>
+                      <option value="neon" ${pref.kartMode === 'neon' ? 'selected' : ''}>Neon Drift (Antigravedad)</option>
+                    </select></div>
+                  </div>
+                </div>
+                <div class="rm-field" style="margin-top:8px">
+                  <label for="rm-pk-laps">VUELTAS</label>
+                  <div class="select"><select id="rm-pk-laps">
+                    <option value="2" ${Number(pref.kartLaps) === 2 ? 'selected' : ''}>2 vueltas</option>
+                    <option value="3" ${(!pref.kartLaps || Number(pref.kartLaps) === 3) ? 'selected' : ''}>3 vueltas</option>
+                    <option value="5" ${Number(pref.kartLaps) === 5 ? 'selected' : ''}>5 vueltas</option>
+                  </select></div>
+                </div>
+                <p class="rm-hint">2–8 jugadores en tiempo real. Cada jugador elige su vehículo en el lobby de la sala.</p>
+              </div>
+              <div class="rm-field" id="rm-ps-opts-wrap" ${pref.gameId === 'pixelsoccer' ? '' : 'hidden'}>
+                <div class="rm-form-row">
+                  <div class="rm-field">
+                    <label for="rm-ps-stadium">ESTADIO</label>
+                    <div class="select"><select id="rm-ps-stadium">
+                      <option value="arena" ${(!pref.soccerStadium || pref.soccerStadium === 'arena') ? 'selected' : ''}>Pixel Arena</option>
+                      <option value="neon" ${pref.soccerStadium === 'neon' ? 'selected' : ''}>Neon Stadium</option>
+                      <option value="tropical" ${pref.soccerStadium === 'tropical' ? 'selected' : ''}>Tropical Field</option>
+                      <option value="sky" ${pref.soccerStadium === 'sky' ? 'selected' : ''}>Sky Dome</option>
+                    </select></div>
+                  </div>
+                  <div class="rm-field">
+                    <label for="rm-ps-format">FORMATO</label>
+                    <div class="select"><select id="rm-ps-format">
+                      <option value="1v1" ${(!pref.soccerFormat || pref.soccerFormat === '1v1') ? 'selected' : ''}>1 vs 1 (2 jugadores)</option>
+                      <option value="2v2" ${pref.soccerFormat === '2v2' ? 'selected' : ''}>2 vs 2 (4 jugadores)</option>
+                    </select></div>
+                  </div>
+                </div>
+                <div class="rm-field" style="margin-top:8px">
+                  <label for="rm-ps-dur">DURACIÓN</label>
+                  <div class="select"><select id="rm-ps-dur">
+                    <option value="120" ${Number(pref.soccerDuration) === 120 ? 'selected' : ''}>2 minutos</option>
+                    <option value="180" ${(!pref.soccerDuration || Number(pref.soccerDuration) === 180) ? 'selected' : ''}>3 minutos</option>
+                    <option value="300" ${Number(pref.soccerDuration) === 300 ? 'selected' : ''}>5 minutos</option>
+                  </select></div>
+                </div>
+                <p class="rm-hint">1v1 con apoyo de IA o 2v2 con control independiente y señales rápidas. Elige equipo (Azul o Rojo) en la sala.</p>
+              </div>
               <div class="rm-form-row">
                 <div class="rm-field">
                   <label for="rm-vis">VISIBILIDAD</label>
@@ -232,7 +418,7 @@
 
   V.rooms = function () {
     const firstOnline = D.GAMES.find(g => PV.hasOnlineMode(g.id));
-    const pref = V._roomsPrefs || (V._roomsPrefs = { gameId: (firstOnline || D.GAMES[0]).id, isPublic: false, maxPlayers: 4 });
+    const pref = V._roomsPrefs || (V._roomsPrefs = { gameId: (firstOnline || D.GAMES[0]).id, isPublic: false, maxPlayers: 4, stopMode: 'classic' });
     return { html: roomsHTML(pref), init: () => initRooms(pref) };
   };
 
@@ -252,6 +438,26 @@
           <span class="rm-game-preview-info"><b>${esc(g.title)}</b><small>${esc(g.badge || '')} · ${PV.hasOnlineMode(g.id) ? 'Online autoritativo' : 'Solo sesión de sala'}</small></span>`;
       }
       maxSel.innerHTML = maxOptionsHTML(gameSel.value, Number(maxSel.value) || pref.maxPlayers);
+      const stopModeWrap = $('#rm-stop-mode-wrap');
+      if (stopModeWrap) stopModeWrap.hidden = gameSel.value !== 'stop';
+      const tpOptsWrap = $('#rm-tp-opts-wrap');
+      if (tpOptsWrap) tpOptsWrap.hidden = gameSel.value !== 'telephone';
+      const hsOptsWrap = $('#rm-hs-opts-wrap');
+      if (hsOptsWrap) hsOptsWrap.hidden = gameSel.value !== 'hideseek';
+      const lqOptsWrap = $('#rm-lq-opts-wrap');
+      if (lqOptsWrap) lqOptsWrap.hidden = gameSel.value !== 'superpixel';
+      const mbOptsWrap = $('#rm-mb-opts-wrap');
+      if (mbOptsWrap) mbOptsWrap.hidden = gameSel.value !== 'mariobros';
+      const pzOptsWrap = $('#rm-pz-opts-wrap');
+      if (pzOptsWrap) pzOptsWrap.hidden = gameSel.value !== 'puzzles';
+      const pkOptsWrap = $('#rm-pk-opts-wrap');
+      if (pkOptsWrap) pkOptsWrap.hidden = gameSel.value !== 'pixelkart';
+      const psOptsWrap = $('#rm-ps-opts-wrap');
+      if (psOptsWrap) psOptsWrap.hidden = gameSel.value !== 'pixelsoccer';
+      if (gameSel.value === 'pixelsoccer') {
+        const psFmt = $('#rm-ps-format');
+        if (psFmt && maxSel) maxSel.value = psFmt.value === '2v2' ? '4' : '2';
+      }
       if (gameHint) {
         gameHint.textContent = g
           ? (PV.hasOnlineMode(g.id)
@@ -265,6 +471,15 @@
         pref.gameId = gameSel.value;
         refreshCreateGame();
       });
+      const psFmtSel = $('#rm-ps-format');
+      if (psFmtSel) {
+        psFmtSel.addEventListener('change', () => {
+          pref.soccerFormat = psFmtSel.value === '2v2' ? '2v2' : '1v1';
+          if (gameSel.value === 'pixelsoccer' && maxSel) {
+            maxSel.value = pref.soccerFormat === '2v2' ? '4' : '2';
+          }
+        });
+      }
       refreshCreateGame();
     }
 
@@ -321,12 +536,47 @@
       pref.gameId = $('#rm-game').value;
       pref.isPublic = $('#rm-vis').value === 'public';
       pref.maxPlayers = clampMax(pref.gameId, Number($('#rm-max').value) || 4);
+      const stopModeSel = $('#rm-stop-mode');
+      pref.stopMode = stopModeSel ? stopModeSel.value : (pref.stopMode || 'classic');
+      pref.telephoneMode = ($('#rm-tp-mode') || {}).value || pref.telephoneMode || 'normal';
+      pref.telephoneSpeed = ($('#rm-tp-speed') || {}).value || pref.telephoneSpeed || 'normal';
+      pref.telephoneRounds = Number(($('#rm-tp-rounds') || {}).value || 0);
+      pref.hideTimeSec = Number(($('#rm-hs-hide') || {}).value || 25);
+      pref.seekTimeSec = Number(($('#rm-hs-seek') || {}).value || 150);
+      pref.luminaWorld = Number(($('#rm-lq-world') || {}).value || 1);
+      pref.luminaLevel = Number(($('#rm-lq-level') || {}).value || 1);
+      pref.marioLevel = Number(($('#rm-mb-level') || {}).value || 1);
+      pref.puzzleMode = ($('#rm-pz-mode') || {}).value === 'competitive' ? 'competitive' : 'coop';
+      pref.puzzlePieces = Number(($('#rm-pz-pieces') || {}).value || 24);
+      pref.kartTrack = ($('#rm-pk-track') || {}).value || 'forest';
+      pref.kartMode = ($('#rm-pk-mode') || {}).value === 'neon' ? 'neon' : 'standard';
+      pref.kartLaps = Number(($('#rm-pk-laps') || {}).value || 3);
+      pref.soccerStadium = ($('#rm-ps-stadium') || {}).value || 'arena';
+      pref.soccerFormat = ($('#rm-ps-format') || {}).value === '2v2' ? '2v2' : '1v1';
+      pref.soccerDuration = Number(($('#rm-ps-dur') || {}).value || 180);
       busy = true;
       const btn = $('#rm-create-btn');
       if (btn) btn.disabled = true;
       try {
         await net.ready();
-        const out = await net.request('room:create', { gameId: pref.gameId, isPublic: pref.isPublic, maxPlayers: pref.maxPlayers });
+        const gameOptions = pref.gameId === 'stop'
+          ? { stopMode: pref.stopMode }
+          : (pref.gameId === 'telephone'
+            ? { telephoneMode: pref.telephoneMode, telephoneSpeed: pref.telephoneSpeed, telephoneRounds: pref.telephoneRounds }
+            : (pref.gameId === 'hideseek'
+              ? { hideTimeSec: pref.hideTimeSec, seekTimeSec: pref.seekTimeSec }
+              : (pref.gameId === 'superpixel'
+                ? { luminaWorld: pref.luminaWorld, luminaLevel: pref.luminaLevel }
+                : (pref.gameId === 'mariobros'
+                  ? { marioLevel: pref.marioLevel }
+                  : (pref.gameId === 'puzzles'
+                    ? { puzzleMode: pref.puzzleMode, puzzlePieces: pref.puzzlePieces }
+                    : (pref.gameId === 'pixelkart'
+                      ? { kartTrack: pref.kartTrack, kartMode: pref.kartMode, kartLaps: pref.kartLaps }
+                      : (pref.gameId === 'pixelsoccer'
+                        ? { soccerStadium: pref.soccerStadium, soccerFormat: pref.soccerFormat, soccerDuration: pref.soccerDuration }
+                        : {})))))));
+        const out = await net.request('room:create', { gameId: pref.gameId, isPublic: pref.isPublic, maxPlayers: pref.maxPlayers, gameOptions });
         saveSession(out.room.code, out.token);
         PV.sfx('win');
         location.hash = '#/room/' + out.room.code;
@@ -350,19 +600,28 @@
       goJoin(b.dataset.joinCode, b);
     });
 
-    (async () => {
+    async function connectLobby() {
       try {
         const sock = await net.ready();
         if (!alive) return;
         socket = sock;
+        socket.off('lobby:update', onLobby);
         socket.on('lobby:update', onLobby);
         refreshLobby();
       } catch (err) {
         if (!alive) return;
         lobbyLoaded = true;
-        listEl.innerHTML = `<div class="rm-lobby-msg rm-lobby-err">${icon('wifi', 15)}<div><b>SIN CONEXIÓN CON EL SERVIDOR</b><span>No se pudo cargar el listado de salas. Comprueba que el servidor esté encendido y vuelve a intentarlo.</span></div></div>`;
+        if (err && err.code === 'auth_required') {
+          listEl.innerHTML = `<div class="rm-lobby-msg">${icon('user', 15)}<div><b>Inicia sesión o crea tu perfil</b><span>Necesitas una cuenta o perfil para crear o unirte a salas online.</span><div style="margin-top:10px"><button class="btn btn-primary btn-sm" type="button" data-action="open-auth">Entrar / Crear perfil</button></div></div></div>`;
+        } else {
+          listEl.innerHTML = `<div class="rm-lobby-msg rm-lobby-err">${icon('wifi', 15)}<div><b>SIN CONEXIÓN CON EL SERVIDOR</b><span>No se pudo cargar el listado de salas. Comprueba que el servidor esté encendido y vuelve a intentarlo.</span></div></div>`;
+        }
       }
-    })();
+    }
+    const onAuthReady = () => { if (alive && !socket) connectLobby(); };
+    window.addEventListener('pv:progression-ready', onAuthReady);
+    PV.onCleanup(() => window.removeEventListener('pv:progression-ready', onAuthReady));
+    connectLobby();
   }
 
   /* =====================================================================
@@ -479,11 +738,27 @@
     </div>`;
   }
 
+  const KART_VEH_LABELS = {
+    turbo_bolt: 'TURBO BOLT', apex_gt: 'APEX GT', drift_fox: 'DRIFT FOX', titan_4x4: 'TITAN 4X4',
+    hyper_pulse: 'HYPER PULSE', void_glider: 'VOID GLIDER'
+  };
+  const KART_VEH_BY_MODE = {
+    standard: ['turbo_bolt', 'apex_gt', 'drift_fox', 'titan_4x4'],
+    neon: ['hyper_pulse', 'void_glider']
+  };
+
   function playerRowHTML(p, r, me, isHost) {
     const isMe = p.userId === me.id;
     const tags = [];
     if (p.isHost) tags.push(`<span class="rm-tag host">${icon('crown', 11)} ANFITRIÓN</span>`);
     if (isMe) tags.push('<span class="rm-tag me">TÚ</span>');
+    if (r.gameId === 'pixelkart' && p.kartVehicle) {
+      tags.push(`<span class="rm-tag pk-veh-tag-inline">${esc(KART_VEH_LABELS[p.kartVehicle] || p.kartVehicle)}</span>`);
+    }
+    if (r.gameId === 'pixelsoccer') {
+      const isB = p.soccerTeam === 'B';
+      tags.push(`<span class="rm-tag ${isB ? 'ps-team-tag-b' : 'ps-team-tag-a'}">${isB ? 'ROJO' : 'AZUL'}</span>`);
+    }
     if (!p.connected) tags.push('<span class="rm-tag off">DESCONECTADO</span>');
     else if (r.state === 'lobby') {
       if (p.ready) tags.push(`<span class="rm-tag ready">${icon('check', 11)} LISTO</span>`);
@@ -492,7 +767,7 @@
     const canKick = isHost && !isMe && r.state === 'lobby';
     return `<div class="rm-player ${p.connected ? '' : 'is-off'} ${isMe ? 'is-me' : ''}">
       <span class="rm-ava" style="padding:0">${PV.avatar(isMe ? null : { ...(p.equipped || {}), avatar: p.avatar || 'astro', frame: p.equipped?.frame || 'default' })}</span>
-      <div class="rm-pinfo"><b>${esc(p.name)}</b><div class="rm-tags">${tags.join('')}</div></div>
+      <div class="rm-pinfo"><b>${PV.styledName ? PV.styledName(p.name, isMe ? PV.state.cosmetics : p.equipped) : esc(p.name)}</b><div class="rm-tags">${tags.join('')}</div></div>
       ${canKick ? `<button class="icon-btn rm-kick" type="button" data-rm="kick" data-user="${esc(p.userId)}" title="Expulsar jugador" aria-label="Expulsar a ${esc(p.name)}">${icon('close', 14)}</button>` : ''}
     </div>`;
   }
@@ -538,15 +813,306 @@
       </div>`;
   }
 
-  function settingsHTML(r, isHost) {
+  function finishScreenHTML(r, me) {
+    const lm = r && r.lastMatch;
+    if (!lm || lm.status === 'aborted' || !Array.isArray(lm.results) || !lm.results.length) return '';
+    const g = lm.gameId ? PV.gameById(lm.gameId) : null;
+    const title = g ? g.title : gameTitle(lm.gameId);
+    const winners = lm.results.filter(x => x.outcome === 'win');
+    const draws = lm.results.filter(x => x.outcome === 'draw');
+    const mine = lm.results.find(x => x.userId === me.id) || null;
+    let headline = '¡Partida terminada!';
+    if (winners.length === 1) headline = winners[0].userId === me.id ? '¡Ganaste la partida!' : `¡Ganó ${esc(winners[0].name)}!`;
+    else if (winners.length > 1) headline = mine && mine.outcome === 'win' ? '¡Tu equipo ganó la partida!' : '¡Victoria en equipo!';
+    else if (draws.length > 0) headline = '¡Empate en el primer puesto!';
+    const reasonText = (PV.RESULT_REASONS && PV.RESULT_REASONS[lm.reason]) || '';
+    const mineTag = mine
+      ? (mine.outcome === 'win' ? 'Victoria registrada en tu perfil.' : (mine.outcome === 'draw' ? 'Empate registrado en tu perfil.' : 'Partida registrada en tu perfil.'))
+      : '';
+    return `<section class="panel rm-finish-hero" style="--g1:${g ? g.color : '#2AD4E8'};--g2:${g ? g.color2 : '#9E7BFF'}">
+      <div class="rm-finish-head">
+        <div class="eyebrow"><span class="dot"></span> ${esc(title)} · Resultados finales</div>
+        <h2 class="rm-finish-title">${headline}</h2>
+        ${reasonText ? `<p class="rm-finish-sub">${esc(reasonText)}${mineTag ? ' · ' + esc(mineTag) : ''}</p>` : (mineTag ? `<p class="rm-finish-sub">${esc(mineTag)}</p>` : '')}
+      </div>
+      ${PV.renderMatchPodium ? PV.renderMatchPodium(lm.results, me.id) : ''}
+      ${PV.renderResultsRows(lm.results, me.id)}
+      <div class="rm-finish-actions">
+        ${lm.gameId === 'telephone' && PV._lastTelephoneAlbums && PV._lastTelephoneAlbums.matchId === lm.id
+          ? `<button class="btn btn-ghost" type="button" data-rm="view-albums">${icon('palette', 14)} Ver / Descargar álbumes</button>` : ''}
+        <button class="btn btn-primary" type="button" data-rm="play-again">${icon('restart', 14)} Volver a jugar (Listo)</button>
+        <button class="btn btn-ghost" type="button" data-rm="close-results">${icon('users', 14)} Volver a la sala</button>
+        <button class="btn btn-danger btn-sm" type="button" data-rm="leave">${icon('door', 13)} Salir</button>
+      </div>
+    </section>`;
+  }
+
+  function settingsHTML(r, isHost, meP) {
     const canEdit = isHost && r.state === 'lobby';
     const gameOpts = D.GAMES.map(g => `<option value="${g.id}" ${g.id === r.gameId ? 'selected' : ''}>${esc(g.title)}</option>`).join('');
+    const stopMode = (r.gameOptions && r.gameOptions.stopMode) === 'random' ? 'random' : 'classic';
+    const stopModeHTML = r.gameId === 'stop'
+      ? `<div class="rm-field">
+          <label for="rm-room-stopmode">MODALIDAD DE STOP</label>
+          <div class="select"><select id="rm-room-stopmode" data-rm="stop-mode" ${canEdit ? '' : 'disabled'}>
+            <option value="classic" ${stopMode === 'classic' ? 'selected' : ''}>Modo Clásico (7 categorías fijas)</option>
+            <option value="random" ${stopMode === 'random' ? 'selected' : ''}>Modo Random (categorías creativas rotativas)</option>
+          </select></div>
+          <p class="rm-hint">${stopMode === 'random' ? 'Banco creativo rotativo sin repetir categorías.' : 'Categorías fijas: Nombre, Apellido, Ciudad, Cosa, Animal, Fruta y Color.'}</p>
+        </div>`
+      : '';
+    const tpOpts = r.gameOptions || {};
+    const tpMode = tpOpts.telephoneMode || 'normal';
+    const tpSpeed = tpOpts.telephoneSpeed || 'normal';
+    const tpRounds = Number(tpOpts.telephoneRounds) || 0;
+    const tpModeHTML = r.gameId === 'telephone'
+      ? `<div class="rm-field">
+          <label for="rm-room-tpmode">MODO DE TELÉFONO ILUSTRADO</label>
+          <div class="select"><select id="rm-room-tpmode" data-rm="tp-mode" ${canEdit ? '' : 'disabled'}>
+            <option value="normal" ${tpMode === 'normal' ? 'selected' : ''}>Normal (frase libre + dibujar/adivinar)</option>
+            <option value="imitation" ${tpMode === 'imitation' ? 'selected' : ''}>Imitación (copia cada vez más rápido)</option>
+            <option value="animation" ${tpMode === 'animation' ? 'selected' : ''}>Animación (onion skin + bucle)</option>
+            <option value="icebreaker" ${tpMode === 'icebreaker' ? 'selected' : ''}>Rompehielos (pregunta inicial)</option>
+            <option value="exquisite" ${tpMode === 'exquisite' ? 'selected' : ''}>Cadáver Exquisito (por secciones)</option>
+            <option value="complement" ${tpMode === 'complement' ? 'selected' : ''}>Complementar (mismo lienzo)</option>
+            <option value="masterpiece" ${tpMode === 'masterpiece' ? 'selected' : ''}>Obra Maestra (sin límite de tiempo)</option>
+            <option value="story" ${tpMode === 'story' ? 'selected' : ''}>Historia (relato encadenado)</option>
+            <option value="missing" ${tpMode === 'missing' ? 'selected' : ''}>Falta una parte (zona borrada)</option>
+          </select></div>
+        </div>
+        <div class="rm-form-row">
+          <div class="rm-field">
+            <label for="rm-room-tpspeed">TIEMPO</label>
+            <div class="select"><select id="rm-room-tpspeed" data-rm="tp-speed" ${canEdit ? '' : 'disabled'}>
+              <option value="fast" ${tpSpeed === 'fast' ? 'selected' : ''}>Rápido</option>
+              <option value="normal" ${tpSpeed === 'normal' ? 'selected' : ''}>Normal</option>
+              <option value="slow" ${tpSpeed === 'slow' ? 'selected' : ''}>Lento</option>
+              <option value="unlimited" ${tpSpeed === 'unlimited' ? 'selected' : ''}>Sin límite</option>
+            </select></div>
+          </div>
+          <div class="rm-field">
+            <label for="rm-room-tprounds">TURNOS</label>
+            <div class="select"><select id="rm-room-tprounds" data-rm="tp-rounds" ${canEdit ? '' : 'disabled'}>
+              <option value="0" ${!tpRounds ? 'selected' : ''}>Auto</option>
+              <option value="3" ${tpRounds === 3 ? 'selected' : ''}>3 turnos</option>
+              <option value="4" ${tpRounds === 4 ? 'selected' : ''}>4 turnos</option>
+              <option value="5" ${tpRounds === 5 ? 'selected' : ''}>5 turnos</option>
+              <option value="6" ${tpRounds === 6 ? 'selected' : ''}>6 turnos</option>
+            </select></div>
+          </div>
+        </div>`
+      : '';
+    const hideTimeSec = Number(tpOpts.hideTimeSec) || 25;
+    const seekTimeSec = Number(tpOpts.seekTimeSec) || 150;
+    const hsModeHTML = r.gameId === 'hideseek'
+      ? `<div class="rm-form-row">
+          <div class="rm-field">
+            <label for="rm-room-hshide">ESCONDITE</label>
+            <div class="select"><select id="rm-room-hshide" data-rm="hs-hide" ${canEdit ? '' : 'disabled'}>
+              <option value="20" ${hideTimeSec === 20 ? 'selected' : ''}>20 s</option>
+              <option value="25" ${hideTimeSec === 25 ? 'selected' : ''}>25 s</option>
+              <option value="30" ${hideTimeSec === 30 ? 'selected' : ''}>30 s</option>
+            </select></div>
+          </div>
+          <div class="rm-field">
+            <label for="rm-room-hsseek">BÚSQUEDA</label>
+            <div class="select"><select id="rm-room-hsseek" data-rm="hs-seek" ${canEdit ? '' : 'disabled'}>
+              <option value="120" ${seekTimeSec === 120 ? 'selected' : ''}>120 s</option>
+              <option value="150" ${seekTimeSec === 150 ? 'selected' : ''}>150 s</option>
+              <option value="180" ${seekTimeSec === 180 ? 'selected' : ''}>180 s</option>
+            </select></div>
+          </div>
+        </div>`
+      : '';
+    const lqWorld = Math.max(1, Math.min(5, Number(tpOpts.luminaWorld) || 1));
+    const lqLevel = Math.max(1, Math.min(4, Number(tpOpts.luminaLevel) || 1));
+    const lqModeHTML = r.gameId === 'superpixel'
+      ? `<div class="rm-form-row">
+          <div class="rm-field">
+            <label for="rm-room-lqworld">MUNDO INICIAL</label>
+            <div class="select"><select id="rm-room-lqworld" data-rm="lq-world" ${canEdit ? '' : 'disabled'}>
+              <option value="1" ${lqWorld === 1 ? 'selected' : ''}>1 · Praderas Luminosas</option>
+              <option value="2" ${lqWorld === 2 ? 'selected' : ''}>2 · Cuevas Cristalinas</option>
+              <option value="3" ${lqWorld === 3 ? 'selected' : ''}>3 · Reino de las Nubes</option>
+              <option value="4" ${lqWorld === 4 ? 'selected' : ''}>4 · Tierras Volcánicas</option>
+              <option value="5" ${lqWorld === 5 ? 'selected' : ''}>5 · Fortaleza Mecánica</option>
+            </select></div>
+          </div>
+          <div class="rm-field">
+            <label for="rm-room-lqlevel">NIVEL INICIAL</label>
+            <div class="select"><select id="rm-room-lqlevel" data-rm="lq-level" ${canEdit ? '' : 'disabled'}>
+              <option value="1" ${lqLevel === 1 ? 'selected' : ''}>1 · Inicio</option>
+              <option value="2" ${lqLevel === 2 ? 'selected' : ''}>2 · Exploración</option>
+              <option value="3" ${lqLevel === 3 ? 'selected' : ''}>3 · Desafío</option>
+              <option value="4" ${lqLevel === 4 ? 'selected' : ''}>4 · Jefe</option>
+            </select></div>
+          </div>
+        </div>
+        <p class="rm-hint">Cooperativo 2P: Anfitrión = Astra, Compañero = Moss.</p>`
+      : '';
+    const mbLevel = Math.max(1, Math.min(4, Number(tpOpts.marioLevel) || 1));
+    const mbModeHTML = r.gameId === 'mariobros'
+      ? `<div class="rm-field">
+          <label for="rm-room-mblevel">NIVEL INICIAL (SUPER MARIO BROS)</label>
+          <div class="select"><select id="rm-room-mblevel" data-rm="mb-level" ${canEdit ? '' : 'disabled'}>
+            <option value="1" ${mbLevel === 1 ? 'selected' : ''}>1-1 · Pradera Clásica</option>
+            <option value="2" ${mbLevel === 2 ? 'selected' : ''}>1-2 · Subterráneo Azul</option>
+            <option value="3" ${mbLevel === 3 ? 'selected' : ''}>1-3 · Puentes en las Alturas</option>
+            <option value="4" ${mbLevel === 4 ? 'selected' : ''}>1-4 · Castillo de Lava</option>
+          </select></div>
+        </div>
+        <p class="rm-hint">Cooperativo 2P: Anfitrión = Mario, Compañero = Luigi.</p>`
+      : '';
+    const pzMode = tpOpts.puzzleMode === 'competitive' ? 'competitive' : 'coop';
+    const pzPieces = [12, 24, 48, 100, 200, 300, 500].includes(Number(tpOpts.puzzlePieces)) ? Number(tpOpts.puzzlePieces) : 24;
+    const pzImgId = tpOpts.puzzleImageId || 'animales_fox';
+    const pzRot = !!tpOpts.puzzleRotation;
+    const pzHasCustom = !!tpOpts.puzzleCustomImage;
+    const pzCatOpts = [
+      ['animales_fox', 'Animales · Zorro de Oro'], ['animales_reef', 'Animales · Arrecife Coral'],
+      ['naturaleza_sakura', 'Naturaleza · Cerezos'], ['naturaleza_waterfall', 'Naturaleza · Cascada'],
+      ['paisajes_aurora', 'Paisajes · Aurora'], ['paisajes_sunset', 'Paisajes · Dunas'],
+      ['ciudades_neon', 'Ciudades · Metrópolis Neón'], ['ciudades_canal', 'Ciudades · Canales'],
+      ['arquitectura_dome', 'Arquitectura · Cúpula'], ['arquitectura_bridge', 'Arquitectura · Puente'],
+      ['espacio_nebula', 'Espacio · Nebulosa'], ['espacio_rocket', 'Espacio · Cohete'],
+      ['arte_bauhaus', 'Arte · Mosaico Pop'], ['arte_wave', 'Arte · Ola de Cristal'],
+      ['comida_ramen', 'Comida · Ramen'], ['comida_donuts', 'Comida · Donas'],
+      ['deportes_stadium', 'Deportes · Estadio'], ['deportes_basket', 'Deportes · Cancha'],
+      ['videojuegos_arcade', 'Videojuegos · Arcade'], ['videojuegos_blocks', 'Videojuegos · Bloques'],
+      ['fantasia_castle', 'Fantasía · Castillo'], ['fantasia_portal', 'Fantasía · Bosque Mágico'],
+      ['lugares_pyramids', 'Lugares · Pirámides'], ['lugares_fuji', 'Lugares · Monte Fuji']
+    ].map(([id, lbl]) => `<option value="${id}" ${pzImgId === id ? 'selected' : ''}>${lbl}</option>`).join('');
+    const pzModeHTML = r.gameId === 'puzzles'
+      ? `<div class="rm-form-row">
+          <div class="rm-field">
+            <label for="rm-room-pzmode">MODO PUZZLE</label>
+            <div class="select"><select id="rm-room-pzmode" data-rm="pz-mode" ${canEdit ? '' : 'disabled'}>
+              <option value="coop" ${pzMode === 'coop' ? 'selected' : ''}>Cooperativo (mismo tablero)</option>
+              <option value="competitive" ${pzMode === 'competitive' ? 'selected' : ''}>Carrera Competitiva</option>
+            </select></div>
+          </div>
+          <div class="rm-field">
+            <label for="rm-room-pzpieces">PIEZAS</label>
+            <div class="select"><select id="rm-room-pzpieces" data-rm="pz-pieces" ${canEdit ? '' : 'disabled'}>
+              ${[12, 24, 48, 100, 200, 300, 500].map(n => `<option value="${n}" ${pzPieces === n ? 'selected' : ''}>${n} piezas</option>`).join('')}
+            </select></div>
+          </div>
+        </div>
+        <div class="rm-field">
+          <label for="rm-room-pzimg">IMAGEN DEL CATÁLOGO</label>
+          <div class="select"><select id="rm-room-pzimg" data-rm="pz-img" ${canEdit ? '' : 'disabled'}>${pzCatOpts}</select></div>
+        </div>
+        <div class="rm-vis-row" style="flex-wrap:wrap;gap:8px">
+          <label class="pz-chk"><input type="checkbox" data-rm="pz-rot" ${pzRot ? 'checked' : ''} ${canEdit ? '' : 'disabled'}> Permitir rotación</label>
+          ${!r.isPublic && canEdit
+            ? `<button class="btn btn-ghost btn-sm" type="button" data-rm="pz-upload">＋ ${pzHasCustom ? 'Cambiar imagen propia' : 'Subir mi imagen'}</button>
+               ${pzHasCustom ? '<button class="btn btn-ghost btn-sm" type="button" data-rm="pz-clear-img">Quitar imagen propia</button>' : ''}`
+            : `<span class="rm-hint">${r.isPublic ? 'Las imágenes propias solo están disponibles en salas privadas.' : (pzHasCustom ? 'Imagen personalizada cargada en memoria.' : '')}</span>`}
+        </div>`
+      : '';
+    const pkTrack = tpOpts.kartTrack || 'forest';
+    const pkMode = tpOpts.kartMode === 'neon' ? 'neon' : 'standard';
+    const pkLaps = [2, 3, 5].includes(Number(tpOpts.kartLaps)) ? Number(tpOpts.kartLaps) : 3;
+    const pkVehList = KART_VEH_BY_MODE[pkMode] || KART_VEH_BY_MODE.standard;
+    const pkMyVeh = (meP && pkVehList.includes(meP.kartVehicle)) ? meP.kartVehicle : pkVehList[0];
+    const pkModeHTML = r.gameId === 'pixelkart'
+      ? `<div class="rm-form-row">
+          <div class="rm-field">
+            <label for="rm-room-pktrack">CIRCUITO</label>
+            <div class="select"><select id="rm-room-pktrack" data-rm="pk-track" ${canEdit ? '' : 'disabled'}>
+              <option value="forest" ${pkTrack === 'forest' ? 'selected' : ''}>Forest Rush</option>
+              <option value="cyber" ${pkTrack === 'cyber' ? 'selected' : ''}>Cyber City</option>
+              <option value="desert" ${pkTrack === 'desert' ? 'selected' : ''}>Desert Storm</option>
+              <option value="sky" ${pkTrack === 'sky' ? 'selected' : ''}>Sky Circuit</option>
+            </select></div>
+          </div>
+          <div class="rm-field">
+            <label for="rm-room-pkmode">MODO</label>
+            <div class="select"><select id="rm-room-pkmode" data-rm="pk-mode" ${canEdit ? '' : 'disabled'}>
+              <option value="standard" ${pkMode === 'standard' ? 'selected' : ''}>Karts Clásicos</option>
+              <option value="neon" ${pkMode === 'neon' ? 'selected' : ''}>Neon Drift</option>
+            </select></div>
+          </div>
+        </div>
+        <div class="rm-form-row">
+          <div class="rm-field">
+            <label for="rm-room-pklaps">VUELTAS</label>
+            <div class="select"><select id="rm-room-pklaps" data-rm="pk-laps" ${canEdit ? '' : 'disabled'}>
+              <option value="2" ${pkLaps === 2 ? 'selected' : ''}>2 vueltas</option>
+              <option value="3" ${pkLaps === 3 ? 'selected' : ''}>3 vueltas</option>
+              <option value="5" ${pkLaps === 5 ? 'selected' : ''}>5 vueltas</option>
+            </select></div>
+          </div>
+          <div class="rm-field pk-veh-picker">
+            <label for="rm-room-pkveh">TU VEHÍCULO</label>
+            <div class="select"><select id="rm-room-pkveh" data-rm="pk-vehicle" ${r.state === 'lobby' ? '' : 'disabled'}>
+              ${pkVehList.map(id => `<option value="${id}" ${pkMyVeh === id ? 'selected' : ''}>${esc(KART_VEH_LABELS[id] || id)}</option>`).join('')}
+            </select></div>
+          </div>
+        </div>
+        <p class="rm-hint">${pkMode === 'neon' ? 'Neon Drift: naves antigravedad con combos de derrape.' : 'Karts Clásicos: 4 karts equilibrados, velocidad, derrape y estabilidad.'}</p>`
+      : '';
+    const psStadium = tpOpts.soccerStadium || 'arena';
+    const psFormat = tpOpts.soccerFormat === '2v2' ? '2v2' : '1v1';
+    const psDur = [120, 180, 300].includes(Number(tpOpts.soccerDuration)) ? Number(tpOpts.soccerDuration) : 180;
+    const psMyTeam = meP && meP.soccerTeam === 'B' ? 'B' : 'A';
+    const psCountA = r.players.filter(p => p.soccerTeam !== 'B').length;
+    const psCountB = r.players.filter(p => p.soccerTeam === 'B').length;
+    const psModeHTML = r.gameId === 'pixelsoccer'
+      ? `<div class="rm-form-row">
+          <div class="rm-field">
+            <label for="rm-room-psstadium">ESTADIO</label>
+            <div class="select"><select id="rm-room-psstadium" data-rm="ps-stadium" ${canEdit ? '' : 'disabled'}>
+              <option value="arena" ${psStadium === 'arena' ? 'selected' : ''}>Pixel Arena</option>
+              <option value="neon" ${psStadium === 'neon' ? 'selected' : ''}>Neon Stadium</option>
+              <option value="tropical" ${psStadium === 'tropical' ? 'selected' : ''}>Tropical Field</option>
+              <option value="sky" ${psStadium === 'sky' ? 'selected' : ''}>Sky Dome</option>
+            </select></div>
+          </div>
+          <div class="rm-field">
+            <label for="rm-room-psformat">FORMATO</label>
+            <div class="select"><select id="rm-room-psformat" data-rm="ps-format" ${canEdit ? '' : 'disabled'}>
+              <option value="1v1" ${psFormat === '1v1' ? 'selected' : ''}>1 vs 1</option>
+              <option value="2v2" ${psFormat === '2v2' ? 'selected' : ''}>2 vs 2</option>
+            </select></div>
+          </div>
+        </div>
+        <div class="rm-form-row">
+          <div class="rm-field">
+            <label for="rm-room-psdur">DURACIÓN</label>
+            <div class="select"><select id="rm-room-psdur" data-rm="ps-dur" ${canEdit ? '' : 'disabled'}>
+              <option value="120" ${psDur === 120 ? 'selected' : ''}>2 min</option>
+              <option value="180" ${psDur === 180 ? 'selected' : ''}>3 min</option>
+              <option value="300" ${psDur === 300 ? 'selected' : ''}>5 min</option>
+            </select></div>
+          </div>
+          <div class="rm-field">
+            <label for="rm-room-psteam">TU EQUIPO</label>
+            <div class="select"><select id="rm-room-psteam" data-rm="ps-team" ${r.state === 'lobby' ? '' : 'disabled'}>
+              <option value="A" ${psMyTeam === 'A' ? 'selected' : ''}>Equipo A (Azul)</option>
+              <option value="B" ${psMyTeam === 'B' ? 'selected' : ''}>Equipo B (Rojo)</option>
+            </select></div>
+          </div>
+        </div>
+        <div class="rm-vis-row" style="gap:8px;flex-wrap:wrap">
+          <span class="ps-team-summary"><b class="ps-team-tag-a">AZUL: ${psCountA}</b> · <b class="ps-team-tag-b">ROJO: ${psCountB}</b></span>
+          ${canEdit ? `<button class="btn btn-ghost btn-sm" type="button" data-rm="ps-balance">⚖ Balancear equipos</button>` : ''}
+        </div>`
+      : '';
     return `
       <div class="rm-field">
         <label for="rm-room-game">MINIJUEGO</label>
         <div class="select"><select id="rm-room-game" data-rm="game" ${canEdit ? '' : 'disabled'}>${r.gameId ? '' : '<option value="" selected>SIN MINIJUEGO</option>'}${gameOpts}</select></div>
         <p class="rm-hint">${canEdit ? 'Si lo cambias, todos vuelven a «esperando».' : (isHost ? 'Se puede cambiar en el lobby, no durante la partida.' : 'Solo el anfitrión puede cambiarlo.')}</p>
       </div>
+      ${stopModeHTML}
+      ${tpModeHTML}
+      ${hsModeHTML}
+      ${lqModeHTML}
+      ${mbModeHTML}
+      ${pzModeHTML}
+      ${pkModeHTML}
+      ${psModeHTML}
       <div class="rm-field">
         <span class="rm-label">VISIBILIDAD</span>
         <div class="rm-vis-row">
@@ -561,15 +1127,51 @@
     let alive = true, socket = null, room = null, me = null;
     let joined = false, dead = null, busy = false, needsRejoin = false, promptBusy = false;
     let onlineHandle = null, onlineKey = '';
+    let dismissedMatchId = null, refreshedMatchId = null, initialLastMatchCaptured = false;
+    let chatMessages = [];
+
+    function chatListHTML() {
+      if (!chatMessages.length) {
+        return '<div class="rm-chat-empty">Saluda o coordina con tu grupo aquí.</div>';
+      }
+      return chatMessages.map(m => {
+        const isMe = me && m.userId === me.id;
+        const specTag = m.channel === 'spectator' ? '<span class="rm-chat-tag">ESP</span>' : '';
+        return `<div class="rm-chat-msg ${isMe ? 'is-me' : ''} ${m.channel === 'spectator' ? 'is-spec' : ''}"><b>${esc(m.name || 'JUGADOR')}${specTag}:</b> <span>${esc(m.text || '')}</span></div>`;
+      }).join('');
+    }
+    function refreshChatDOM() {
+      const log = root.querySelector('[data-rm-chat-log]');
+      if (!log) return;
+      log.innerHTML = chatListHTML();
+      log.scrollTop = log.scrollHeight;
+    }
+    async function loadChatHistory() {
+      try {
+        const out = await net.request('room:chatHistory', {});
+        if (!alive || !out || !Array.isArray(out.messages)) return;
+        chatMessages = out.messages.slice(-40);
+        refreshChatDOM();
+      } catch (e) { /* chat history is optional */ }
+    }
 
     const handlers = [];
     function on(sock, ev, fn) { sock.on(ev, fn); handlers.push([ev, fn]); }
     const setConn = status => { if (alive && connEl) connEl.innerHTML = connChip(status); };
     const unsubStatus = net.onStatus(setConn);
+    const onProfileUpdated = e => {
+      if (!alive || !e || !e.detail) return;
+      if (me && me.id === e.detail.id) {
+        me = { ...me, ...e.detail };
+        render();
+      }
+    };
+    window.addEventListener('pv:profile-updated', onProfileUpdated);
     PV.onCleanup(() => {
       alive = false;
       destroyOnline();
       unsubStatus();
+      window.removeEventListener('pv:profile-updated', onProfileUpdated);
       if (socket) for (const [ev, fn] of handlers) socket.off(ev, fn);
     });
 
@@ -650,6 +1252,32 @@
       }
       destroyOnline();
 
+      if (r.lastMatch && r.lastMatch.id) {
+        if (!initialLastMatchCaptured) {
+          initialLastMatchCaptured = true;
+          refreshedMatchId = r.lastMatch.id;
+        } else if (r.state === 'lobby' && r.lastMatch.status === 'finished' && Array.isArray(r.lastMatch.results) && r.lastMatch.results.length && r.lastMatch.id !== refreshedMatchId) {
+          refreshedMatchId = r.lastMatch.id;
+          dismissedMatchId = null;
+          if (PV.progression && PV.progression.authenticated) {
+            setTimeout(() => { if (alive && PV.progression) PV.progression.refresh().catch(() => {}); }, 450);
+          }
+        }
+      } else {
+        initialLastMatchCaptured = true;
+      }
+
+      const showFinishScreen = r.state === 'lobby' && r.lastMatch && r.lastMatch.status === 'finished'
+        && Array.isArray(r.lastMatch.results) && r.lastMatch.results.length
+        && r.lastMatch.id !== dismissedMatchId && r.lastMatch.id === refreshedMatchId && initialLastMatchCaptured
+        && !!(r.lastMatch.finishedAt && Date.now() - r.lastMatch.finishedAt < 600000);
+
+      if (showFinishScreen) {
+        if (subEl) subEl.textContent = 'Partida finalizada · ' + (isHost ? 'Eres el anfitrión' : 'Eres jugador');
+        root.innerHTML = finishScreenHTML(r, me);
+        return;
+      }
+
       if (subEl) subEl.textContent = (r.isPublic ? 'Sala pública' : 'Sala privada') + ' · ' + (r.state === 'in_game' ? 'Partida en curso' : 'Esperando jugadores') + ' · ' + (isHost ? 'Eres el anfitrión' : 'Eres jugador');
       root.innerHTML = `
         <div class="rooms-grid">
@@ -665,6 +1293,14 @@
               <div class="panel-title">${icon('spark', 16)} ${r.state === 'in_game' ? 'PARTIDA' : 'LISTOS PARA JUGAR'}</div>
               ${actionsHTML(r, isHost, meP)}
             </section>
+            <section class="panel rm-panel rm-chat-panel">
+              <div class="panel-title">${icon('users', 16)} CHAT DE SALA</div>
+              <div class="rm-chat-log" data-rm-chat-log>${chatListHTML()}</div>
+              <form class="rm-chat-form" data-rm-chat-form>
+                <input type="text" maxlength="180" autocomplete="off" placeholder="Escribe un mensaje…" aria-label="Mensaje de chat">
+                <button class="btn btn-primary btn-sm" type="submit">Enviar</button>
+              </form>
+            </section>
           </div>
           <div class="rooms-col">
             <section class="panel rm-panel">
@@ -678,7 +1314,7 @@
             </section>
             <section class="panel rm-panel">
               <div class="panel-title">${icon('gear', 16)} AJUSTES DE LA SALA</div>
-              ${settingsHTML(r, isHost)}
+              ${settingsHTML(r, isHost, meP)}
               <p class="rm-hint">Máximo ${r.maxPlayers} jugadores · mínimo ${r.minPlayers} para iniciar.</p>
             </section>
             ${rulesPanelHTML(r)}
@@ -741,6 +1377,8 @@
         if (!alive) return;
         saveSession(code, out.token);
         room = out.room; joined = true; dead = null;
+        chatMessages = [];
+        loadChatHistory();
         PV.sfx('win');
         render();
       } catch (err) {
@@ -791,6 +1429,13 @@
         if (!data || data.code !== code) return;
         toastOk('PARTIDA CANCELADA', 'Un jugador se desconectó; la sala vuelve al lobby.', 'clock', 'var(--a4)');
       });
+      on(sock, 'room:chat', msg => {
+        if (!alive || !msg || typeof msg.text !== 'string') return;
+        if (chatMessages.some(x => x.id && msg.id && x.id === msg.id)) return;
+        chatMessages.push(msg);
+        if (chatMessages.length > 40) chatMessages.splice(0, chatMessages.length - 40);
+        refreshChatDOM();
+      });
       on(sock, 'disconnect', reason => {
         if (reason === 'io client disconnect') return;
         if (joined) needsRejoin = true;
@@ -804,6 +1449,7 @@
           const out = await net.request('room:rejoin', { code, token: sess.token });
           if (!alive) return;
           room = out.room; joined = true; dead = null;
+          loadChatHistory();
           render();
           toastOk('RECONECTADO', 'Has vuelto a la sala ' + code, 'wifi', 'var(--a3)');
         } catch (err) {
@@ -823,6 +1469,20 @@
       if (a === 'join') { PV.sfx('click'); doJoin(); return; }
       if (!room || !joined) return;
       PV.sfx('click');
+      if (a === 'view-albums') {
+        if (PV.openTelephoneAlbumsModal && PV._lastTelephoneAlbums) PV.openTelephoneAlbumsModal(PV._lastTelephoneAlbums);
+        return;
+      }
+      if (a === 'close-results') {
+        if (room && room.lastMatch && room.lastMatch.id) dismissedMatchId = room.lastMatch.id;
+        render();
+        return;
+      }
+      if (a === 'play-again') {
+        if (room && room.lastMatch && room.lastMatch.id) dismissedMatchId = room.lastMatch.id;
+        act('room:ready', { ready: true });
+        return;
+      }
       if (a === 'ready') act('room:ready', { ready: b.dataset.ready === '1' });
       else if (a === 'start') act('room:start', {});
       else if (a === 'end') act('room:end', {});
@@ -838,6 +1498,22 @@
           onConfirm: () => { act('room:kick', { userId: uid }); }
         });
       } else if (a === 'copy-code') copyInvite(room.code, 'CÓDIGO COPIADO');
+      else if (a === 'pz-upload') {
+        if (!room || room.isPublic) return;
+        PV.loadGame('puzzles').then(ok => {
+          if (!ok || !window.PV_PUZZLES) return;
+          window.PV_PUZZLES.openCustomImageModal({
+            allowPieces: false,
+            onConfirm: ({ dataUrl }) => {
+              act('room:setGameOptions', { gameOptions: { puzzleCustomImage: dataUrl } });
+            }
+          });
+        });
+      } else if (a === 'pz-clear-img') {
+        act('room:setGameOptions', { gameOptions: { puzzleCustomImage: null } });
+      } else if (a === 'ps-balance') {
+        act('room:balanceTeams', {});
+      }
       else if (a === 'copy-link') copyInvite(inviteLink(room.code), 'ENLACE COPIADO');
       else if (a === 'leave') {
         const isHost = room.hostId === me.id;
@@ -863,16 +1539,84 @@
     });
     root.addEventListener('change', e => {
       const sel = e.target.closest('[data-rm="game"]');
-      if (!sel || sel.disabled) return;
-      act('room:selectGame', { gameId: sel.value });
+      if (sel && !sel.disabled) { act('room:selectGame', { gameId: sel.value }); return; }
+      const modeSel = e.target.closest('[data-rm="stop-mode"]');
+      if (modeSel && !modeSel.disabled) { act('room:setGameOptions', { gameOptions: { stopMode: modeSel.value } }); return; }
+      const tpMode = e.target.closest('[data-rm="tp-mode"]');
+      if (tpMode && !tpMode.disabled) { act('room:setGameOptions', { gameOptions: { telephoneMode: tpMode.value } }); return; }
+      const tpSpeed = e.target.closest('[data-rm="tp-speed"]');
+      if (tpSpeed && !tpSpeed.disabled) { act('room:setGameOptions', { gameOptions: { telephoneSpeed: tpSpeed.value } }); return; }
+      const tpRounds = e.target.closest('[data-rm="tp-rounds"]');
+      if (tpRounds && !tpRounds.disabled) { act('room:setGameOptions', { gameOptions: { telephoneRounds: Number(tpRounds.value) || 0 } }); return; }
+      const hsHide = e.target.closest('[data-rm="hs-hide"]');
+      if (hsHide && !hsHide.disabled) { act('room:setGameOptions', { gameOptions: { hideTimeSec: Number(hsHide.value) || 25 } }); return; }
+      const hsSeek = e.target.closest('[data-rm="hs-seek"]');
+      if (hsSeek && !hsSeek.disabled) { act('room:setGameOptions', { gameOptions: { seekTimeSec: Number(hsSeek.value) || 150 } }); return; }
+      const lqWorld = e.target.closest('[data-rm="lq-world"]');
+      if (lqWorld && !lqWorld.disabled) { act('room:setGameOptions', { gameOptions: { luminaWorld: Number(lqWorld.value) || 1 } }); return; }
+      const lqLevel = e.target.closest('[data-rm="lq-level"]');
+      if (lqLevel && !lqLevel.disabled) { act('room:setGameOptions', { gameOptions: { luminaLevel: Number(lqLevel.value) || 1 } }); return; }
+      const pzMode = e.target.closest('[data-rm="pz-mode"]');
+      if (pzMode && !pzMode.disabled) { act('room:setGameOptions', { gameOptions: { puzzleMode: pzMode.value } }); return; }
+      const pzPieces = e.target.closest('[data-rm="pz-pieces"]');
+      if (pzPieces && !pzPieces.disabled) { act('room:setGameOptions', { gameOptions: { puzzlePieces: Number(pzPieces.value) || 24 } }); return; }
+      const pzImg = e.target.closest('[data-rm="pz-img"]');
+      if (pzImg && !pzImg.disabled) { act('room:setGameOptions', { gameOptions: { puzzleImageId: pzImg.value, puzzleCustomImage: null } }); return; }
+      const pzRot = e.target.closest('[data-rm="pz-rot"]');
+      if (pzRot && !pzRot.disabled) { act('room:setGameOptions', { gameOptions: { puzzleRotation: !!pzRot.checked } }); return; }
+      const mbLevel = e.target.closest('[data-rm="mb-level"]');
+      if (mbLevel && !mbLevel.disabled) { act('room:setGameOptions', { gameOptions: { marioLevel: Number(mbLevel.value) || 1 } }); return; }
+      const pkTrack = e.target.closest('[data-rm="pk-track"]');
+      if (pkTrack && !pkTrack.disabled) { act('room:setGameOptions', { gameOptions: { kartTrack: pkTrack.value } }); return; }
+      const pkMode = e.target.closest('[data-rm="pk-mode"]');
+      if (pkMode && !pkMode.disabled) { act('room:setGameOptions', { gameOptions: { kartMode: pkMode.value } }); return; }
+      const pkLaps = e.target.closest('[data-rm="pk-laps"]');
+      if (pkLaps && !pkLaps.disabled) { act('room:setGameOptions', { gameOptions: { kartLaps: Number(pkLaps.value) || 3 } }); return; }
+      const pkVeh = e.target.closest('[data-rm="pk-vehicle"]');
+      if (pkVeh && !pkVeh.disabled) { act('room:setVehicle', { vehicleId: pkVeh.value }); return; }
+      const psStadium = e.target.closest('[data-rm="ps-stadium"]');
+      if (psStadium && !psStadium.disabled) { act('room:setGameOptions', { gameOptions: { soccerStadium: psStadium.value } }); return; }
+      const psFormat = e.target.closest('[data-rm="ps-format"]');
+      if (psFormat && !psFormat.disabled) { act('room:setGameOptions', { gameOptions: { soccerFormat: psFormat.value } }); return; }
+      const psDur = e.target.closest('[data-rm="ps-dur"]');
+      if (psDur && !psDur.disabled) { act('room:setGameOptions', { gameOptions: { soccerDuration: Number(psDur.value) || 180 } }); return; }
+      const psTeam = e.target.closest('[data-rm="ps-team"]');
+      if (psTeam && !psTeam.disabled) { act('room:setTeam', { team: psTeam.value }); }
+    });
+    root.addEventListener('submit', async e => {
+      const form = e.target.closest('[data-rm-chat-form]');
+      if (!form) return;
+      e.preventDefault();
+      const input = form.querySelector('input');
+      const text = input ? input.value.trim() : '';
+      if (!text || !joined || !room) return;
+      input.value = '';
+      try {
+        await net.request('room:chat', { text });
+      } catch (err) {
+        toastErr(err);
+      }
     });
 
     /* ---------- boot ---------- */
-    (async () => {
+    async function bootRoom() {
       setConn(net.status);
       try { await net.ready(); }
       catch (err) {
         if (!alive) return;
+        if (err && err.code === 'auth_required') {
+          if (subEl) subEl.textContent = 'Inicia sesión para entrar a la sala ' + code;
+          root.innerHTML = `<section class="panel rm-prompt">
+            <div class="rm-prompt-ico">${icon('user', 34)}</div>
+            <h2 class="rm-prompt-title">Inicia sesión para unirte a ${esc(code)}</h2>
+            <p class="rm-prompt-text">Crea tu perfil con tu nombre o inicia sesión con tu cuenta para entrar en la sala.</p>
+            <div class="row rm-prompt-actions">
+              <button class="btn btn-primary" type="button" data-action="open-auth">${icon('user', 14)} Iniciar sesión o crear perfil</button>
+              <a class="btn btn-ghost" href="#/rooms">${icon('left', 12)} Volver a salas</a>
+            </div>
+          </section>`;
+          return;
+        }
         dead = 'offline';
         renderDead();
         return;
@@ -886,6 +1630,7 @@
           const out = await net.request('room:rejoin', { code, token: sess.token });
           if (!alive) return;
           room = out.room; joined = true; dead = null;
+          loadChatHistory();
           render();
           return;
         } catch (err) {
@@ -903,6 +1648,10 @@
       }
       if (!alive) return;
       renderPrompt();
-    })();
+    }
+    const onRoomAuthReady = () => { if (alive && !socket && !dead) bootRoom(); };
+    window.addEventListener('pv:progression-ready', onRoomAuthReady);
+    PV.onCleanup(() => window.removeEventListener('pv:progression-ready', onRoomAuthReady));
+    bootRoom();
   }
 })();

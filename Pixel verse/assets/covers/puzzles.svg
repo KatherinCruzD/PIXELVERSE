@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="PIXEL PUZZLES">
+  <defs>
+    <linearGradient id="pzBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1026"/>
+      <stop offset="48%" stop-color="#1D2258"/>
+      <stop offset="100%" stop-color="#0A1B36"/>
+    </linearGradient>
+    <radialGradient id="pzGlow1" cx="26%" cy="32%" r="42%">
+      <stop offset="0%" stop-color="#00E5FF" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#00E5FF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pzGlow2" cx="76%" cy="62%" r="44%">
+      <stop offset="0%" stop-color="#FF5E9C" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#FF5E9C" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="p1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="p2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#C084FC"/>
+      <stop offset="100%" stop-color="#6D28D9"/>
+    </linearGradient>
+    <linearGradient id="p3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#F97316"/>
+    </linearGradient>
+    <linearGradient id="p4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4ADE80"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="p5" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FB7185"/>
+      <stop offset="100%" stop-color="#BE123C"/>
+    </linearGradient>
+    <filter id="pzShadow" x="-18%" y="-18%" width="140%" height="145%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#040611" flood-opacity="0.58"/>
+    </filter>
+    <linearGradient id="titleG" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#67E8F9"/>
+      <stop offset="50%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#FF6B9D"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#pzBg)"/>
+  <rect width="800" height="450" fill="url(#pzGlow1)"/>
+  <rect width="800" height="450" fill="url(#pzGlow2)"/>
+
+  <!-- Subtle blueprint grid -->
+  <g opacity="0.14" stroke="#67E8F9" stroke-width="1">
+    <path d="M0 75H800M0 150H800M0 225H800M0 300H800M0 375H800"/>
+    <path d="M100 0V450M200 0V450M300 0V450M400 0V450M500 0V450M600 0V450M700 0V450"/>
+  </g>
+
+  <!-- Floating sparkles -->
+  <g fill="#FEF08A" opacity="0.85">
+    <circle cx="96" cy="88" r="3"/>
+    <circle cx="152" cy="364" r="2.5"/>
+    <circle cx="696" cy="92" r="3.5"/>
+    <circle cx="640" cy="356" r="2.5"/>
+    <path d="M132 150 l4 12 12 4 -12 4 -4 12 -4 -12 -12 -4 12 -4Z"/>
+    <path d="M712 220 l3.5 10 10 3.5 -10 3.5 -3.5 10 -3.5 -10 -10 -3.5 10 -3.5Z" fill="#67E8F9"/>
+  </g>
+
+  <!-- Interlocking Bezier puzzle cluster (centered right-top / dramatic composition) -->
+  <g filter="url(#pzShadow)" transform="translate(212, 46)">
+    <!-- Piece 1 (top-left, cyan) -->
+    <path d="M10 10 H126 V46 C148 46 154 74 134 80 C124 83 124 94 134 97 C154 103 148 131 126 131 V136 H82 C82 114 54 108 48 128 C45 138 34 138 31 128 C25 108 10 114 10 136 Z" fill="url(#p1)" stroke="#E0F2FE" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M22 22 H112" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity="0.45"/>
+
+    <!-- Piece 2 (top-middle, violet) -->
+    <path d="M128 10 H244 V136 H198 C198 158 170 164 164 144 C161 134 150 134 147 144 C141 164 128 158 128 136 V131 C150 131 156 103 136 97 C126 94 126 83 136 80 C156 74 150 46 128 46 Z" fill="url(#p2)" stroke="#F3E8FF" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="186" cy="70" r="22" fill="#FFFFFF" opacity="0.16"/>
+
+    <!-- Piece 3 (bottom-left, emerald) -->
+    <path d="M10 138 C10 116 25 110 31 130 C34 140 45 140 48 130 C54 110 82 116 82 138 H126 V182 C104 182 98 210 118 216 C128 219 128 230 118 233 C98 239 104 264 126 264 H10 Z" fill="url(#p4)" stroke="#DCFCE7" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M26 244 Q64 196 102 244" fill="none" stroke="#FFFFFF" stroke-width="3" opacity="0.35" stroke-linecap="round"/>
+
+    <!-- Piece 4 (bottom-middle, coral/rose) -->
+    <path d="M128 138 C128 160 141 166 147 146 C150 136 161 136 164 146 C170 166 198 160 198 138 H244 V264 H128 C106 264 100 239 120 233 C130 230 130 219 120 216 C100 210 106 182 128 182 Z" fill="url(#p5)" stroke="#FFE4E6" stroke-width="3" stroke-linejoin="round"/>
+
+    <!-- Piece 5 (floating snapping piece, gold/orange) -->
+    <g transform="translate(274, 62) rotate(11)">
+      <path d="M10 10 H116 V46 C138 46 144 74 124 80 C114 83 114 94 124 97 C144 103 138 131 116 131 H10 V94 C-12 94 -18 66 2 60 C12 57 12 46 2 43 C-18 37 -12 10 10 10 Z" fill="url(#p3)" stroke="#FEF9C3" stroke-width="3.5" stroke-linejoin="round"/>
+      <path d="M24 24 H98" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+    </g>
+    <!-- Snap trajectory arc -->
+    <path d="M250 112 Q266 100 282 118" fill="none" stroke="#FEF08A" stroke-width="3" stroke-dasharray="6 6" stroke-linecap="round"/>
+  </g>
+
+  <!-- Title plate -->
+  <g transform="translate(400, 386)" text-anchor="middle">
+    <text x="0" y="-24" fill="#67E8F9" font-family="monospace" font-size="14" font-weight="700" letter-spacing="4">12–500 PIEZAS · SOLO &amp; CO-OP ONLINE</text>
+    <text x="3" y="22" fill="#040712" font-family="sans-serif" font-size="56" font-weight="900" letter-spacing="3">PIXEL PUZZLES</text>
+    <text x="0" y="18" fill="url(#titleG)" font-family="sans-serif" font-size="56" font-weight="900" letter-spacing="3">PIXEL PUZZLES</text>
+  </g>
+</svg>

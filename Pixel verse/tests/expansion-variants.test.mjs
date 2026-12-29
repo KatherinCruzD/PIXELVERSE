@@ -61,17 +61,25 @@ test('Trivia permite categoría, duelo y preguntas rápidas', async () => {
   }
 });
 
-test('Teléfono permite historias y monstruo con dibujo acumulado', async () => {
-  for (const mode of ['story', 'monster', 'chain']) {
+test('Teléfono permite modos estilo Gartic Phone (animación, historia, cadáver exquisito)', async () => {
+  for (const mode of ['story', 'animation', 'exquisite']) {
     const r = await harness.openRoom('telephone', 3);
     try {
       assert.equal((await r.action(0, 'select_mode', { mode })).ok, true);
       const e = r.engine;
-      e.tick(e.phaseEndsAt);
-      if (mode === 'monster') {
+      assert.equal(e.mode, mode);
+      if (mode === 'story') {
+        assert.equal(e.phase, 'writing');
+        e.tick(e.phaseEndsAt);
+        assert.equal(e.phase, 'writing');
+        assert.equal(e.stepKind, 'story_continue');
+      } else {
         assert.equal(e.phase, 'drawing');
-        assert.equal(e.getState(r.users[0].id).you.input.text, 'Añade una parte al monstruo colectivo');
-      } else assert.equal(e.phase, 'guessing');
+        e.tick(e.phaseEndsAt);
+        assert.equal(e.phase, 'drawing');
+        if (mode === 'animation') assert.equal(e.getState(r.users[0].id).stepMeta.onionSkin, true);
+        if (mode === 'exquisite') assert.equal(e.getState(r.users[0].id).stepMeta.guideEdge, 'bottom');
+      }
     } finally { await r.close(); }
   }
 });

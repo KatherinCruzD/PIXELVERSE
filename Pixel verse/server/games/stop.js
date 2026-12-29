@@ -1,20 +1,22 @@
 'use strict';
 /* PIXELVERSE — STOP / BASTA (online engine, 2–12 players).
-   Phases: writing (60 s) → closing (10 s after first ¡BASTA!) → validation (15 s,
-   players flag doubtful rival answers) → round_result (6 s) → next round / finish.
-   Scoring per category: valid & unique 100, valid & repeated 50, invalid/empty 0,
-   +20 bonus for the ¡BASTA! caller if all five answers are valid. */
+   Modalities:
+   - classic: fixed 7 basic categories (Nombre, Apellido, Ciudad, Cosa, Animal, Fruta, Color).
+   - random (alias: chaos): rotates categories from a broad creative pool without repeats.
+   Phases:
+   - writing (60 s) → closing (10 s after first ¡BASTA!)
+   - validation (player voting: Válida / Inválida — NO automatic timeout; host advances)
+   - round_result (round scores — NO automatic timeout; host advances or finishes)
+   Scoring per category: valid & unique 100, repeated (exact same word ignoring case/accents/extra spaces) 0,
+   invalidated/empty 0, +20 bonus for the ¡BASTA! caller if all round answers are valid. */
 const { BaseGame } = require('./base');
-const { GameError, makeRng, shuffle, normalizeWord, rankResults } = require('./util');
-const { TRADITIONAL, CHAOS } = require('./stop-categories');
+const { GameError, makeRng, shuffle, normalizeText, normalizeWord, rankResults } = require('./util');
+const { CLASSIC_CATEGORIES, TRADITIONAL, CHAOS, RANDOM_POOL } = require('./stop-categories');
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'L', 'M', 'N', 'O', 'P', 'R', 'S', 'T', 'V'];
-const CATEGORIES = ['NOMBRE', 'ANIMAL', 'CIUDAD O PAÍS', 'COMIDA', 'OBJETO'];
 const ROUNDS = 5;
 const WRITING_MS = 60000;
 const CLOSING_MS = 10000;
-const VALIDATION_MS = 15000;
-const RESULT_MS = 6000;
 const MAX_ANSWER_LEN = 32;
 
 function cleanAnswer(raw) {
@@ -31,19 +33,41 @@ function answersArray(input, categories) {
   return categories.map((_, i) => cleanAnswer(arr[i]));
 }
 
+function duplicateKey(raw) {
+  return normalizeText(cleanAnswer(raw));
+}
+
+function normalizeStopMode(raw) {
+  return (raw === 'random' || raw === 'chaos') ? 'random' : 'classic';
+}
+
 class StopGame extends BaseGame {
   constructor(ctx, opts) {
     super(ctx, opts);
     this.rng = makeRng((ctx.seed ^ 0x51ed270b) >>> 0);
-    this.categories = CATEGORIES.slice();
-    this.stopConfig = null;
-    this.usedCategories = new Set();
-    this.combinations = new Set();
-    this.wheel = null;
+    this.hostId = (opts && opts.hostId) || this.playerIds[0];
     this.totalRounds = ROUNDS;
     this.letters = shuffle(this.rng, LETTERS).slice(0, ROUNDS);
     this.scores = {};
     for (const id of this.playerIds) this.scores[id] = 0;
+
+    this.usedCategories = new Set();
+    this.combinations = new Set();
+    this.wheel = null;
+    this.votes = new Map(); // key `${targetId}:${cat}` -> Map(voterId -> 'valid'|'invalid')
+    this.reviewCategory = 0;
+
+    const initialMode = normalizeStopMode(opts && opts.gameOptions && opts.gameOptions.stopMode);
+    this.stopMode = initialMode;
+    this.stopConfig = {
+      mode: initialMode,
+      count: CLASSIC_CATEGORIES.length,
+      traditional: CLASSIC_CATEGORIES.slice(),
+      mix: false,
+      rotate: true,
+      difficulty: 'mixto'
+    };
+    this.categories = initialMode === 'classic' ? CLASSIC_CATEGORIES.slice() : [];
     this.answers = new Map();
     this._startRound(0, this.startedAt);
   }
@@ -51,7 +75,9 @@ class StopGame extends BaseGame {
   /* ---------------- round setup / transitions ---------------- */
 
   _startRound(index, now) {
-    if (this.stopConfig?.mode === 'chaos') this._selectCategories();
+    if (this.stopMode === 'random') this._selectCategories();
+    else if (!this.categories.length) this.categories = this.stopConfig.traditional.slice();
+
     this.round = index + 1;
     this.letter = this.letters[index];
     this.phase = 'writing';
@@ -60,9 +86,9 @@ class StopGame extends BaseGame {
     this.bastaAt = null;
     this.bastaBonus = null;
     this.readyValidation = new Set();
-    this.flags = [];
+    this.votes = new Map();
+    this.reviewCategory = 0;
     this.submissions = null;
-    this._baseReason = new Map();
     this.lastRound = null;
     this.answers = new Map();
     for (const id of this.playerIds) this.answers.set(id, this.categories.map(() => ''));
@@ -70,15 +96,27 @@ class StopGame extends BaseGame {
   }
 
   configureStop(mode, options = {}, now) {
-    const count = Math.max(3, Math.min(10, Math.floor(Number(options.count) || 5)));
-    const traditional = Array.isArray(options.traditional)
-      ? TRADITIONAL.filter(c => options.traditional.includes(c)).slice(0, 10) : TRADITIONAL.slice(0, count);
-    if (mode === 'classic' && traditional.length < 3) throw new GameError('categories', 'Elige al menos tres categorías');
-    this.stopConfig = { mode, count, traditional, mix: !!options.mix, rotate: options.rotate !== false,
-      difficulty: Object.hasOwn(CHAOS, options.difficulty) ? options.difficulty : 'mixto' };
+    const normalized = normalizeStopMode(mode);
+    const count = Math.max(3, Math.min(10, Math.floor(Number(options.count) || CLASSIC_CATEGORIES.length)));
+    const hasExplicitTraditional = Array.isArray(options.traditional) && options.traditional.length > 0;
+    const traditional = hasExplicitTraditional
+      ? TRADITIONAL.filter(c => options.traditional.includes(c)).slice(0, 10)
+      : CLASSIC_CATEGORIES.slice();
+    if (normalized === 'classic' && traditional.length < 3) {
+      throw new GameError('categories', 'Elige al menos tres categorías');
+    }
+    this.stopMode = normalized;
+    this.stopConfig = {
+      mode: normalized,
+      count,
+      traditional,
+      mix: !!options.mix,
+      rotate: options.rotate !== false,
+      difficulty: Object.hasOwn(CHAOS, options.difficulty) ? options.difficulty : 'mixto'
+    };
     this.usedCategories.clear();
     this.combinations.clear();
-    this.categories = mode === 'classic' ? traditional : [];
+    this.categories = normalized === 'classic' ? traditional.slice() : [];
     this.wheel = null;
     this._startRound(0, now);
   }
@@ -86,17 +124,17 @@ class StopGame extends BaseGame {
   _selectCategories() {
     const cfg = this.stopConfig;
     if (!cfg.rotate && this.categories.length) return;
-    const pool = cfg.difficulty === 'mixto' ? Object.values(CHAOS).flat() : CHAOS[cfg.difficulty];
+    const pool = cfg.difficulty === 'mixto' ? RANDOM_POOL : (CHAOS[cfg.difficulty] || RANDOM_POOL);
     const candidates = cfg.mix ? pool.concat(TRADITIONAL) : pool;
     let fresh = shuffle(this.rng, candidates.filter(c => !this.usedCategories.has(c)));
     if (fresh.length < cfg.count) {
       this.usedCategories.clear();
       fresh = shuffle(this.rng, candidates.filter(c => !this.categories.includes(c)));
     }
-    let selected = fresh.slice(0, cfg.count);
+    const selected = fresh.slice(0, cfg.count);
     if (cfg.mix && !selected.some(c => TRADITIONAL.includes(c))) {
-      const traditional = fresh.find(c => TRADITIONAL.includes(c)) || TRADITIONAL[0];
-      selected[selected.length - 1] = traditional;
+      const trad = fresh.find(c => TRADITIONAL.includes(c)) || TRADITIONAL[0];
+      selected[selected.length - 1] = trad;
     }
     let signature = selected.slice().sort().join('|');
     if (this.combinations.has(signature) && fresh.length > cfg.count) {
@@ -112,91 +150,147 @@ class StopGame extends BaseGame {
     this.wheel = { options: wheel, selected: wheel.indexOf(winner) };
   }
 
-  _enterValidation(now) {
+  _enterValidation() {
     this.phase = 'validation';
-    this.phaseEndsAt = now + VALIDATION_MS;
+    this.phaseEndsAt = null; // Host controls review progression (no forced timer)
+    this.reviewCategory = 0;
     this.readyValidation = new Set();
-    this.flags = [];
+    this.votes = new Map();
     this.submissions = new Map();
-    this._baseReason = new Map();
     for (const id of this.playerIds) {
       const subs = (this.answers.get(id) || this.categories.map(() => '')).map(cleanAnswer);
       this.submissions.set(id, subs);
-      this._baseReason.set(id, subs.map(a => this._baseCheck(a)));
     }
     this.touch();
   }
 
-  _baseCheck(answer) {
-    const nw = normalizeWord(answer);
-    if (!answer || !nw.length) return 'empty';
-    if (nw.length < 2) return 'short';
-    if (nw[0] !== this.letter) return 'letter';
-    return 'ok';
+  _voteKey(targetId, cat) {
+    return `${targetId}:${cat}`;
   }
 
-  /* Majority of the other active players must flag an answer to reject it. */
-  _isRejected(targetId, cat) {
-    const others = this.activeIds().filter(id => id !== targetId);
-    if (!others.length) return false;
-    const needed = Math.floor(others.length / 2) + 1;
-    let n = 0;
-    for (const f of this.flags) {
-      if (f.targetId === targetId && f.cat === cat && others.includes(f.from)) n++;
+  _getVoteMap(targetId, cat) {
+    return this.votes.get(this._voteKey(targetId, cat)) || null;
+  }
+
+  _setVote(voterId, targetId, cat, value) {
+    const key = this._voteKey(targetId, cat);
+    let m = this.votes.get(key);
+    if (value === null) {
+      if (m) {
+        m.delete(voterId);
+        if (!m.size) this.votes.delete(key);
+      }
+      return;
     }
-    return n >= needed;
+    if (!m) {
+      m = new Map();
+      this.votes.set(key, m);
+    }
+    m.set(voterId, value);
   }
 
-  _finishValidation(now) {
+  _voteCounts(targetId, cat) {
+    const others = this.activeIds().filter(id => id !== targetId);
+    const m = this._getVoteMap(targetId, cat);
+    let valid = 0;
+    let invalid = 0;
+    if (m) {
+      for (const [voterId, val] of m.entries()) {
+        if (!others.includes(voterId)) continue;
+        if (val === 'valid') valid += 1;
+        else if (val === 'invalid') invalid += 1;
+      }
+    }
+    return { valid, invalid, totalVoters: others.length, rejected: invalid > valid };
+  }
+
+  _letterMismatch(answer) {
+    const nw = normalizeWord(answer);
+    if (!answer || !nw.length) return false;
+    return nw[0] !== this.letter;
+  }
+
+  _finishValidation() {
     if (this.phase !== 'validation') return;
     const active = this.activeIds();
     const rows = [];
-    const roundPoints = {};
-    const validCells = []; // per active player: [{answer, word, valid, reason, count}]
+    const validCells = [];
+
     for (const id of active) {
       const subs = this.submissions.get(id) || this.categories.map(() => '');
-      const reasons = this._baseReason.get(id) || [];
       validCells.push(subs.map((answer, cat) => {
-        const base = reasons[cat] || 'empty';
-        const rejected = base === 'ok' && this._isRejected(id, cat);
+        const clean = cleanAnswer(answer);
+        if (!clean) {
+          return { answer: '', word: '', valid: false, reason: 'empty', votesValid: 0, votesInvalid: 0 };
+        }
+        const vc = this._voteCounts(id, cat);
+        const valid = !vc.rejected;
         return {
-          answer,
-          word: normalizeWord(answer),
-          valid: base === 'ok' && !rejected,
-          reason: base === 'ok' ? (rejected ? 'flagged' : 'ok') : base
+          answer: clean,
+          word: normalizeWord(clean),
+          dupKey: duplicateKey(clean),
+          valid,
+          duplicate: false,
+          reason: valid ? 'ok' : 'rejected',
+          votesValid: vc.valid,
+          votesInvalid: vc.invalid
         };
       }));
     }
-    // Uniqueness per category among valid answers of active players.
+
+    // STOP 2.0: repeated answers (ignoring case, extra spaces and accents) are automatically invalidated with 0 pts.
     for (let cat = 0; cat < this.categories.length; cat++) {
       const counts = new Map();
       for (const cells of validCells) {
         const c = cells[cat];
-        if (c.valid && c.word) counts.set(c.word, (counts.get(c.word) || 0) + 1);
+        if (c.valid && c.dupKey) counts.set(c.dupKey, (counts.get(c.dupKey) || 0) + 1);
       }
       for (const cells of validCells) {
         const c = cells[cat];
-        c.count = c.valid ? counts.get(c.word) || 1 : 0;
-        c.points = !c.valid ? 0 : (c.count === 1 ? 100 : 50);
+        if (!c.valid) {
+          c.count = 0;
+          c.points = 0;
+        } else {
+          c.count = counts.get(c.dupKey) || 1;
+          if (c.count > 1) {
+            c.valid = false;
+            c.duplicate = true;
+            c.reason = 'duplicate';
+            c.points = 0;
+          } else {
+            c.points = 100;
+          }
+        }
       }
     }
+
     active.forEach((id, idx) => {
       const cells = validCells[idx];
-      const cellOut = cells.map(c => ({ answer: c.answer, valid: c.valid, reason: c.reason, count: c.count, points: c.points }));
+      const cellOut = cells.map(c => ({
+        answer: c.answer,
+        valid: c.valid,
+        duplicate: !!c.duplicate,
+        reason: c.reason,
+        count: c.count,
+        points: c.points,
+        votesValid: c.votesValid,
+        votesInvalid: c.votesInvalid
+      }));
       let pts = cellOut.reduce((a, c) => a + c.points, 0);
       let bonus = 0;
-      if (this.bastaBy === id && cellOut.every(c => c.valid) && active.includes(id)) bonus = 20;
+      if (this.bastaBy === id && cellOut.every(c => c.valid)) bonus = 20;
       pts += bonus;
-      roundPoints[id] = pts;
       this.scores[id] = (this.scores[id] || 0) + pts;
       const p = this.player(id);
       rows.push({ userId: id, name: p.name, avatar: p.avatar, roundScore: pts, bastaBonus: bonus, left: false, cells: cellOut });
     });
+
     for (const id of this.playerIds) {
       if (active.includes(id)) continue;
       const p = this.player(id);
       rows.push({ userId: id, name: p.name, avatar: p.avatar, roundScore: 0, bastaBonus: 0, left: true, cells: [] });
     }
+
     this.bastaBonus = null;
     const bonusRow = rows.find(r => r.bastaBonus > 0);
     if (bonusRow) this.bastaBonus = { userId: bonusRow.userId, name: bonusRow.name, points: bonusRow.bastaBonus };
@@ -209,14 +303,14 @@ class StopGame extends BaseGame {
       rows
     };
     this.phase = 'round_result';
-    this.phaseEndsAt = now + RESULT_MS;
+    this.phaseEndsAt = null; // Host controls advancing to next round / finishing
     this.touch();
   }
 
-  _allReadyForValidation() {
-    const connected = this.connectedIds();
-    if (!connected.length) return false;
-    return connected.every(id => this.readyValidation.has(id));
+  _requireHost(userId) {
+    if (userId !== this.hostId) {
+      throw new GameError('not_host', 'Solo el anfitrión puede avanzar la revisión o la ronda');
+    }
   }
 
   /* ---------------- actions ---------------- */
@@ -226,6 +320,7 @@ class StopGame extends BaseGame {
     this.requirePlayer(userId);
     if (this._left.has(userId)) throw new GameError('left_match', 'Has abandonado esta partida');
     const p = payload && typeof payload === 'object' ? payload : {};
+
     if (type === 'set_answers') {
       if (this.phase !== 'writing' && this.phase !== 'closing') {
         throw new GameError('wrong_phase', 'Las respuestas ya están bloqueadas');
@@ -234,6 +329,7 @@ class StopGame extends BaseGame {
       this.touch();
       return;
     }
+
     if (type === 'basta') {
       if (this.phase === 'closing') throw new GameError('basta_called', 'Alguien ya pulsó ¡BASTA!');
       if (this.phase !== 'writing') throw new GameError('wrong_phase', 'Ahora no se puede pulsar ¡BASTA!');
@@ -244,28 +340,98 @@ class StopGame extends BaseGame {
       this.touch();
       return;
     }
-    if (type === 'flag') {
-      if (this.phase !== 'validation') throw new GameError('wrong_phase', 'Solo se puede impugnar durante la validación');
+
+    if (type === 'vote' || type === 'flag') {
+      if (this.phase !== 'validation') {
+        throw new GameError('wrong_phase', 'Solo se puede votar durante la revisión');
+      }
       const targetId = String(p.targetId == null ? '' : p.targetId);
       const cat = Number(p.cat);
-      if (!this.player(targetId) || targetId === userId) throw new GameError('invalid_flag', 'Jugador no válido para impugnar');
-      if (!Number.isInteger(cat) || cat < 0 || cat >= this.categories.length) throw new GameError('invalid_flag', 'Categoría no válida');
+      if (!this.player(targetId) || targetId === userId) {
+        throw new GameError('invalid_flag', 'Jugador no válido para votar');
+      }
+      if (!Number.isInteger(cat) || cat < 0 || cat >= this.categories.length) {
+        throw new GameError('invalid_flag', 'Categoría no válida');
+      }
       const subs = this.submissions.get(targetId) || [];
-      const reason = (this._baseReason.get(targetId) || [])[cat];
-      if (!subs[cat]) throw new GameError('empty_answer', 'Esa respuesta está vacía');
-      if (reason !== 'ok') throw new GameError('already_invalid', 'Esa respuesta ya es inválida');
-      if (this.flags.some(f => f.from === userId && f.targetId === targetId && f.cat === cat)) return; // idempotent
-      this.flags.push({ from: userId, targetId, cat });
+      if (!cleanAnswer(subs[cat])) {
+        throw new GameError('empty_answer', 'Esa respuesta está vacía');
+      }
+      const voteVal = type === 'flag'
+        ? 'invalid'
+        : (p.vote === 'valid' || p.vote === 'invalid' ? p.vote : (p.vote === null ? null : undefined));
+      if (voteVal === undefined) {
+        throw new GameError('invalid_action', 'Voto inválido (usa valid o invalid)');
+      }
+      this._setVote(userId, targetId, cat, voteVal);
       this.touch();
       return;
     }
+
     if (type === 'ready_validation') {
-      if (this.phase !== 'validation') throw new GameError('wrong_phase', 'La validación no está activa');
+      if (this.phase !== 'validation') throw new GameError('wrong_phase', 'La revisión no está activa');
       this.readyValidation.add(userId);
-      if (this._allReadyForValidation()) this._finishValidation(now);
-      else this.touch();
+      this.touch();
       return;
     }
+
+    if (type === 'set_category') {
+      if (this.phase !== 'validation') throw new GameError('wrong_phase', 'La revisión no está activa');
+      this._requireHost(userId);
+      const cat = Number(p.cat);
+      if (!Number.isInteger(cat) || cat < 0 || cat >= this.categories.length) {
+        throw new GameError('invalid_action', 'Categoría fuera de rango');
+      }
+      this.reviewCategory = cat;
+      this.touch();
+      return;
+    }
+
+    if (type === 'prev_category') {
+      if (this.phase !== 'validation') throw new GameError('wrong_phase', 'La revisión no está activa');
+      this._requireHost(userId);
+      if (this.reviewCategory > 0) this.reviewCategory -= 1;
+      this.touch();
+      return;
+    }
+
+    if (type === 'next_category') {
+      if (this.phase !== 'validation') throw new GameError('wrong_phase', 'La revisión no está activa');
+      this._requireHost(userId);
+      if (this.reviewCategory < this.categories.length - 1) {
+        this.reviewCategory += 1;
+        this.touch();
+      } else {
+        this._finishValidation();
+      }
+      return;
+    }
+
+    if (type === 'finish_validation') {
+      if (this.phase !== 'validation') throw new GameError('wrong_phase', 'La revisión no está activa');
+      this._requireHost(userId);
+      this._finishValidation();
+      return;
+    }
+
+    if (type === 'next_round') {
+      if (this.phase !== 'round_result') throw new GameError('wrong_phase', 'Aún no hay resultados de ronda');
+      this._requireHost(userId);
+      if (this.round >= this.totalRounds) this.finish('rounds_complete');
+      else this._startRound(this.round, now);
+      return;
+    }
+
+    if (type === 'end_match') {
+      if (this.phase !== 'round_result' && this.phase !== 'validation') {
+        throw new GameError('wrong_phase', 'No se puede finalizar en esta fase');
+      }
+      this._requireHost(userId);
+      if (this.phase === 'validation') this._finishValidation();
+      this.finish('host_finished');
+      return;
+    }
+
     throw new GameError('invalid_action', 'Acción no válida');
   }
 
@@ -273,19 +439,11 @@ class StopGame extends BaseGame {
 
   tick(now) {
     if (this.finished) return;
-    if (this.phase === 'validation' && this._allReadyForValidation()) { this._finishValidation(now); return; }
-    if (now < this.phaseEndsAt) return;
-    if (this.phase === 'writing' || this.phase === 'closing') {
-      this._enterValidation(now);
-    } else if (this.phase === 'validation') {
-      this._finishValidation(now);
-    } else if (this.phase === 'round_result') {
-      if (this.round >= this.totalRounds) {
-        this.finish('rounds_complete');
-      } else {
-        this._startRound(this.round, now);
-      }
-    }
+    // Only writing and closing advance automatically by timer.
+    // validation and round_result are controlled explicitly by the host.
+    if (this.phase !== 'writing' && this.phase !== 'closing') return;
+    if (this.phaseEndsAt == null || now < this.phaseEndsAt) return;
+    this._enterValidation();
   }
 
   /* ---------------- presence ---------------- */
@@ -297,7 +455,11 @@ class StopGame extends BaseGame {
       this.finish('not_enough_players');
       return;
     }
-    if (this.phase === 'validation' && this._allReadyForValidation()) this._finishValidation(now);
+    if (this.hostId === userId) {
+      const next = this.connectedIds()[0] || this.activeIds()[0];
+      if (next) this.hostId = next;
+    }
+    this.touch();
   }
 
   /* ---------------- views / results ---------------- */
@@ -311,8 +473,12 @@ class StopGame extends BaseGame {
         ? (this.answers.get(id) || []).some(a => a.trim().length > 0)
         : !!(this.submissions && (this.submissions.get(id) || []).some(a => a.trim().length > 0));
       return {
-        userId: id, name: p.name, avatar: p.avatar,
-        connected, left: this._left.has(id),
+        userId: id,
+        name: p.name,
+        avatar: p.avatar,
+        connected,
+        left: this._left.has(id),
+        isHost: id === this.hostId,
         score: this.scores[id] || 0,
         submitted,
         ready: this.readyValidation.has(id),
@@ -327,42 +493,72 @@ class StopGame extends BaseGame {
     const players = this._playersView();
     const state = {
       phase: this.phase,
+      stopMode: this.stopMode,
       round: this.round,
       totalRounds: this.totalRounds,
       letter: this.letter,
       categories: this.categories.slice(),
       wheel: this.wheel,
+      hostId: this.hostId,
+      hostName: nameOf(this.hostId),
+      isHost: userId === this.hostId,
       endsAt: this.phaseEndsAt,
       bastaBy: this.bastaBy,
       bastaName: nameOf(this.bastaBy),
+      reviewCategory: this.reviewCategory,
       players,
       you: {
         answers: (this.answers.get(userId) || this.categories.map(() => '')).slice(),
         submitted: (this.answers.get(userId) || []).some(a => a.trim().length > 0),
         bastaPressed: this.bastaBy === userId,
         ready: this.readyValidation.has(userId),
-        flags: this.flags.filter(f => f.from === userId).map(f => ({ targetId: f.targetId, cat: f.cat }))
+        isHost: userId === this.hostId
       }
     };
     if (this.phase === 'validation' || this.phase === 'round_result') {
       state.submissions = this.players.map(p => ({
-        userId: p.userId, name: p.name, avatar: p.avatar,
+        userId: p.userId,
+        name: p.name,
+        avatar: p.avatar,
         connected: !this._left.has(p.userId) && this._connected.get(p.userId) !== false,
         left: this._left.has(p.userId),
         ready: this.readyValidation.has(p.userId),
         answers: (this.submissions && this.submissions.get(p.userId) || this.categories.map(() => '')).slice()
       }));
       if (this.phase === 'validation') {
-        const flagCounts = {};
+        const active = this.activeIds();
+        const dupCounts = this.categories.map((_, cat) => {
+          const m = new Map();
+          for (const id of active) {
+            const subs = this.submissions.get(id) || [];
+            const k = duplicateKey(subs[cat]);
+            if (k) m.set(k, (m.get(k) || 0) + 1);
+          }
+          return m;
+        });
+        const votesOut = {};
         for (const p of this.players) {
-          flagCounts[p.userId] = this.categories.map((_, cat) => {
-            const others = this.activeIds().filter(id => id !== p.userId);
-            return this.flags.filter(f => f.targetId === p.userId && f.cat === cat && others.includes(f.from)).length;
+          const subs = this.submissions.get(p.userId) || [];
+          votesOut[p.userId] = this.categories.map((_, cat) => {
+            const ans = cleanAnswer(subs[cat]);
+            const dk = duplicateKey(ans);
+            const dupCount = dk ? (dupCounts[cat].get(dk) || 0) : 0;
+            const isDuplicate = dupCount > 1;
+            const vc = this._voteCounts(p.userId, cat);
+            const vm = this._getVoteMap(p.userId, cat);
+            return {
+              valid: vc.valid,
+              invalid: vc.invalid,
+              totalVoters: vc.totalVoters,
+              rejected: ans ? vc.rejected : false,
+              isDuplicate,
+              duplicateCount: dupCount,
+              myVote: vm ? (vm.get(userId) || null) : null,
+              letterMismatch: this._letterMismatch(ans)
+            };
           });
         }
-        state.flagCounts = flagCounts;
-        const others = this.activeIds().filter(id => id !== userId).length;
-        state.flagThreshold = others ? Math.floor(others / 2) + 1 : 1;
+        state.votes = votesOut;
       }
     }
     if (this.phase === 'round_result') {
@@ -380,7 +576,13 @@ class StopGame extends BaseGame {
 }
 
 module.exports = {
-  id: 'stop', title: 'STOP / BASTA', minPlayers: 2, maxPlayers: 12,
+  id: 'stop',
+  title: 'STOP / BASTA',
+  minPlayers: 2,
+  maxPlayers: 12,
   create(ctx, opts) { return new StopGame(ctx, opts); },
-  StopGame, CATEGORIES, LETTERS
+  StopGame,
+  CLASSIC_CATEGORIES,
+  CATEGORIES: CLASSIC_CATEGORIES,
+  LETTERS
 };

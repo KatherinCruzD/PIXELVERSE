@@ -193,7 +193,11 @@ async function createPixelverseServer(overrides = {}) {
   app.use('/api/auth/register', strictLimiter);
   app.use('/api/auth/login', strictLimiter);
   app.use('/api/auth', authLimiter, authRoutes(auth, config));
-  app.use('/api/profile', profileLimiter, profileRoutes(auth, economy));
+  app.use('/api/profile', profileLimiter, profileRoutes(auth, economy, {
+    onProfileUpdated: user => {
+      if (realtime && typeof realtime.syncUserProfile === 'function') realtime.syncUserProfile(user);
+    }
+  }));
   app.use('/api/economy', profileLimiter, economyRoutes(economy));
   app.use('/api/matches', profileLimiter, matchRoutes(economy));
   app.use('/api/rankings', profileLimiter, rankingRoutes(economy));

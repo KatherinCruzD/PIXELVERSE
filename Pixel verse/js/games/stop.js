@@ -3,11 +3,11 @@
   'use strict';
   const GAMES = (window.PV_GAMES = window.PV_GAMES || {});
   const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'L', 'M', 'N', 'O', 'P', 'R', 'S', 'T', 'V'];
-  const CATEGORIES = ['NOMBRE', 'ANIMAL', 'CIUDAD O PAÍS', 'COMIDA', 'OBJETO'];
+  const CATEGORIES = ['NOMBRE', 'APELLIDO', 'CIUDAD', 'COSA', 'ANIMAL', 'FRUTA', 'COLOR'];
   const ROUNDS = 5;
-  const ROUND_MS = 30000;
+  const ROUND_MS = 45000;
   const SUMMARY_MS = 2200;
-  const WIN_SCORE = 1300;
+  const WIN_SCORE = 1800;
 
   function norm(s) {
     return String(s == null ? '' : s)
@@ -37,7 +37,7 @@
     let remaining = ROUND_MS;
     let phase = 'writing';   // writing | summary | done
     let currentLetter = letters[0];
-    let answers = ['', '', '', '', ''];
+    let answers = CATEGORIES.map(() => '');
     let destroyed = false;
     let summaryTimer = 0;
     let lastTick = 0;
@@ -49,7 +49,7 @@
         <div class="onl-letter-box"><span>LETRA</span><b data-s-letter>${letters[0]}</b></div>
         <div class="onl-timer" data-s-timer-wrap><span>TIEMPO</span><b data-s-timer>30</b></div>
       </div>
-      <div class="onl-stop-phase" data-s-phase>ESCRIBIENDO · completa las 5 categorías</div>
+      <div class="onl-stop-phase" data-s-phase>ESCRIBIENDO · completa las ${CATEGORIES.length} categorías</div>
       <div data-s-body></div>
     </div>`;
     const q = sel => container.querySelector(sel);
@@ -62,13 +62,13 @@
     }
 
     function renderRound() {
-      answers = ['', '', '', '', ''];
+      answers = CATEGORIES.map(() => '');
       phase = 'writing';
       remaining = ROUND_MS;
       lastShownSec = -1;
       roundEl.textContent = String(round + 1);
       letterEl.textContent = currentLetter;
-      phaseEl.textContent = 'ESCRIBIENDO · completa las 5 categorías';
+      phaseEl.textContent = 'ESCRIBIENDO · completa las ' + CATEGORIES.length + ' categorías';
       body.innerHTML = `<div class="onl-stop-form">
         ${CATEGORIES.map((c, i) => `<div class="onl-stop-row">
           <label for="solo-stop-${i}"><i>${i + 1}</i><span>${esc(c)}</span></label>
@@ -77,9 +77,9 @@
         </div>`).join('')}
         <div class="onl-stop-actions">
           <button class="btn btn-basta" type="button" data-s-finish>${icon('flag', 16)} ¡TERMINÉ!</button>
-          <span class="onl-stop-saved" data-valid-count>0/5 válidas</span>
+          <span class="onl-stop-saved" data-valid-count>0/${CATEGORIES.length} válidas</span>
         </div>
-        <p class="onl-phase-note">Escribe una respuesta por categoría (mínimo 2 letras y debe empezar por la letra). <b>Enter</b> pasa a la siguiente; pulsa <b>¡TERMINÉ!</b> para cerrar la ronda. Cada respuesta válida suma 100 pts y las 5 válidas dan +20 pts extra.</p>
+        <p class="onl-phase-note">Escribe una respuesta por categoría (mínimo 2 letras y debe empezar por la letra). <b>Enter</b> pasa a la siguiente; pulsa <b>¡TERMINÉ!</b> para cerrar la ronda. Cada respuesta válida suma 100 pts y todas válidas dan +20 pts extra.</p>
       </div>`;
       api.setStatus('RONDA ' + (round + 1) + '/' + ROUNDS + ' · LETRA ' + currentLetter);
       api.setTime(ROUND_MS / 1000);
@@ -95,8 +95,8 @@
       const cnt = validCount();
       const badge = body.querySelector('[data-valid-count]');
       if (badge) {
-        badge.textContent = cnt + '/5 válidas' + (cnt === 5 ? ' · ¡+20 pts de bonus!' : '');
-        badge.classList.toggle('on', cnt === 5);
+        badge.textContent = cnt + '/' + CATEGORIES.length + ' válidas' + (cnt === CATEGORIES.length ? ' · ¡+20 pts de bonus!' : '');
+        badge.classList.toggle('on', cnt === CATEGORIES.length);
       }
       const btn = body.querySelector('[data-s-finish]');
       if (btn) btn.disabled = phase !== 'writing';
@@ -108,7 +108,7 @@
       inputs.forEach((inp, i) => { answers[i] = inp.value; });
       const results = answers.map(a => ({ answer: a.trim(), valid: isValid(a, currentLetter) }));
       const validN = results.filter(r => r.valid).length;
-      const gained = validN * 100 + (validN === 5 ? 20 : 0);
+      const gained = validN * 100 + (validN === CATEGORIES.length ? 20 : 0);
       total += gained;
       api.setScore(total);
       api.setTime(0);
@@ -124,7 +124,7 @@
         <div class="solo-stop-summary-total">
           <span>RONDA ${round + 1} · LETRA ${esc(currentLetter)}</span>
           <b>+${gained} pts</b>
-          ${validN === 5 ? '<em>¡+20 pts de bonus por las 5 válidas!</em>' : ''}
+          ${validN === CATEGORIES.length ? '<em>¡+20 pts de bonus por todas válidas!</em>' : ''}
         </div>
         <p class="onl-phase-note">${round + 1 >= ROUNDS ? 'Última ronda: calculando tu resultado final…' : 'Siguiente ronda en un instante…'}</p>
       </div>`;
@@ -158,7 +158,7 @@
       if (!inp || e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
       if (phase !== 'writing') return;
-      if (inp.dataset.answerCat === '4') {
+      if (Number(inp.dataset.answerCat) === CATEGORIES.length - 1) {
         finishRound();
       } else {
         const next = body.querySelector('[data-answer-cat="' + (Number(inp.dataset.answerCat) + 1) + '"]');

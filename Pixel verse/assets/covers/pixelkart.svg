@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="PIXEL KART">
+  <defs>
+    <linearGradient id="pkBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050819"/>
+      <stop offset="48%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#083344"/>
+    </linearGradient>
+    <linearGradient id="pkSun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="55%" stop-color="#FF5E9C"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="pkRoad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0B1124"/>
+    </linearGradient>
+    <linearGradient id="pkTitle" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="50%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#FF5E9C"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="450" fill="url(#pkBg)"/>
+  <!-- Horizon synth sun -->
+  <circle cx="400" cy="200" r="118" fill="url(#pkSun)" opacity="0.88"/>
+  <g fill="#0F172A" opacity="0.35">
+    <rect x="260" y="210" width="280" height="8"/>
+    <rect x="260" y="228" width="280" height="10"/>
+    <rect x="260" y="248" width="280" height="12"/>
+  </g>
+  <!-- Distant cyber skyline -->
+  <g fill="#0F172A">
+    <rect x="40" y="160" width="44" height="120"/>
+    <rect x="92" y="128" width="52" height="152"/>
+    <rect x="154" y="180" width="38" height="100"/>
+    <rect x="610" y="150" width="52" height="130"/>
+    <rect x="670" y="116" width="60" height="164"/>
+    <rect x="738" y="176" width="42" height="104"/>
+  </g>
+  <!-- Neon highway perspective -->
+  <polygon points="318,268 482,268 790,450 10,450" fill="url(#pkRoad)"/>
+  <line x1="318" y1="268" x2="10" y2="450" stroke="#00E5FF" stroke-width="6"/>
+  <line x1="482" y1="268" x2="790" y2="450" stroke="#FF2BD6" stroke-width="6"/>
+  <g stroke="#FDE047" stroke-width="5" stroke-dasharray="22 18">
+    <line x1="400" y1="268" x2="400" y2="450"/>
+  </g>
+
+  <!-- Stylized turbo kart silhouette + flame trails -->
+  <g transform="translate(278, 250)">
+    <!-- Boost glow trail -->
+    <polygon points="10,72 -120,108 -108,82" fill="#00E5FF" opacity="0.58"/>
+    <polygon points="22,82 -96,120 -82,94" fill="#FF5E9C" opacity="0.52"/>
+    <!-- Rear wing -->
+    <polygon points="24,18 92,10 104,24 34,32" fill="#00E5FF" stroke="#E0F2FE" stroke-width="2"/>
+    <!-- Body -->
+    <path d="M22,52 L64,28 L168,36 L224,58 L210,82 L32,84 Z" fill="#EF4444" stroke="#FEF08A" stroke-width="3" stroke-linejoin="round"/>
+    <!-- Driver helmet -->
+    <circle cx="106" cy="24" r="20" fill="#F8FAFC" stroke="#0F172A" stroke-width="3"/>
+    <path d="M108,16 L124,22 L120,30 L106,26 Z" fill="#00E5FF"/>
+    <!-- Wheels -->
+    <circle cx="54" cy="84" r="24" fill="#0F172A" stroke="#FACC15" stroke-width="5"/>
+    <circle cx="182" cy="84" r="20" fill="#0F172A" stroke="#22D3EE" stroke-width="4"/>
+  </g>
+
+  <!-- Checkered accent & title -->
+  <g transform="translate(400, 92)" text-anchor="middle">
+    <text x="0" y="-26" fill="#67E8F9" font-family="monospace" font-size="14" font-weight="700" letter-spacing="4">4 CIRCUITOS 3D · PBR · NEON DRIFT</text>
+    <text x="3" y="24" fill="#040712" font-family="sans-serif" font-size="60" font-weight="900" letter-spacing="3">PIXEL KART</text>
+    <text x="0" y="20" fill="url(#pkTitle)" font-family="sans-serif" font-size="60" font-weight="900" letter-spacing="3">PIXEL KART</text>
+  </g>
+</svg>

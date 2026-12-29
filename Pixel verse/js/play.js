@@ -8,42 +8,119 @@
      Each module registers itself in window.PV_GAMES[id]. Promises are cached so
      double clicks / prefetch never inject the same script twice. */
   window.PV_GAMES = window.PV_GAMES || {};
-  PV.GAME_MODULES = ['nova', 'memory', 'hyperclick', 'runner', 'blocks', 'survivor', 'circuit', 'commander', 'stop', 'trivia', 'connect4'];
+  PV.GAME_MODULES = ['nova', 'memory', 'hyperclick', 'runner', 'blocks', 'survivor', 'circuit', 'commander', 'stop', 'trivia', 'connect4', 'pacman', 'superpixel', 'obby', 'snake', 'mariobros', 'puzzles', 'pixelkart', 'pixelsoccer'];
   const gameLoads = new Map();
+  let threeLoad = null;
+  let pbrLoad = null;
   PV.gameLoaded = id => !!(window.PV_GAMES && window.PV_GAMES[id]);
 
-  PV.loadGame = function (id) {
-    if (PV.gameLoaded(id)) return Promise.resolve(true);
-    if (typeof id !== 'string' || !/^[a-z0-9_-]+$/.test(id) || PV.GAME_MODULES.indexOf(id) < 0) return Promise.resolve(false);
-    if (gameLoads.has(id)) return gameLoads.get(id);
-    const p = new Promise(resolve => {
+  PV.loadPbrKit = function () {
+    if (window.PV_PBR && window.PV_PBR.createPBRTextureSet) return Promise.resolve(window.PV_PBR);
+    if (pbrLoad) return pbrLoad;
+    pbrLoad = new Promise(resolve => {
       const s = document.createElement('script');
-      s.src = 'js/games/' + id + '.js';
+      s.src = 'js/games/pbr-kit.js';
       s.async = true;
-      s.dataset.game = id;
-      s.onload = () => { gameLoads.delete(id); resolve(PV.gameLoaded(id)); };
+      s.dataset.lib = 'pbr-kit';
+      s.onload = () => resolve(window.PV_PBR || null);
       s.onerror = () => {
-        gameLoads.delete(id);
+        pbrLoad = null;
         if (s.parentNode) s.parentNode.removeChild(s);
-        resolve(false);
+        resolve(null);
       };
       document.head.appendChild(s);
+    });
+    return pbrLoad;
+  };
+
+  PV.loadThree = function () {
+    if (window.THREE && window.THREE.Scene) return Promise.resolve(window.THREE);
+    if (threeLoad) return threeLoad;
+    threeLoad = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'js/vendor/three.min.js';
+      s.async = true;
+      s.dataset.lib = 'three';
+      s.onload = () => {
+        if (window.THREE && window.THREE.Scene) {
+          resolve(window.THREE);
+        } else {
+          threeLoad = null;
+          if (s.parentNode) s.parentNode.removeChild(s);
+          reject(new Error('No se pudo inicializar el motor 3D (Three.js).'));
+        }
+      };
+      s.onerror = () => {
+        threeLoad = null;
+        if (s.parentNode) s.parentNode.removeChild(s);
+        reject(new Error('No se pudo cargar el motor 3D (Three.js). Revisa tu conexión e inténtalo de nuevo.'));
+      };
+      document.head.appendChild(s);
+    });
+    return threeLoad;
+  };
+
+  PV.loadGame = function (id) {
+    const kartReady = id !== 'pixelkart' || (window.PV_KART && window.PV_KART.tracks && window.PV_KART.vehicles && window.PV_KART.physics);
+    const soccerReady = id !== 'pixelsoccer' || (window.PV_SOCCER && window.PV_SOCCER.stadiums && window.PV_SOCCER.characters && window.PV_SOCCER.physics && window.PV_SOCCER.ai);
+    if (PV.gameLoaded(id) && (id !== 'puzzles' || window.PV_PUZZLES_CATALOG) && kartReady && soccerReady) return Promise.resolve(true);
+    if (typeof id !== 'string' || !/^[a-z0-9_-]+$/.test(id) || PV.GAME_MODULES.indexOf(id) < 0) return Promise.resolve(false);
+    if (gameLoads.has(id)) return gameLoads.get(id);
+    const loadOne = src => new Promise(resolve => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.dataset.game = id;
+      s.onload = () => resolve(true);
+      s.onerror = () => { if (s.parentNode) s.parentNode.removeChild(s); resolve(false); };
+      document.head.appendChild(s);
+    });
+    const loadKart = () => loadOne('js/games/kart/tracks.js')
+      .then(() => loadOne('js/games/kart/vehicles.js'))
+      .then(() => loadOne('js/games/kart/physics.js'))
+      .then(() => loadOne('js/games/kart/audio.js'))
+      .then(() => loadOne('js/games/pixelkart.js'));
+    const loadSoccer = () => loadOne('js/games/soccer/stadiums.js')
+      .then(() => loadOne('js/games/soccer/characters.js'))
+      .then(() => loadOne('js/games/soccer/ai.js'))
+      .then(() => loadOne('js/games/soccer/physics.js'))
+      .then(() => loadOne('js/games/soccer/audio.js'))
+      .then(() => loadOne('js/games/pixelsoccer.js'));
+    const p = (id === 'puzzles'
+      ? Promise.all([loadOne('js/games/puzzles-catalog.js'), loadOne('js/games/puzzles.js')])
+      : (id === 'pixelkart' ? loadKart() : (id === 'pixelsoccer' ? loadSoccer() : loadOne('js/games/' + id + '.js')))
+    ).then(() => {
+      gameLoads.delete(id);
+      const kOk = id !== 'pixelkart' || !!(window.PV_KART && window.PV_KART.tracks && window.PV_KART.vehicles && window.PV_KART.physics);
+      const sOk = id !== 'pixelsoccer' || !!(window.PV_SOCCER && window.PV_SOCCER.stadiums && window.PV_SOCCER.characters && window.PV_SOCCER.physics && window.PV_SOCCER.ai);
+      return PV.gameLoaded(id) && (id !== 'puzzles' || !!window.PV_PUZZLES_CATALOG) && kOk && sOk;
     });
     gameLoads.set(id, p);
     return p;
   };
 
+  function canUseFullscreen() {
+    const el = document.documentElement;
+    return !!(
+      (document.fullscreenEnabled || document.webkitFullscreenEnabled) &&
+      el && (el.requestFullscreen || el.webkitRequestFullscreen)
+    );
+  }
+
   function playHTML(g) {
     const snd = state.settings.sfx;
-    return `<section class="play-view" style="--g1:${g.color};--g2:${g.color2}">
+    const hasTouch = !!touchHTML(g.id);
+    const canFs = canUseFullscreen();
+    return `<section class="play-view ${hasTouch ? 'has-touch-controls' : 'no-touch-controls'}" style="--g1:${g.color};--g2:${g.color2}">
       <div class="play-head">
         <a class="icon-btn" href="#/game/${g.id}" aria-label="Volver al juego" title="Volver">${PV.icon('left', 18)}</a>
         <div class="play-title-wrap"><span class="play-kicker">MINIJUEGO · ${g.difficulty.toUpperCase()}</span><h2 class="play-title">${g.title}</h2></div>
+        <div class="play-head-score" id="play-head-score-wrap" aria-label="Puntos"><span class="phs-lbl">PTS</span><b id="play-head-score">0</b></div>
         <div class="play-head-actions">
           <button class="icon-btn" data-action="pause" aria-label="Pausa" title="Pausa (P)">${PV.icon('pause', 16)}</button>
           <button class="icon-btn" data-action="restart" aria-label="Reiniciar" title="Reiniciar (R)">${PV.icon('restart', 16)}</button>
           <button class="icon-btn" data-action="sound" aria-label="Sonido" aria-pressed="${snd}" title="${snd ? 'Silenciar sonido' : 'Activar sonido'}">${PV.icon(snd ? 'sound' : 'mute', 16)}</button>
-          <button class="icon-btn" data-action="fullscreen" aria-label="Pantalla completa" title="Pantalla completa">${PV.icon('expand', 16)}</button>
+          ${canFs ? `<button class="icon-btn" data-action="fullscreen" aria-label="Pantalla completa" aria-pressed="false" title="Pantalla completa">${PV.icon('expand', 16)}</button>` : ''}
         </div>
       </div>
       <div class="hud">
@@ -65,15 +142,47 @@
   }
 
   function touchHTML(id) {
+    if (id === 'pacman' || id === 'survivor' || id === 'snake') {
+      return `<div class="touch-controls touch-dpad mobile-only" role="group" aria-label="Controles de dirección">
+        <button class="touch-btn dpad-up" data-key="ArrowUp" data-hold="1" aria-label="Arriba">↑</button>
+        <button class="touch-btn dpad-left" data-key="ArrowLeft" data-hold="1" aria-label="Izquierda">←</button>
+        <button class="touch-btn dpad-down" data-key="ArrowDown" data-hold="1" aria-label="Abajo">↓</button>
+        <button class="touch-btn dpad-right" data-key="ArrowRight" data-hold="1" aria-label="Derecha">→</button>
+      </div>`;
+    }
+    if (id === 'mariobros') {
+      return `<div class="touch-controls touch-mariobros touch-platformer mobile-only" role="group" aria-label="Controles de plataformas">
+        <div class="touch-pad-left">
+          <button class="touch-btn pad-move" data-key="ArrowLeft" data-hold="1" aria-label="Izquierda">◀</button>
+          <button class="touch-btn pad-move" data-key="ArrowRight" data-hold="1" aria-label="Derecha">▶</button>
+        </div>
+        <div class="touch-pad-right">
+          <button class="touch-btn pad-run" data-key="ShiftLeft" data-hold="1" aria-label="Correr o Fuego">CORRER / FUEGO</button>
+          <button class="touch-btn pad-jump" data-key="Space" data-hold="1" aria-label="Saltar">SALTAR</button>
+        </div>
+      </div>`;
+    }
+    if (id === 'superpixel') {
+      return `<div class="touch-controls touch-platformer mobile-only" role="group" aria-label="Controles de plataforma">
+        <div class="touch-pad-left">
+          <button class="touch-btn pad-move" data-key="ArrowLeft" data-hold="1" aria-label="Izquierda">◀</button>
+          <button class="touch-btn pad-crouch" data-key="ArrowDown" data-hold="1" aria-label="Agacharse">▼</button>
+          <button class="touch-btn pad-move" data-key="ArrowRight" data-hold="1" aria-label="Derecha">▶</button>
+        </div>
+        <div class="touch-pad-right">
+          <button class="touch-btn pad-run" data-key="ShiftLeft" data-hold="1" aria-label="Correr">CORRER</button>
+          <button class="touch-btn pad-jump" data-key="Space" data-hold="1" aria-label="Saltar">SALTAR</button>
+        </div>
+      </div>`;
+    }
     const map = {
       nova: [['←', 'ArrowLeft', true], ['→', 'ArrowRight', true], ['DISPARAR', 'Space', true]],
-      runner: [['SALTAR', 'Space', false]],
-      blocks: [['←', 'ArrowLeft', true], ['→', 'ArrowRight', true], ['↓', 'ArrowDown', true], ['ROTAR', 'ArrowUp', false], ['DROP', 'Space', false], ['RESERVA', 'KeyC', false]],
-      survivor: [['↑', 'ArrowUp', true], ['←', 'ArrowLeft', true], ['↓', 'ArrowDown', true], ['→', 'ArrowRight', true]]
+      runner: [['AGACHARSE', 'ArrowDown', true], ['SALTAR', 'Space', true]],
+      blocks: [['←', 'ArrowLeft', true], ['→', 'ArrowRight', true], ['↓', 'ArrowDown', true], ['ROTAR', 'ArrowUp', false], ['DROP', 'Space', false], ['RESERVA', 'KeyC', false]]
     };
     const btns = map[id];
     if (!btns) return '';
-    return `<div class="touch-controls mobile-only">${btns.map(([label, key, hold]) =>
+    return `<div class="touch-controls touch-${id} mobile-only">${btns.map(([label, key, hold]) =>
       `<button class="touch-btn" data-key="${key}" data-hold="${hold ? 1 : 0}" aria-label="${label}">${label}</button>`).join('')}</div>`;
   }
 
@@ -133,11 +242,16 @@
   };
 
   function initPlay(g) {
+    const playView = document.querySelector('.play-view');
     const arena = document.getElementById('arena');
     const overlay = document.getElementById('arena-overlay');
     const shell = document.getElementById('arena-shell');
+    const hudEl = document.querySelector('.play-view .hud');
+    const headScore = document.getElementById('play-head-score');
+    const headScoreWrap = document.getElementById('play-head-score-wrap');
     const controlsEl = document.getElementById('play-controls');
     const soundBtn = document.querySelector('.play-head-actions [data-action="sound"]');
+    const fsBtn = document.querySelector('.play-head-actions [data-action="fullscreen"]');
     const uiAC = new AbortController();
     let game = null, ended = false, paused = false, loading = false, countdownTimer = null;
     let score = 0, roundToken = 0, serverMatch = null;
@@ -164,7 +278,7 @@
     const api = {
       paused: false,
       colors: [g.color, g.color2],
-      setScore(n) { score = n; setText(el.score, PV.fmt(n)); },
+      setScore(n) { score = n; const txt = PV.fmt(n); setText(el.score, txt); setText(headScore, txt); },
       addScore(n) { api.setScore(score + n); },
       setLives(n) { setText(el.lives, n > 0 ? '♥'.repeat(n) : '—'); },
       setTime(n) {
@@ -179,12 +293,32 @@
       hud(flags) {
         const map = { score: el.scoreW, lives: el.livesW, time: el.timeW, combo: el.comboW, status: el.statusW };
         Object.keys(map).forEach(k => map[k].classList.toggle('hide', !flags[k]));
+        if (headScoreWrap) headScoreWrap.classList.toggle('hide', !flags.score);
+        if (hudEl) {
+          const hasMeta = !!(flags.lives || flags.time || flags.combo || flags.status);
+          hudEl.classList.toggle('hud-has-meta', hasMeta);
+        }
       },
       beep(n) { PV.sfx(n); },
       achievement(id) { PV.unlock(id); },
       end(s, opts) { endGame(s, opts || {}); },
       controls: controlsEl
     };
+
+    function getFsElement() {
+      return document.fullscreenElement || document.webkitFullscreenElement || null;
+    }
+
+    function syncFullscreenState() {
+      const fsEl = getFsElement();
+      const active = !!fsEl && (fsEl === playView || fsEl === shell);
+      if (playView) playView.classList.toggle('is-fullscreen', active);
+      if (fsBtn) {
+        fsBtn.setAttribute('aria-pressed', String(active));
+        fsBtn.setAttribute('aria-label', active ? 'Salir de pantalla completa' : 'Pantalla completa');
+        fsBtn.title = active ? 'Salir de pantalla completa' : 'Pantalla completa';
+      }
+    }
 
     function updateSoundBtn() {
       if (!soundBtn) return;
@@ -197,6 +331,9 @@
 
     function resetHud() {
       el.score.textContent = '0';
+      if (headScore) headScore.textContent = '0';
+      if (headScoreWrap) headScoreWrap.classList.remove('hide');
+      if (hudEl) hudEl.classList.add('hud-has-meta');
       el.lives.textContent = '♥♥♥';
       el.time.textContent = '—';
       el.combo.textContent = 'x1';
@@ -222,42 +359,80 @@
     }
 
     function bindTouch() {
+      const activeBtns = [];
+      const keyNameFor = code => (code === 'Space' ? ' ' : (code === 'ShiftLeft' || code === 'ShiftRight' ? 'Shift' : code));
       controlsEl.querySelectorAll('.touch-btn').forEach(btn => {
         const key = btn.dataset.key;
+        const activePointers = new Set();
+        const emit = type => {
+          window.dispatchEvent(new KeyboardEvent(type, { code: key, key: keyNameFor(key), repeat: false }));
+        };
+        const releaseAll = () => {
+          if (!activePointers.size && !btn.classList.contains('pressed')) return;
+          activePointers.clear();
+          btn.classList.remove('pressed');
+          emit('keyup');
+        };
+        activeBtns.push(releaseAll);
+
         const press = e => {
           e.preventDefault();
-          btn.classList.add('pressed');
-          window.dispatchEvent(new KeyboardEvent('keydown', { code: key, key: key === 'Space' ? ' ' : key }));
+          const pid = e.pointerId != null ? e.pointerId : 'mouse';
+          const wasEmpty = activePointers.size === 0;
+          activePointers.add(pid);
+          if (e.pointerId != null && btn.setPointerCapture) {
+            try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+          }
+          if (wasEmpty) {
+            btn.classList.add('pressed');
+            emit('keydown');
+          }
         };
         const release = e => {
-          if (e) e.preventDefault();
-          if (!btn.classList.contains('pressed')) return;
-          btn.classList.remove('pressed');
-          window.dispatchEvent(new KeyboardEvent('keyup', { code: key, key: key === 'Space' ? ' ' : key }));
+          if (e && e.preventDefault) e.preventDefault();
+          const pid = e && e.pointerId != null ? e.pointerId : 'mouse';
+          if (!activePointers.delete(pid)) return;
+          if (activePointers.size === 0) {
+            btn.classList.remove('pressed');
+            emit('keyup');
+          }
+        };
+        const onLeave = e => {
+          const pid = e && e.pointerId;
+          if (pid != null && btn.hasPointerCapture && btn.hasPointerCapture(pid)) return;
+          release(e);
         };
         btn.addEventListener('pointerdown', press, { signal: uiAC.signal });
         btn.addEventListener('pointerup', release, { signal: uiAC.signal });
-        btn.addEventListener('pointerleave', release, { signal: uiAC.signal });
         btn.addEventListener('pointercancel', release, { signal: uiAC.signal });
+        btn.addEventListener('lostpointercapture', release, { signal: uiAC.signal });
+        btn.addEventListener('pointerleave', onLeave, { signal: uiAC.signal });
+        btn.addEventListener('contextmenu', e => e.preventDefault(), { signal: uiAC.signal });
       });
+      window.addEventListener('blur', () => {
+        activeBtns.forEach(fn => fn());
+      }, { signal: uiAC.signal });
     }
 
     function launch(token) {
       if (ended || token !== roundToken) return;
       loading = true;
-      const fail = () => {
+      const fail = msg => {
         loading = false;
         if (token !== roundToken || ended) return;
-        PV.toast({ title: 'ERROR AL CARGAR', msg: 'No se pudo iniciar el minijuego.', icon: 'close', color: '#ff5c7a' });
+        const text = msg || 'No se pudo iniciar el minijuego.';
+        PV.toast({ title: 'ERROR AL CARGAR', msg: text, icon: 'close', color: '#ff5c7a' });
         overlay.classList.add('active');
         overlay.innerHTML = `<div class="pause-card"><h3>ERROR</h3>
+          <p class="obby-load-msg">${PV.esc(text)}</p>
           <div class="row"><button class="btn btn-primary btn-sm" data-pause="restart">${PV.icon('restart', 12)} REINTENTAR</button>
           <a class="btn btn-ghost btn-sm" href="#/game/${g.id}">${PV.icon('left', 12)} SALIR</a></div></div>`;
       };
-      PV.loadGame(g.id).then(ok => {
+      const mount = ok => {
         if (ended || token !== roundToken) return;
         const factory = ok && window.PV_GAMES[g.id];
         if (!factory) { fail(); return; }
+        clearOverlay();
         try {
           game = factory(arena, api);
           loading = false;
@@ -265,11 +440,29 @@
           console.error(err);
           fail();
         }
-      }).catch(err => { console.error(err); fail(); });
+      };
+      if (g.is3d) {
+        if (!(window.THREE && window.THREE.Scene)) {
+          overlay.classList.add('active');
+          overlay.innerHTML = `<div class="pause-card"><h3>CARGANDO 3D</h3><p class="obby-load-msg">Preparando motor Three.js…</p></div>`;
+        }
+        Promise.all([PV.loadThree(), PV.loadPbrKit(), PV.loadGame(g.id)])
+          .then(([, , ok]) => mount(ok))
+          .catch(err => {
+            console.error(err);
+            fail('No se pudo cargar el motor 3D (Three.js). Comprueba tu conexión y reintenta.');
+          });
+      } else {
+        PV.loadGame(g.id).then(mount).catch(err => { console.error(err); fail(); });
+      }
     }
 
     function startRound() {
       roundToken++;
+      if (g.is3d) {
+        if (PV.loadThree) PV.loadThree().catch(() => {});
+        if (PV.loadPbrKit) PV.loadPbrKit().catch(() => {});
+      }
       serverMatch = PV.progression.startMatch(g.id).catch(() => null);
       ended = false; paused = false; loading = false; score = 0;
       clearConfetti();
@@ -348,7 +541,7 @@
         .then(out => {
           const label = overlay.querySelector('[data-result-xp]');
           if (label && out) label.textContent = '+' + (out.xpAwarded || 0);
-          else if (label) label.textContent = 'Sin sincronizar';
+          else if (label) label.textContent = PV.progression.authenticated ? 'Sin sincronizar' : 'Inicia sesión';
         }).catch(err => {
           const label = overlay.querySelector('[data-result-xp]');
           if (label) label.textContent = 'Sin sincronizar';
@@ -394,11 +587,21 @@
           updateSoundBtn();
           PV.toast({ title: 'SONIDO', msg: state.settings.sfx ? 'Activado' : 'Silenciado', icon: state.settings.sfx ? 'sound' : 'mute', color: state.settings.sfx ? 'var(--a1)' : '#8b93c8', duration: 1500 });
         } else if (a === 'fullscreen') {
-          if (document.fullscreenElement) document.exitFullscreen();
-          else if (shell.requestFullscreen) shell.requestFullscreen().catch(() => {});
+          const fsEl = getFsElement();
+          if (fsEl) {
+            const exit = document.exitFullscreen || document.webkitExitFullscreen;
+            if (exit) { try { const p = exit.call(document); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
+          } else {
+            const target = (window.innerWidth < 768 && playView) ? playView : shell;
+            const req = target && (target.requestFullscreen || target.webkitRequestFullscreen);
+            if (req) { try { const p = req.call(target); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
+          }
         }
       });
     }, { signal: uiAC.signal });
+
+    document.addEventListener('fullscreenchange', syncFullscreenState, { signal: uiAC.signal });
+    document.addEventListener('webkitfullscreenchange', syncFullscreenState, { signal: uiAC.signal });
 
     overlay.addEventListener('click', e => {
       const p = e.target.closest('[data-pause]');
@@ -431,11 +634,18 @@
       overlay.innerHTML = '';
       arena.innerHTML = '';
       controlsEl.innerHTML = '';
+      const fsEl = getFsElement();
+      if (fsEl && (fsEl === playView || fsEl === shell)) {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) { try { const p = exit.call(document); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
+      }
+      if (playView) playView.classList.remove('is-fullscreen');
       document.body.classList.remove('is-playing');
       PV.syncParticles();
     });
 
     updateSoundBtn();
+    syncFullscreenState();
     startRound();
   }
 })();

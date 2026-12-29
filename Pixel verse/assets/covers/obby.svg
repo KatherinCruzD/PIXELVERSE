@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0E1340"/>
+      <stop offset="38%" stop-color="#1E2F80"/>
+      <stop offset="72%" stop-color="#5B3AA6"/>
+      <stop offset="100%" stop-color="#FF5E9C"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE46B" stop-opacity="0.72"/>
+      <stop offset="45%" stop-color="#00E5FF" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FF5E9C" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="lava" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="32%" stop-color="#FF6B1A"/>
+      <stop offset="100%" stop-color="#991B1B"/>
+    </linearGradient>
+    <radialGradient id="crownGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFBEB" stop-opacity="0.95"/>
+      <stop offset="40%" stop-color="#FACC15" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#FACC15" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cpGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#6EE7B7" stop-opacity="0.9"/>
+      <stop offset="55%" stop-color="#10B981" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Sky Backdrop -->
+  <rect width="800" height="450" fill="url(#sky)"/>
+
+  <!-- Stars & Cosmic Pixel Cubes -->
+  <g fill="#E0F2FE" opacity="0.75">
+    <rect x="58" y="42" width="5" height="5"/>
+    <rect x="132" y="88" width="4" height="4"/>
+    <rect x="210" y="34" width="6" height="6"/>
+    <rect x="298" y="70" width="4" height="4"/>
+    <rect x="524" y="44" width="5" height="5"/>
+    <rect x="612" y="92" width="4" height="4"/>
+    <rect x="708" y="38" width="6" height="6"/>
+    <rect x="748" y="114" width="4" height="4"/>
+  </g>
+  <g opacity="0.42">
+    <rect x="92" y="156" width="22" height="22" rx="4" transform="rotate(18 103 167)" fill="#67E8F9"/>
+    <rect x="676" y="178" width="26" height="26" rx="4" transform="rotate(-14 689 191)" fill="#F472B6"/>
+    <rect x="150" y="252" width="16" height="16" rx="3" transform="rotate(28 158 260)" fill="#C4B5FD"/>
+    <rect x="642" y="268" width="18" height="18" rx="3" transform="rotate(12 651 277)" fill="#FDE047"/>
+  </g>
+
+  <!-- Central Light Column & Tower Core -->
+  <polygon points="348,450 374,80 426,80 452,450" fill="url(#beam)"/>
+  <g stroke="#00E5FF" stroke-opacity="0.28" stroke-width="2">
+    <ellipse cx="400" cy="126" rx="76" ry="18"/>
+    <ellipse cx="400" cy="214" rx="112" ry="26"/>
+    <ellipse cx="400" cy="306" rx="146" ry="34"/>
+  </g>
+
+  <!-- Crown & Victory Portal at Summit -->
+  <circle cx="400" cy="76" r="92" fill="url(#crownGlow)"/>
+  <g transform="translate(400 76)">
+    <ellipse cx="0" cy="14" rx="54" ry="16" fill="#1E293B" stroke="#FACC15" stroke-width="3.5"/>
+    <ellipse cx="0" cy="10" rx="42" ry="11" fill="#FDE047" opacity="0.35"/>
+    <!-- Floating Crown -->
+    <g transform="translate(0 -12)" filter="url(#glow)">
+      <path d="M-32 18 L-36 -10 L-16 4 L0 -18 L16 4 L36 -10 L32 18 Z" fill="#FACC15" stroke="#FFFBEB" stroke-width="2.5" stroke-linejoin="round"/>
+      <circle cx="-18" cy="8" r="3.5" fill="#FF5E9C"/>
+      <circle cx="0" cy="6" r="4" fill="#00E5FF"/>
+      <circle cx="18" cy="8" r="3.5" fill="#4ADE80"/>
+    </g>
+    <!-- Summit platform base -->
+    <polygon points="-64,22 0,4 64,22 0,40" fill="#FDE047" stroke="#92400E" stroke-width="2.5"/>
+    <polygon points="-64,22 0,40 0,58 -64,40" fill="#D97706"/>
+    <polygon points="64,22 0,40 0,58 64,40" fill="#B45309"/>
+  </g>
+
+  <!-- Spiral Floating 3D Platforms -->
+  <!-- High Magenta Platform (Right) -->
+  <g transform="translate(514 156)">
+    <polygon points="-58,0 0,-20 58,0 0,20" fill="#FF79B8" stroke="#FCE7F3" stroke-width="2"/>
+    <polygon points="-58,0 0,20 0,40 -58,20" fill="#DB2777"/>
+    <polygon points="58,0 0,20 0,40 58,20" fill="#9D174D"/>
+  </g>
+
+  <!-- Spinning Chaos Beam Platform (Left Mid-High) -->
+  <g transform="translate(278 192)">
+    <polygon points="-68,0 0,-22 68,0 0,22" fill="#A78BFA" stroke="#EDE9FE" stroke-width="2"/>
+    <polygon points="-68,0 0,22 0,44 -68,22" fill="#7C3AED"/>
+    <polygon points="68,0 0,22 0,44 68,22" fill="#4C1D95"/>
+    <!-- Rotating obstacle beam -->
+    <rect x="-82" y="-12" width="164" height="12" rx="6" transform="rotate(-11 0 -6)" fill="#EF4444" stroke="#FEF08A" stroke-width="2.5" filter="url(#glow)"/>
+    <circle cx="0" cy="-6" r="10" fill="#FACC15" stroke="#78350F" stroke-width="2.5"/>
+  </g>
+
+  <!-- Cyan Moving Platform (Center Right Mid) -->
+  <g transform="translate(492 252)">
+    <polygon points="-64,0 0,-21 64,0 0,21" fill="#22D3EE" stroke="#CFFAFE" stroke-width="2"/>
+    <polygon points="-64,0 0,21 0,42 -64,21" fill="#0891B2"/>
+    <polygon points="64,0 0,21 0,42 64,21" fill="#155E75"/>
+    <!-- Motion chevrons -->
+    <path d="M-86 0 L-72 -8 M-86 0 L-72 8" stroke="#67E8F9" stroke-width="3" stroke-linecap="round"/>
+    <path d="M86 0 L72 -8 M86 0 L72 8" stroke="#67E8F9" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <!-- Checkpoint Platform (Left Low-Mid) -->
+  <g transform="translate(228 292)">
+    <circle cx="0" cy="-24" r="56" fill="url(#cpGlow)"/>
+    <polygon points="-68,0 0,-22 68,0 0,22" fill="#34D399" stroke="#D1FAE5" stroke-width="2"/>
+    <polygon points="-68,0 0,22 0,44 -68,22" fill="#059669"/>
+    <polygon points="68,0 0,22 0,44 68,22" fill="#065F46"/>
+    <!-- Checkpoint beacon -->
+    <rect x="-4" y="-58" width="8" height="54" rx="3" fill="#6EE7B7" filter="url(#glow)"/>
+    <polygon points="0,-68 18,-52 0,-36 -18,-52" fill="#A7F3D0" stroke="#065F46" stroke-width="2"/>
+  </g>
+
+  <!-- Foreground Orange/Amber Step Platform -->
+  <g transform="translate(384 338)">
+    <polygon points="-76,0 0,-24 76,0 0,24" fill="#FBBF24" stroke="#FEF3C7" stroke-width="2"/>
+    <polygon points="-76,0 0,24 0,48 -76,24" fill="#D97706"/>
+    <polygon points="76,0 0,24 0,48 76,24" fill="#92400E"/>
+  </g>
+
+  <!-- Stylized 3D Avatar Jumping in Action -->
+  <g transform="translate(396 266)">
+    <!-- Drop shadow on platform below -->
+    <ellipse cx="-10" cy="68" rx="22" ry="7" fill="#0F172A" opacity="0.4"/>
+    <!-- Back leg -->
+    <rect x="-18" y="18" width="11" height="22" rx="4" transform="rotate(28 -12 24)" fill="#1D4ED8"/>
+    <!-- Front leg -->
+    <rect x="6" y="14" width="11" height="22" rx="4" transform="rotate(-32 12 22)" fill="#2563EB"/>
+    <!-- Torso -->
+    <rect x="-14" y="-12" width="28" height="32" rx="6" fill="#00E5FF" stroke="#FFFFFF" stroke-width="2"/>
+    <rect x="-6" y="-4" width="12" height="12" rx="2" fill="#FACC15"/>
+    <!-- Left arm raised -->
+    <rect x="-26" y="-26" width="10" height="24" rx="5" transform="rotate(-24 -21 -14)" fill="#FF5E9C"/>
+    <!-- Right arm back -->
+    <rect x="16" y="-8" width="10" height="22" rx="5" transform="rotate(34 21 2)" fill="#FF5E9C"/>
+    <!-- Head & visor -->
+    <rect x="-14" y="-42" width="28" height="26" rx="7" fill="#F8FAFC" stroke="#0F172A" stroke-width="2"/>
+    <rect x="-9" y="-34" width="20" height="10" rx="4" fill="#0F172A"/>
+    <rect x="-6" y="-32" width="14" height="5" rx="2" fill="#00E5FF"/>
+    <!-- Antenna -->
+    <line x1="0" y1="-42" x2="0" y2="-52" stroke="#F8FAFC" stroke-width="3"/>
+    <circle cx="0" cy="-54" r="5" fill="#FACC15" filter="url(#glow)"/>
+  </g>
+
+  <!-- Jump Spark Particles -->
+  <g fill="#67E8F9" filter="url(#glow)">
+    <rect x="366" y="314" width="7" height="7" transform="rotate(20 369 317)"/>
+    <rect x="410" y="308" width="6" height="6" transform="rotate(-15 413 311)" fill="#FDE047"/>
+    <rect x="378" y="294" width="5" height="5" fill="#FF79B8"/>
+  </g>
+
+  <!-- Glowing Lava Sea at Bottom -->
+  <rect x="0" y="394" width="800" height="56" fill="url(#lava)"/>
+  <path d="M0 398 Q100 386 200 398 T400 398 T600 398 T800 398" stroke="#FEF08A" stroke-width="4" fill="none" opacity="0.85" filter="url(#glow)"/>
+  <g fill="#FDE047" opacity="0.72">
+    <ellipse cx="116" cy="418" rx="34" ry="7"/>
+    <ellipse cx="294" cy="426" rx="48" ry="8"/>
+    <ellipse cx="520" cy="416" rx="42" ry="7"/>
+    <ellipse cx="690" cy="428" rx="38" ry="6"/>
+  </g>
+
+  <!-- Subtle PixelVerse Frame -->
+  <rect x="10" y="10" width="780" height="430" rx="12" stroke="#00E5FF" stroke-opacity="0.4" stroke-width="3"/>
+</svg>

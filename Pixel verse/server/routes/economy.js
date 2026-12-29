@@ -52,6 +52,16 @@ function economyRoutes(economy) {
     } catch (err) { handleErr(res, err, next); }
   });
 
+  r.get('/leaderboard', async (req, res, next) => {
+    try { res.json(await economy.getRankings('global')); }
+    catch (err) { handleErr(res, err, next); }
+  });
+
+  r.get('/leaderboard/:gameId', async (req, res, next) => {
+    try { res.json(await economy.getRankings(req.params.gameId)); }
+    catch (err) { handleErr(res, err, next); }
+  });
+
   return r;
 }
 

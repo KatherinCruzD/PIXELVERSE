@@ -32,20 +32,22 @@
   const KEY = 'pixelverse_state_v2';
   const XP_PER_LEVEL = 500;
 
-  /* New profiles start clean: real progression only (no pre-seeded fake records). */
+  /* New profiles start clean: real progression only (no pre-seeded fake records or generic name). */
   function freshState() {
-    const best = {}, playCounts = {};
-    D.GAMES.forEach(g => { best[g.id] = 0; playCounts[g.id] = 0; });
+    const best = {}, playCounts = {}, winsByGame = {};
+    D.GAMES.forEach(g => { best[g.id] = 0; playCounts[g.id] = 0; winsByGame[g.id] = 0; });
     return {
-      name: 'JUGADOR_01', avatar: 'astro', xp: 0, gamesPlayed: 0, comboBest: 0,
-      best, playCounts, visits: {}, lastPlayed: null, favorites: [], achievements: {},
+      userId: null, name: '', email: null, isGuest: true, avatar: 'astro',
+      xp: 0, level: 1, coins: 0, gamesPlayed: 0, wins: 0, comboBest: 0,
+      best, playCounts, winsByGame, visits: {}, lastPlayed: null, favorites: [], achievements: {},
       cosmetics: {
         palette: 'astral',
         expression: 'happy',
         accessory: 'none',
         frame: 'default',
         banner: 'obsidian',
-        title: 'viajero'
+        title: 'viajero',
+        nameStyle: 'default'
       },
       settings: {
         sfx: true, music: false, animations: true, scanlines: false, particles: true,
@@ -67,21 +69,30 @@
       if (!raw) return d;
       const s = JSON.parse(raw);
       const validIds = new Set(D.GAMES.map(g => g.id));
-      const best = { ...d.best }, playCounts = { ...d.playCounts };
+      const best = { ...d.best }, playCounts = { ...d.playCounts }, winsByGame = { ...d.winsByGame };
       Object.keys(s.best || {}).forEach(k => { if (validIds.has(k)) best[k] = Math.max(0, Number(s.best[k]) || 0); });
       Object.keys(s.playCounts || {}).forEach(k => { if (validIds.has(k)) playCounts[k] = Math.max(0, Number(s.playCounts[k]) || 0); });
+      Object.keys(s.winsByGame || {}).forEach(k => { if (validIds.has(k)) winsByGame[k] = Math.max(0, Number(s.winsByGame[k]) || 0); });
       const visits = {};
       Object.keys(s.visits || {}).forEach(k => { if (validIds.has(k)) visits[k] = true; });
+      const rawName = validName(s.name) ? s.name.toUpperCase() : '';
+      const cleanName = rawName === 'JUGADOR_01' ? '' : rawName;
       return {
         ...d, ...s,
-        name: validName(s.name) ? s.name.toUpperCase() : d.name,
+        userId: typeof s.userId === 'string' && s.userId ? s.userId : null,
+        name: cleanName,
+        email: typeof s.email === 'string' && s.email ? s.email : null,
+        isGuest: s.isGuest !== false,
         xp: Math.max(0, Number(s.xp) || 0),
+        level: Math.max(1, Number(s.level) || 1),
+        coins: Math.max(0, Number(s.coins) || 0),
         gamesPlayed: Math.max(0, Number(s.gamesPlayed) || 0),
+        wins: Math.max(0, Number(s.wins) || 0),
         comboBest: Math.max(0, Number(s.comboBest) || 0),
         lastPlayed: validIds.has(s.lastPlayed) ? s.lastPlayed : null,
         settings: { ...d.settings, ...(s.settings || {}) },
         cosmetics: { ...d.cosmetics, ...(s.cosmetics || {}) },
-        best, playCounts, visits,
+        best, playCounts, winsByGame, visits,
         achievements: (s.achievements && typeof s.achievements === 'object') ? s.achievements : {},
         favorites: Array.isArray(s.favorites) ? s.favorites.filter((id, i, a) => validIds.has(id) && a.indexOf(id) === i) : []
       };
@@ -90,6 +101,14 @@
   const state = PV.state = load();
   PV.save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
   PV.resetState = () => { try { localStorage.removeItem(KEY); } catch (e) {} };
+  PV.resetUserProgress = () => {
+    const keepSettings = { ...(state.settings || {}) };
+    const clean = freshState();
+    clean.settings = { ...clean.settings, ...keepSettings };
+    Object.keys(state).forEach(k => delete state[k]);
+    Object.assign(state, clean);
+    PV.save();
+  };
 
   PV.levelInfo = xp => {
     xp = xp == null ? state.xp : xp;
@@ -304,16 +323,20 @@
 
   PV.toggleFav = function (id) {
     const i = state.favorites.indexOf(id);
-    if (i >= 0) state.favorites.splice(i, 1); else state.favorites.push(id);
+    const added = i < 0;
+    if (added) state.favorites.push(id); else state.favorites.splice(i, 1);
     PV.save();
+    if (PV.progression && PV.progression.authenticated && PV.net && typeof PV.net.api === 'function') {
+      PV.net.api(added ? 'PUT' : 'DELETE', '/api/profile/favorites/' + encodeURIComponent(id)).catch(() => {});
+    }
     const g = PV.gameById(id);
-    PV.sfx(i >= 0 ? 'bad' : 'coin');
+    PV.sfx(added ? 'coin' : 'bad');
     PV.toast({
-      title: i >= 0 ? 'QUITADO DE FAVORITOS' : 'AÑADIDO A FAVORITOS',
-      msg: g ? g.title : '', icon: 'heart', color: i >= 0 ? '#8b93c8' : '#ff2bd6', duration: 2200
+      title: added ? 'AÑADIDO A FAVORITOS' : 'QUITADO DE FAVORITOS',
+      msg: g ? g.title : '', icon: 'heart', color: added ? '#ff2bd6' : '#8b93c8', duration: 2200
     });
     PV.checkAchievements({});
-    return i < 0;
+    return added;
   };
 
   PV.markVisit = function (id) {
@@ -424,6 +447,12 @@
       ${ART.avatarCharacterSVG(cfg)}
       <span class="pv-avatar-frame"></span>
     </span>`;
+  };
+
+  PV.styledName = function (name, equipped, extraCls) {
+    const eq = equipped && typeof equipped === 'object' ? equipped : {};
+    const ns = typeof eq.nameStyle === 'string' && /^[a-z0-9_-]+$/i.test(eq.nameStyle) ? eq.nameStyle : 'default';
+    return `<span class="pv-name name-style-${ns}${extraCls ? ' ' + extraCls : ''}">${PV.esc(name)}</span>`;
   };
 
   PV.cover = function (g, cls, opts) {
@@ -554,17 +583,49 @@
     let key = route;
     if (route === 'game' || route === 'play' || route === 'categories') key = 'browse';
     else if (route === 'room') key = 'rooms';
-    else if (route === 'customize' || route === 'inventory' || route === 'achievements' || route === 'favorites' || route === 'ranking') key = 'profile';
+    else if (route === 'customize' || route === 'inventory' || route === 'shop' || route === 'achievements' || route === 'favorites' || route === 'ranking') key = 'profile';
     $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === key));
   };
 
   PV.refreshChrome = function () {
     const av = $('#avatar-btn');
-    if (av) av.innerHTML = PV.avatar();
-    const brand = $('#brand-mark');
-    if (brand) brand.innerHTML = ART.brandMarkSVG();
-    const bootMark = $('#boot-mark');
-    if (bootMark) bootMark.innerHTML = ART.brandMarkSVG();
+    if (av) {
+      const authed = !!(PV.net && PV.net.user && PV.net.user.id) || !!(PV.progression && PV.progression.authenticated);
+      const displayName = (PV.net && PV.net.user && PV.net.user.name) || state.name || '';
+      if (authed && displayName) {
+        av.innerHTML = `<span class="avatar-btn-pic">${PV.avatar()}</span>${PV.styledName(displayName, state.cosmetics, 'avatar-btn-name')}`;
+        av.classList.remove('is-anon');
+        av.removeAttribute('data-action');
+        av.setAttribute('href', '#/profile');
+        av.setAttribute('aria-label', 'Perfil de ' + displayName);
+        av.setAttribute('title', displayName);
+      } else {
+        av.innerHTML = `${PV.icon('user', 16)}<span class="avatar-btn-name">Entrar</span>`;
+        av.classList.add('is-anon');
+        av.setAttribute('data-action', 'open-auth');
+        av.setAttribute('href', '#/profile');
+        av.setAttribute('aria-label', 'Iniciar sesión o crear perfil');
+        av.setAttribute('title', 'Iniciar sesión o crear perfil');
+      }
+    }
+    const ensureLogo = (el, size) => {
+      if (!el) return;
+      let img = el.querySelector('.brand-logo-img');
+      if (!img) {
+        el.innerHTML = `<img class="brand-logo-img" src="assets/logo-pixelverse-circle.png" alt="PIXELVERSE" width="${size}" height="${size}" decoding="async">`;
+        img = el.querySelector('.brand-logo-img');
+      }
+      if (img && !img.dataset.pvErrBound) {
+        img.dataset.pvErrBound = '1';
+        img.addEventListener('error', () => {
+          if (img.dataset.pvRetry) return;
+          img.dataset.pvRetry = '1';
+          img.src = 'assets/logo-pixelverse.png';
+        });
+      }
+    };
+    ensureLogo($('#brand-mark'), 40);
+    ensureLogo($('#boot-mark'), 92);
     const bs = $('#btn-search'); if (bs) bs.innerHTML = PV.icon('search', 18);
     const br = $('#btn-ranking'); if (br) br.innerHTML = PV.icon('trophy', 18);
     const bg = $('#btn-settings'); if (bg) bg.innerHTML = PV.icon('gear', 18);

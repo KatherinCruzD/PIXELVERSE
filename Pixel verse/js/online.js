@@ -11,6 +11,7 @@
 
   PV.RESULT_REASONS = {
     host_ended: 'El anfitrión canceló la partida antes de terminar.',
+    host_finished: 'El anfitrión finalizó la partida.',
     rounds_complete: 'Se completaron todas las rondas.',
     not_enough_players: 'La partida terminó porque faltaban jugadores.',
     questions_complete: 'Se respondieron las 10 preguntas.',
@@ -22,6 +23,22 @@
     impostor_left: 'El impostor abandonó la partida.',
     crew_win: 'La tripulación descubrió al impostor.',
     impostor_win: 'El impostor sobrevivió a la votación.',
+    seeker_win: 'El buscador atrapó a todos los escondidos.',
+    hiders_win: 'Al menos un escondido sobrevivió al reloj.',
+    seeker_left: 'El buscador abandonó la partida.',
+    hiders_left: 'No quedaron escondidos en la partida.',
+    coop_victory: '¡Aventura cooperativa completada en equipo!',
+    campaign_complete: '¡Derrotaron al Autómata Supremo juntos!',
+    partner_left: 'Tu compañero abandonó la aventura cooperativa.',
+    team_defeat: 'El equipo se quedó sin vidas.',
+    puzzle_complete: '¡Rompecabezas completado en equipo!',
+    puzzle_race_win: '¡Primer jugador en completar el rompecabezas!',
+    race_complete: 'Todos los pilotos cruzaron la meta.',
+    race_timeout: 'Se agotó el tiempo límite tras cruzar la meta el ganador.',
+    opponents_left: 'Todos los rivales abandonaron la carrera.',
+    soccer_complete: 'Final del partido.',
+    soccer_golden_goal: '¡Gol de oro en la prórroga!',
+    team_abandoned: 'El equipo rival abandonó el partido.',
     abandoned: 'Todos los jugadores abandonaron la partida.',
     start_failed: 'No se pudo iniciar la partida.',
     unknown_game: 'Minijuego desconocido.'
@@ -29,7 +46,7 @@
 
   /* Online views are plain scripts loaded on demand (like solo minigames). This
      registry expands progressively as each game group is implemented. */
-  PV.ONLINE_MODULES = { stop: true, trivia: true, connect4: true, drawguess: true, telephone: true, impostor: true };
+  PV.ONLINE_MODULES = { stop: true, trivia: true, connect4: true, drawguess: true, telephone: true, impostor: true, hideseek: true, superpixel: true, mariobros: true, puzzles: true, pixelkart: true, pixelsoccer: true };
   window.PV_ONLINE_GAMES = window.PV_ONLINE_GAMES || {};
   PV.registerOnlineGame = function (id, factory) {
     window.PV_ONLINE_GAMES[id] = factory;
@@ -62,6 +79,27 @@
     return p;
   };
 
+  /* Shared visual podium for top-3 finished results (works for 2+ players). */
+  PV.renderMatchPodium = function (results, meId) {
+    const list = Array.isArray(results) ? results.slice(0, 3) : [];
+    if (!list.length) return '';
+    const ordered = list.length === 3 ? [list[1], list[0], list[2]] : list;
+    return `<div class="rm-podium count-${ordered.length}">
+      ${ordered.map(r => {
+        const pos = Number(r.rank) || (list.indexOf(r) + 1);
+        const isMe = r.userId === meId;
+        const medal = pos === 1 ? '🥇' : (pos === 2 ? '🥈' : '🥉');
+        return `<div class="rm-podium-slot pos-${pos} ${isMe ? 'is-me' : ''}">
+          <span class="rm-podium-medal">${medal}</span>
+          <span class="rm-podium-ava">${PV.avatar(isMe ? null : { ...(r.equipped || {}), avatar: r.avatar || 'astro', frame: r.equipped?.frame || (pos === 1 ? 'gold' : 'default') })}</span>
+          <b class="rm-podium-name">${PV.styledName ? PV.styledName(r.name || 'JUGADOR', isMe ? PV.state.cosmetics : r.equipped) : PV.esc(r.name || 'JUGADOR')}${isMe ? ' (TÚ)' : ''}</b>
+          <span class="rm-podium-score">${PV.fmt(r.score || 0)} ${PV.esc(r.scoreLabel || 'pts')}</span>
+          <div class="rm-podium-bar">${pos}º</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  };
+
   /* Shared official-results list (used by the end overlay and the lobby panel). */
   PV.renderResultsRows = function (results, meId) {
     const list = Array.isArray(results) ? results.slice() : [];
@@ -79,8 +117,8 @@
       if (r.detail) badges.push(`<em>${PV.esc(r.detail)}</em>`);
       return `<div class="onl-result-row out-${PV.esc(outcome || 'none')} ${isMe ? 'is-me' : ''}">
         <span class="onl-rank">#${PV.esc(pos)}</span>
-        <span class="onl-ava" style="padding:0">${PV.avatar(isMe ? null : { avatar: r.avatar || 'astro', frame: outcome === 'win' ? 'gold' : 'default' })}</span>
-        <span class="onl-rinfo"><b>${PV.esc(r.name || 'JUGADOR')}</b><span class="onl-rtags">${badges.join('')}</span></span>
+        <span class="onl-ava" style="padding:0">${PV.avatar(isMe ? null : { ...(r.equipped || {}), avatar: r.avatar || 'astro', frame: r.equipped?.frame || (outcome === 'win' ? 'gold' : 'default') })}</span>
+        <span class="onl-rinfo"><b>${PV.styledName ? PV.styledName(r.name || 'JUGADOR', isMe ? PV.state.cosmetics : r.equipped) : PV.esc(r.name || 'JUGADOR')}</b><span class="onl-rtags">${badges.join('')}</span></span>
         <span class="onl-rscore"><b>${PV.fmt(r.score || 0)}</b><span>${PV.esc(r.scoreLabel || 'pts')}</span></span>
       </div>`;
     }).join('')}</div>`;
@@ -176,12 +214,22 @@
         if (isMe) tags.push('<span class="rm-tag me">TÚ</span>');
         if (p.left) tags.push('<span class="onl-tag dnf">ABANDONÓ</span>');
         else if (p.connected === false) tags.push('<span class="rm-tag off">DESCONECTADO</span>');
+        if (p.role === 'seeker') tags.push('<span class="onl-tag basta">BUSCADOR</span>');
+        else if (p.role === 'spectator' && p.caught) tags.push('<span class="onl-tag dnf">ATRAPADO</span>');
+        else if (p.role === 'spectator') tags.push('<span class="onl-tag">ESPECTADOR</span>');
+        if (p.characterId === 'astra') tags.push('<span class="onl-tag astra">ASTRA</span>');
+        else if (p.characterId === 'moss') tags.push('<span class="onl-tag moss">MOSS</span>');
         if (p.bastaPressed) tags.push('<span class="onl-tag basta">¡BASTA!</span>');
         if (p.isTurn && !endedInfo) tags.push('<span class="onl-tag turn">SU TURNO</span>');
         if (p.ready && !p.left) tags.push('<span class="onl-tag ok">LISTO</span>');
         if (p.submitted) tags.push('<span class="onl-tag ok">ENVIADO</span>');
         if (p.answered) tags.push('<span class="onl-tag ok">RESPONDIÓ</span>');
         if (p.hit && !endedInfo) tags.push('<span class="onl-tag ok">¡ACERTÓ!</span>');
+        if (p.finished && !p.left) tags.push('<span class="onl-tag ok">META</span>');
+        if (p.rank && state.trackId) tags.push(`<span class="onl-tag turn">${p.rank}º</span>`);
+        if (state.stadiumId && (p.team === 0 || p.team === 1)) {
+          tags.push(p.team === 0 ? '<span class="onl-tag ps-team-a">AZUL</span>' : '<span class="onl-tag ps-team-b">ROJO</span>');
+        }
         if ((p.streak || 0) >= 2) tags.push(`<span class="onl-tag streak">RACHA x${p.streak}</span>`);
         const disc = p.disc === 1 ? '<span class="onl-disc d1" title="Ficha 1"></span>' : p.disc === 2 ? '<span class="onl-disc d2" title="Ficha 2"></span>' : '';
         const gain = (p.lastGain || 0) > 0 ? `<span class="onl-gain">+${PV.fmt(p.lastGain)}</span>` : '';

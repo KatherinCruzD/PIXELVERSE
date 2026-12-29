@@ -11,7 +11,7 @@ const { normalizeCode, isValidCode } = require('../util/ids');
 
 function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVerifier, economy, logger = console }) {
   const io = new Server(httpServer, {
-    maxHttpBufferSize: 64 * 1024,
+    maxHttpBufferSize: 1024 * 1024,
     serveClient: true,
     cors: config.clientOrigins && config.clientOrigins.length
       ? { origin: config.clientOrigins, credentials: true, allowedHeaders: ['Content-Type', 'Authorization'] }
@@ -20,6 +20,7 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
 
   const limiter = createRateLimiter({ capacity: 60, refillPerSec: 20 });
   const gameLimiter = createRateLimiter({ capacity: 120, refillPerSec: 40 });
+  const chatLimiter = createRateLimiter({ capacity: 6, refillPerSec: 1.5 });
   let lobbyDebounce = null;
 
   async function resolveSocketUser(handshake) {
@@ -237,7 +238,7 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
 
   /* ---------------- socket handlers ---------------- */
   io.on('connection', socket => {
-    const user = socket.data.user;
+    const getUser = () => socket.data.user;
 
     socket.on('auth:refresh', async (raw, ack) => {
       const p = payloadOf(raw);
@@ -247,7 +248,8 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
       }
       try {
         const claims = await jwtVerifier.verify(token);
-        if (!claims || claims.userId !== user.id) {
+        const curUser = getUser();
+        if (!claims || !curUser || claims.userId !== curUser.id) {
           return reply(ack, { ok: false, error: 'unauthorized', message: 'Sesión no coincide' });
         }
         socket.data.authType = 'supabase';
@@ -255,7 +257,10 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
         if (economy) {
           try {
             const refreshedUser = await economy.ensureProfileFromClaims(claims);
-            if (refreshedUser) socket.data.user = refreshedUser;
+            if (refreshedUser) {
+              socket.data.user = refreshedUser;
+              roomManager.updatePlayerProfile(refreshedUser);
+            }
           } catch (e) { /* keep existing profile if DB lookup is transiently slow */ }
         }
         reply(ack, { ok: true, exp: claims.exp });
@@ -272,7 +277,7 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
     socket.on('room:create', (raw, ack) => {
       const p = payloadOf(raw);
       withAction(ack, socket, () => {
-        const out = roomManager.createRoom(user, { isPublic: p.isPublic, gameId: p.gameId, maxPlayers: p.maxPlayers, socketId: socket.id });
+        const out = roomManager.createRoom(getUser(), { isPublic: p.isPublic, gameId: p.gameId, maxPlayers: p.maxPlayers, gameOptions: p.gameOptions, socketId: socket.id });
         bind(socket, out.snapshot.code);
         return { token: out.token, room: out.snapshot };
       });
@@ -283,6 +288,7 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
       withAction(ack, socket, () => {
         const code = normalizeCode(p.code);
         if (!isValidCode(code)) throw new RoomError('room_not_found', 'Código de sala inválido');
+        const user = getUser();
         const out = roomManager.joinRoom(code, user, { socketId: socket.id });
         bind(socket, out.snapshot.code);
         if (gameHub) gameHub.syncPlayer(out.snapshot.code, user.id);
@@ -295,6 +301,7 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
       withAction(ack, socket, () => {
         const code = normalizeCode(p.code);
         if (!isValidCode(code)) throw new RoomError('rejoin_failed', 'No se pudo recuperar tu lugar en la sala');
+        const user = getUser();
         const out = roomManager.rejoinRoom(code, user.id, typeof p.token === 'string' ? p.token : '', socket.id);
         bind(socket, out.snapshot.code);
         if (gameHub) gameHub.syncPlayer(out.snapshot.code, user.id);
@@ -306,6 +313,7 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
       const p = payloadOf(raw);
       withAction(ack, socket, () => {
         const code = socket.data.roomCode || normalizeCode(p.code);
+        const user = getUser();
         if (code) {
           const current = roomManager.isCurrentSocket(code, user.id, socket.id);
           socket.leave('room:' + code);
@@ -322,7 +330,7 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
       withAction(ack, socket, () => {
         const code = boundCode(socket);
         checkVersion(p, currentSnapshot(socket, code));
-        const room = roomManager.setReady(code, user.id, !!p.ready);
+        const room = roomManager.setReady(code, getUser().id, !!p.ready);
         return { room };
       });
     });
@@ -332,7 +340,48 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
       withAction(ack, socket, () => {
         const code = boundCode(socket);
         checkVersion(p, currentSnapshot(socket, code));
-        const room = roomManager.selectGame(code, user.id, p.gameId);
+        const room = roomManager.selectGame(code, getUser().id, p.gameId);
+        return { room };
+      });
+    });
+
+    socket.on('room:setGameOptions', (raw, ack) => {
+      const p = payloadOf(raw);
+      withAction(ack, socket, () => {
+        const code = boundCode(socket);
+        checkVersion(p, currentSnapshot(socket, code));
+        const opts = p.gameOptions && typeof p.gameOptions === 'object' ? p.gameOptions : p;
+        const room = roomManager.setGameOptions(code, getUser().id, opts);
+        return { room };
+      });
+    });
+
+    socket.on('room:setVehicle', (raw, ack) => {
+      const p = payloadOf(raw);
+      withAction(ack, socket, () => {
+        const code = boundCode(socket);
+        checkVersion(p, currentSnapshot(socket, code));
+        const room = roomManager.setPlayerVehicle(code, getUser().id, p.vehicleId);
+        return { room };
+      });
+    });
+
+    socket.on('room:setTeam', (raw, ack) => {
+      const p = payloadOf(raw);
+      withAction(ack, socket, () => {
+        const code = boundCode(socket);
+        checkVersion(p, currentSnapshot(socket, code));
+        const room = roomManager.setPlayerTeam(code, getUser().id, p.team);
+        return { room };
+      });
+    });
+
+    socket.on('room:balanceTeams', (raw, ack) => {
+      const p = payloadOf(raw);
+      withAction(ack, socket, () => {
+        const code = boundCode(socket);
+        checkVersion(p, currentSnapshot(socket, code));
+        const room = roomManager.balanceTeams(code, getUser().id);
         return { room };
       });
     });
@@ -342,7 +391,7 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
       withAction(ack, socket, () => {
         const code = boundCode(socket);
         checkVersion(p, currentSnapshot(socket, code));
-        const room = roomManager.setPublic(code, user.id, !!p.isPublic);
+        const room = roomManager.setPublic(code, getUser().id, !!p.isPublic);
         return { room };
       });
     });
@@ -352,7 +401,7 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
       withAction(ack, socket, () => {
         const code = boundCode(socket);
         checkVersion(p, currentSnapshot(socket, code));
-        const room = roomManager.kickPlayer(code, user.id, String(p.userId == null ? '' : p.userId));
+        const room = roomManager.kickPlayer(code, getUser().id, String(p.userId == null ? '' : p.userId));
         return { room };
       });
     });
@@ -363,9 +412,10 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
         const code = boundCode(socket);
         const snap = currentSnapshot(socket, code);
         checkVersion(p, snap);
+        const uid = getUser().id;
         const room = gameHub && hasEngine(snap.gameId)
-          ? gameHub.startMatch(code, user.id)
-          : roomManager.startMatch(code, user.id);
+          ? gameHub.startMatch(code, uid)
+          : roomManager.startMatch(code, uid);
         return { room };
       });
     });
@@ -375,10 +425,52 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
       withAction(ack, socket, () => {
         const code = boundCode(socket);
         checkVersion(p, currentSnapshot(socket, code));
+        const uid = getUser().id;
         const room = gameHub && gameHub.hasSession(code)
-          ? gameHub.abortMatch(code, user.id)
-          : roomManager.endMatch(code, user.id);
+          ? gameHub.abortMatch(code, uid)
+          : roomManager.endMatch(code, uid);
         return { room };
+      });
+    });
+
+    socket.on('room:chat', (raw, ack) => {
+      const p = payloadOf(raw);
+      withAction(ack, socket, () => {
+        const code = boundCode(socket);
+        currentSnapshot(socket, code);
+        const user = getUser();
+        const sess = gameHub && gameHub.hasSession(code) ? gameHub.getSession(code) : null;
+        const channel = sess && sess.engine && typeof sess.engine.getChatChannel === 'function'
+          ? sess.engine.getChatChannel(user.id)
+          : 'all';
+        const msg = roomManager.addChatMessage(code, user.id, p.text, { channel });
+        if (channel === 'spectator' && sess && sess.engine && typeof sess.engine.getSpectatorIds === 'function') {
+          const targets = sess.engine.getSpectatorIds();
+          for (const uid of targets) {
+            for (const sid of roomManager.getSocketIds(code, uid)) {
+              const s = io.sockets.sockets.get(sid);
+              if (s) s.emit('room:chat', msg);
+            }
+          }
+        } else {
+          io.to('room:' + code).emit('room:chat', msg);
+        }
+        return { message: msg };
+      }, chatLimiter);
+    });
+
+    socket.on('room:chatHistory', (raw, ack) => {
+      if (typeof raw === 'function') { ack = raw; raw = {}; }
+      withAction(ack, socket, () => {
+        const code = boundCode(socket);
+        currentSnapshot(socket, code);
+        const user = getUser();
+        const sess = gameHub && gameHub.hasSession(code) ? gameHub.getSession(code) : null;
+        const includeSpectator = !!(
+          sess && sess.engine && typeof sess.engine.getChatChannel === 'function'
+          && sess.engine.getChatChannel(user.id) === 'spectator'
+        );
+        return { messages: roomManager.getChatHistory(code, { includeSpectator }) };
       });
     });
 
@@ -388,7 +480,7 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
         const code = boundCode(socket);
         currentSnapshot(socket, code);
         if (!gameHub) throw new RoomError('no_active_game', 'No hay una partida en curso en esta sala');
-        const out = gameHub.action(code, user.id, p);
+        const out = gameHub.action(code, getUser().id, p);
         return { matchId: out.matchId };
       });
     });
@@ -399,7 +491,7 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
         const code = boundCode(socket);
         currentSnapshot(socket, code);
         if (!gameHub || !gameHub.hasSession(code)) throw new RoomError('no_active_game', 'No hay una partida en curso en esta sala');
-        const sent = gameHub.syncPlayer(code, user.id);
+        const sent = gameHub.syncPlayer(code, getUser().id);
         return { synced: !!sent };
       });
     });
@@ -408,13 +500,24 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
       const code = socket.data.roomCode;
       if (!code) return;
       try {
-        roomManager.handleDisconnect(code, user.id, socket.id);
+        roomManager.handleDisconnect(code, getUser().id, socket.id);
       } catch (err) {
         logger.error('[realtime] disconnect error:', err && err.stack ? err.stack : err);
       }
       socket.data.roomCode = null;
     });
   });
+
+  function syncUserProfile(updatedUser) {
+    if (!updatedUser || !updatedUser.id) return 0;
+    const uid = String(updatedUser.id);
+    for (const s of io.sockets.sockets.values()) {
+      if (s.data && s.data.user && String(s.data.user.id) === uid) {
+        s.data.user = { ...s.data.user, ...updatedUser };
+      }
+    }
+    return roomManager.updatePlayerProfile(updatedUser);
+  }
 
   function close() {
     clearInterval(expiryTimer);
@@ -427,7 +530,7 @@ function attachRealtime({ httpServer, auth, config, roomManager, gameHub, jwtVer
     return new Promise(resolve => io.close(() => resolve()));
   }
 
-  return { io, close };
+  return { io, close, syncUserProfile };
 }
 
 module.exports = { attachRealtime };

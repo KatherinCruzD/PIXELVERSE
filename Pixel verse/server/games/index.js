@@ -13,6 +13,12 @@ const games = {
   forbidden: require('./forbidden'),
   creative: require('./creative'),
   escape: require('./escape'),
-  obstacles: require('./race')
+  obstacles: require('./race'),
+  hideseek: require('./hideseek'),
+  superpixel: require('./superpixel'),
+  mariobros: require('./mariobros'),
+  puzzles: require('./puzzles'),
+  pixelkart: require('./pixelkart'),
+  pixelsoccer: require('./pixelsoccer')
 };
 module.exports = Object.fromEntries(Object.entries(games).map(([id, def]) => [id, withVariants(def)]));
